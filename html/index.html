@@ -605,12 +605,9 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
         <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
       </div>
-    </section>
-
-    <section class="tab" id="tab-fw">
-      <div class="card"><h2 data-i18n="fw_title">Firmware update</h2>
+      <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
         <p class="small mut" style="margin-bottom:12px" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>
-        <input type="file" id="fwfile" accept=".bin" style="max-width:100%">
+        <input type="file" id="fwfile" accept=".bin" style="max-width:100%" disabled>
         <div id="fwinfo" class="small" style="margin:10px 0"></div>
         <div class="actions">
           <button class="ctl pri" id="fwup" disabled data-i18n="fw_upload">Upload</button>

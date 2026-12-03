@@ -12,7 +12,6 @@ var LANG = {
         nav_eee: "EEE",
         nav_bw: "Bandwidth",
         nav_system: "System",
-        nav_fw: "Firmware",
         nav_wol: "Wake-on-LAN",
         nav_tools: "Tools",
         nav_dhcp_services: "DHCP Services",
@@ -488,7 +487,6 @@ var LANG = {
         nav_eee: "EEE",
         nav_bw: "带宽限制",
         nav_system: "系统",
-        nav_fw: "固件",
         nav_wol: "网络唤醒",
         nav_tools: "工具",
         nav_dhcp_services: "DHCP 服务",
@@ -1401,10 +1399,6 @@ var TABS = [{
         id: "system",
         icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
     },
-    {
-        id: "fw",
-        icon: "M12 3v12M8 11l4 4 4-4M4 19h16"
-    },
 ];
 var curTab = "dash";
 var tabHooks = {};
@@ -1446,6 +1440,8 @@ function navGroup(id) {
 }
 
 function showTab(id) {
+    var firmware = id === "fw";
+    if (firmware) id = "system";
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
     curTab = id;
@@ -1466,6 +1462,7 @@ function showTab(id) {
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     var hk = tabHooks[id];
     if (hk && hk.enter) hk.enter();
+    if (firmware) $("firmware-update").scrollIntoView();
 }
 TABS.forEach(function(tb) {
     var li = h("li", {
@@ -3824,6 +3821,7 @@ function okIp(s) {
 
 function sysLoad() {
     pollInfo().then(function() {
+        fwCheck();
         $("sy-ip").value = S.info.ip_address || "";
         $("sy-mask").value = S.info.ip_netmask || "";
         $("sy-gw").value = S.info.ip_gateway || "";
@@ -4820,16 +4818,13 @@ function fwSettle(st, knownGood) {
     setTimeout(probe, 3000);
 }
 function fwCheck() {
-    if(!S.info.flash_size.trim().match(/^\d+\s*MB$/i)) {
+    var supported = /^\d+\s*MB$/i.test((S.info.flash_size || "").trim());
+    $("fwfile").disabled = !supported;
+    if (!supported) {
         $("fwinfo").innerHTML = '<span style="color:var(--bad)">\u2715 ' + t("fw_toosmall") + "</span>";
-        $("fwfile").disabled = true;
+        $("fwup").disabled = true;
     }
 }
-tabHooks.fw = {
-    enter: function() {
-        pollInfo().then(fwCheck).catch(function() {});
-    },
-};
 function wolTarget(macInput, vlanInput) {
     var mac = macInput.value.trim().toLowerCase();
     var vlan = vlanInput.value;
@@ -5113,13 +5108,13 @@ tabHooks.cabletest = {
 
 window.addEventListener("hashchange", function() {
     var id = location.hash.slice(1);
-    if (TABS.some(function(tb) {
+    if ((id === "fw" || TABS.some(function(tb) {
             return tb.id === id
-        }) && id !== curTab) showTab(id);
+        })) && id !== curTab) showTab(id);
 });
 (function() {
     var id = location.hash.slice(1);
-    if (!TABS.some(function(tb) {
+    if (id !== "fw" && !TABS.some(function(tb) {
             return tb.id === id
         })) id = "dash";
     pollInfo().catch(function() {});
