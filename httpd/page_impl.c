@@ -1045,16 +1045,14 @@ void send_traffic(void)
 		str_code_to_html("\"," JSONQUOTE("txG") ":\"0x");
 		counter_to_html();
 
-		str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
-		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
-		reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
-
 		str_code_to_html("\"," JSONQUOTE("rxG") ":\"0x");
 		STAT_GET(STAT_COUNTER_RX_PKTS, i);
 		counter_to_html();
 
-		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
 		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
+		str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
+		reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
+		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
 		reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
 
 		str_code_to_html("\"," JSONQUOTE("macs") ":\"0x");
@@ -1075,48 +1073,43 @@ void send_traffic(void)
 
 void send_config(void)
 {
-	dbg_string("send_config called\n");
-	__xdata uint32_t pos = CONFIG_START;
-	__xdata uint16_t valid_len = 0;
-	__xdata uint16_t len_left = CONFIG_LEN;
-	__xdata uint16_t chunk;
-	__xdata uint8_t flash_buf[256];
-	
+	static __xdata uint8_t tail[128];
+	__xdata uint8_t * __xdata dst;
+	__xdata uint16_t offset = 0, chunk, i, capacity;
+
 	slen = strtox(outbuf, HTTP_RESPONSE_TXT);
-	
-	// Scan through config to find the end of valid data (null terminator)
-	do {
-		chunk = (len_left > 256) ? 256 : len_left;
-		flash_region.addr = pos;
-		flash_region.len = chunk;
-		flash_read_bulk(flash_buf);
-		
-		// Look for null terminator in this chunk
-		for (uint16_t i = 0; i < chunk; i++) {
-			if (flash_buf[i] == 0) {
-				// Found end of valid data
-				valid_len += i;
-				goto found_end;
-			}
+	capacity = TCP_OUTBUF_SIZE - slen;
+
+	/* Read the first response bytes directly into outbuf. Scan the remainder
+	 * into scratch space so HTTP continuation ends at the stored NUL. */
+	while (offset < CONFIG_LEN) {
+		chunk = CONFIG_LEN - offset;
+		if (chunk > sizeof(tail))
+			chunk = sizeof(tail);
+		if (offset < capacity) {
+			dst = outbuf + slen + offset;
+			if (chunk > capacity - offset)
+				chunk = capacity - offset;
+		} else {
+			dst = tail;
 		}
-		
-		valid_len += chunk;
-		len_left -= chunk;
-		pos += chunk;
-	} while (len_left > 0);
-	
-found_end:
-	// Now send the valid data
-	if (valid_len > (TCP_OUTBUF_SIZE - slen)) {
-		cont_len = valid_len - (TCP_OUTBUF_SIZE - slen);
-		valid_len = TCP_OUTBUF_SIZE - slen;
-		cont_addr = CONFIG_START + valid_len;
+		flash_region.addr = CONFIG_START + offset;
+		flash_region.len = chunk;
+		flash_read_bulk(dst);
+
+		for (i = 0; i < chunk && dst[i]; i++)
+			;
+		offset += i;
+		if (i < chunk)
+			break;
 	}
-	
-	flash_region.addr = CONFIG_START;
-	flash_region.len = valid_len;
-	flash_read_bulk(outbuf + slen);
-	slen += valid_len;
+
+	if (offset > capacity) {
+		cont_len = offset - capacity;
+		cont_addr = CONFIG_START + capacity;
+		offset = capacity;
+	}
+	slen += offset;
 }
 
 void send_cmd_log(void)

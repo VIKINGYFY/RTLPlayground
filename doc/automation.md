@@ -25,8 +25,8 @@ You can automate upload of the firmware via WEB with curl:
 In similar way to upload, you can fetch the json status of the ports.
 
 1. Get the session cookie as for upload.
-2. Hit the `/status.json` with cookie:
+2. Send a request to `/traffic.json` with the session cookie:
 
     ```bash
-    curl -b cookies.txt http://${SWITCH_IP}/status.json
+    curl -b cookies.txt http://${SWITCH_IP}/traffic.json
     ```
