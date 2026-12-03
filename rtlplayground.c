@@ -54,11 +54,10 @@ __xdata struct machine_runtime machine_detected;
 void crc16_bank1(__xdata uint8_t *v) __naked;
 
 // See setup_serial_timer1() for valid baudrate settings!
-#if defined(BOARD_BOOT_SINGLE_IO)
-#define SERIAL_BAUD_RATE BOARD_SERIAL_BAUD_RATE
-#else
-#define SERIAL_BAUD_RATE 115200
+#ifndef BOARD_SERIAL_BAUD_RATE
+#define BOARD_SERIAL_BAUD_RATE 115200
 #endif
+#define SERIAL_BAUD_RATE BOARD_SERIAL_BAUD_RATE
 
 /* All RTL839x switches have an external 25MHz Oscillator,
    VALID RTL8372/3 CPU frequencies found in switches are:
@@ -69,11 +68,10 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
    For the following frequencies, divider settings are known
    and can be selected on all known HW (Register 0x6040)
 */
-#if defined(BOARD_BOOT_SINGLE_IO)
-#define CLOCK_HZ BOARD_CPU_HZ
-#else
-#define CLOCK_HZ 125000000
+#ifndef BOARD_CPU_HZ
+#define BOARD_CPU_HZ 125000000
 #endif
+#define CLOCK_HZ BOARD_CPU_HZ
 
 // Derive the divider settings for the internal clock
 #if CLOCK_HZ == 20800000
@@ -84,6 +82,8 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
 #define CLOCK_DIV 1
 #elif CLOCK_HZ == 125000000
 #define CLOCK_DIV 0
+#else
+#error "Unsupported board CPU clock"
 #endif
 
 /* Derive divider for the system ticks
@@ -944,8 +944,7 @@ void tcpip_output_vlan(__xdata uint8_t *buffer, uint16_t len, uint16_t vlan)
 	uint16_t ring_ptr = ((uint16_t)sfr_data[2]) << 8;
 	ring_ptr |= sfr_data[3];
 
-	// Move data over from xmem buffer to ASIC side using DMA. A VLAN-tagged
-	// frame starts at uip_buf; an untagged frame retains four bytes of padding.
+	// A tagged frame starts at buffer. An untagged frame retains the padding.
 	bool copied;
 	if (frame_tagged)
 		copied = nic_tx_packet(buffer, tagged->len, ring_ptr);

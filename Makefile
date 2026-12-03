@@ -52,6 +52,7 @@ ifeq ($(GENERIC_PCB_BUILD),1)
 	ifneq ($(MACHINE_LINK_TARGET),)
 		MACHINE_PCB_NAME = $(basename $(notdir $(MACHINE_LINK_TARGET)))
 	endif
+	MACHINE_PROFILE_HEADER := $(wildcard machine/$(MACHINE_PCB_NAME).h)
 else ifneq ($(strip $(MACHINE)),)
 	MACHINE_DESCRIPTOR = $(MACHINE_REGISTRY)
 	ifneq ($(wildcard $(MACHINE_DESCRIPTOR)),)
@@ -406,6 +407,8 @@ machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	DESCRIPTION=$(MACHINE_REGISTRY); \
 	FRIENDLY_NAME=$$(jq -er --arg machine "$${MACHINE}" '.[] | select(.machine == $$machine) | .friendly_name' $$DESCRIPTION); \
 	PCB=$$(jq -er --arg machine "$${MACHINE}" '.[] | select(.machine == $$machine) | .pcb' $$DESCRIPTION); \
+	PROFILE=$$(jq -r --arg machine "$${MACHINE}" '.[] | select(.machine == $$machine) | .profile_header // empty' $$DESCRIPTION); \
+	if [ -n "$$PROFILE" ]; then test -s "$$PROFILE" || { echo "ERROR: $$MACHINE refers to missing $$PROFILE" >&2; exit 1; }; fi; \
 	CHIPSET_SOURCE=machine/pcb/$${PCB}.c; \
 	CHIPSET=$$(sed -n 's/^#define MACHINE_CHIPSET //p' $$CHIPSET_SOURCE 2>/dev/null | head -n 1); \
 	test -n "$$CHIPSET" || { echo "ERROR: $$CHIPSET_SOURCE has no MACHINE_CHIPSET definition." >&2; exit 1; }; \

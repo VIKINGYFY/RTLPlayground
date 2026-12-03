@@ -73,6 +73,17 @@ static void gpio_mux_setup(uint8_t pin) __banked
 __xdata uint8_t gpio_exp_out[2];
 __xdata uint8_t gpio_exp_dir[2];
 
+static bool i2c_wait(void) __reentrant
+{
+	uint16_t polls = 0;
+	do {
+		reg_read(RTL837X_REG_I2C_CTRL);
+		if (!(SFR_DATA_0 & 1))
+			return !(SFR_DATA_0 & 2);
+	} while (++polls);
+	return false;
+}
+
 /*
  * Transfer one register of the I2C GPIO expander: 0/1 inputs, 2/3 outputs,
  * 6/7 directions. A write sends the byte in RTL837X_REG_I2C_OUT, a read
@@ -88,11 +99,7 @@ static bool gpio_exp_xfer(uint8_t reg, bool write) __banked
 		  (dev >> 5) | machine.gpio_exp.i2c,
 		  ((dev << 3) & 0xff) | (write ? 0x5 : 0x1));
 
-	do {
-		reg_read(RTL837X_REG_I2C_CTRL);
-	} while (SFR_DATA_0 & 0x1);
-
-	return !(SFR_DATA_0 & 0x2);
+	return i2c_wait();
 }
 
 static void gpio_exp_write(uint8_t reg, uint8_t val) __banked
@@ -225,11 +232,7 @@ bool sfp_read_block(uint8_t slot, uint8_t reg, uint8_t len) __banked __reentrant
 		  (dev >> 5) | machine.sds_settings[slot].sds_settings_t.sfp.i2c,
 		  ((dev << 3) & 0xff) | 0x1);
 
-	do {
-		reg_read(RTL837X_REG_I2C_CTRL);
-	} while (SFR_DATA_0 & 0x1);
-
-	if (SFR_DATA_0 & 0x2)
+	if (!i2c_wait())
 		return false;
 
 	for (uint8_t i = 0; i <= len; i++) {
