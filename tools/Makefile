@@ -8,10 +8,14 @@ all: create_build_dir $(BUILDDIR)/injector $(BUILDDIR)/fileadder \
 	$(BUILDDIR)/crc_calculator $(BUILDDIR)/imagebuilder
 
 create_build_dir:
-	mkdir -p $(BUILDDIR)
+	mkdir -p "$(BUILDDIR)"
 
 clean:
 	rm -rf $(BUILDDIR)
+
+$(addprefix $(BUILDDIR)/,injector fileadder crc_calculator imagebuilder): | create_build_dir
+
+.PHONY: all clean create_build_dir
 
 $(BUILDDIR)/injector: injector.c
 	gcc $^ $(CCFLAGS) $@

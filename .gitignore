@@ -2,6 +2,8 @@
 .idea/
 output/
 output-main/
+/.build-versions/
+backup_*/
 toolchain/
 html_data.c
 html_data.h

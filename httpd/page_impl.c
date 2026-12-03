@@ -12,7 +12,7 @@
 #include "html_data.h"
 #include <stdint.h>
 #include "phy.h"
-#include "version.h"
+#include <version.h>
 #include "machine.h"
 #include "rtl837x_stp.h"
 #include "rtl837x_lacp.h"

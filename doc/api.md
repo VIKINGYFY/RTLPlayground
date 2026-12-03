@@ -143,7 +143,7 @@ Array of ports EEE configuration and status
     "ip_source":"static",
     "mac_address":"01:02:03:04:05:06",
     "hostname":"RTLPlayground-124737",
-    "sw_ver":"v0.1.0-af3957e",
+    "sw_ver":"20261105-r1-af3957e",
     "build_date":"2026-11-05 13:29:46",
     "hw_ver":"Hi-Source HI-k0801WS",
     "pcb_ver": "PCB_K0801W_V2_0",

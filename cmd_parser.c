@@ -28,7 +28,7 @@
 #include "dns.h"
 #include "ntp.h"
 #include "uip/uip.h"
-#include "version.h"
+#include <version.h>
 
 #include "machine.h"
 #include "rtl837x_leds.h"

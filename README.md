@@ -154,7 +154,7 @@ make MACHINE=DEFAULT_8C_1SFP CONFIG=configs/DEFAULT_8C_1SFP.txt
 and changing it triggers a rebuild.
 
 To choose the output directory while keeping the automatic file name (with
-version, git hash and machine), pass `OUTPUT_DIR`:
+firmware version and machine), pass `OUTPUT_DIR`:
 ```
 make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware
 ```
@@ -163,9 +163,9 @@ suffix, use `OUTPUT_PREFIX` (it is prepended verbatim):
 ```
 make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware OUTPUT_PREFIX=my-switch-
 ```
-This produces `/tmp/firmware/my-switch-v<version>-<git>-<machine>.bin`.
+This produces `/tmp/firmware/my-switch-<version>-<machine>.bin`.
 To set the complete file name inside `OUTPUT_DIR`, use `OUTPUT_NAME` (it replaces
-the automatic name, so the version/git suffix is not appended):
+the automatic name):
 ```
 make MACHINE=DEFAULT_8C_1SFP OUTPUT_DIR=/tmp/firmware OUTPUT_NAME=my-switch.bin
 ```
@@ -177,8 +177,16 @@ make MACHINE=DEFAULT_8C_1SFP OUTPUT=/tmp/firmware/my-switch.bin
 ```
 When `OUTPUT` is a custom path, `output/rtlplayground.bin` is left untouched:
 only the default build updates that symlink (and the installer uses it).
-Without overrides the image is `output/<machine>/rtlplayground-v<version>-<git>-<machine>.bin`.
+Without overrides the image is `output/<machine>/rtlplayground-<version>-<machine>.bin`.
 `BUILDDIR` still selects where intermediate objects and tools are written.
+
+The firmware version is `YYYYMMDD-rN-hash`. The date is the Shanghai date when
+the build starts and the hash is the first seven hexadecimal digits of the
+source commit. Each chipset reserves its own revision in `.build-versions/`,
+starting with `r1` every day. Failed builds consume their revision, and
+`make clean` and `make distclean` retain the counters. Web, UART and LLDP
+report the same version as the default image name. Build from a clean checkout
+when publishing an image so the recorded commit identifies its source.
 
 > [!TIP]
 > You can write configuration parameters in config.txt (see below) in order your switch to get
@@ -188,10 +196,9 @@ Now, building the firmware image should work.
 
 Note, that the image generated ends in .bin, not .img, in order to make IMSProg happy.
 
-image location is stored in `RTLPlayground/output/rtlplayground_version_machine.bin`
-for example
+For example, a default image name is
 ```
-rtlplayground-v0.1.0-12c98ba-dirty-LIANGUO_ZX_SWTGW215AS.bin
+rtlplayground-20261203-r1-12c98ba-LIANGUO_ZX_SWTGW215AS.bin
 ```
 
 > [!CAUTION]

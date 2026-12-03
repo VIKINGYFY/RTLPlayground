@@ -1,4 +1,3 @@
-VERSION=0.1.0
 IMAGESIZE = 524288
 DEFAULT_CONFIG_LOCATION = 454656
 CONFIG_LOCATION = 458752
@@ -33,7 +32,7 @@ else
 SDCC_BANNER = system
 endif
 # Keep default constants in the fixed HOME code area.
-CC_FLAGS = -mmcs51 -I. -Imachine -Ihttpd -Iuip
+CC_FLAGS = -mmcs51 -I$(BUILDDIR) -I. -Imachine -Ihttpd -Iuip
 MACHINE_CC_FLAGS =
 ASM ?= sdas8051
 AFLAGS= -plosgff
@@ -116,16 +115,10 @@ ifndef BUILDDIR
 endif
 
 CONFIG_STAMP := $(BUILDDIR)/.config
-VERSION_HEADER := version.h
-
-GIT_VERSION := $(shell git rev-parse --short HEAD)
-ifeq ($(shell git status --porcelain --untracked-files=no),)
-else
-	GIT_VERSION := $(GIT_VERSION)-dirty
-endif
-
-VERSION_EXTENSION = v$(VERSION)-$(GIT_VERSION)
-FILENAME_EXTENSION = $(VERSION_EXTENSION)-$(MACHINE)
+VERSION_HEADER := $(BUILDDIR)/version.h
+VERSION_DIR ?= .build-versions
+GIT_VERSION := $(shell git rev-parse --verify HEAD 2>/dev/null | cut -c1-7)
+TOOLS_BUILDDIR := $(if $(filter /%,$(BUILDDIR)),$(BUILDDIR)/tools,$(abspath tools/$(BUILDDIR)))
 
 # Path and file name of the final image. BUILDDIR still holds the intermediate
 # objects and tools. OUTPUT_DIR is the destination directory. OUTPUT_PREFIX is
@@ -139,12 +132,10 @@ FILENAME_EXTENSION = $(VERSION_EXTENSION)-$(MACHINE)
 # make MACHINE=<name> OUTPUT=/path/to/firmware.bin
 OUTPUT_DIR ?= $(BUILDDIR)
 OUTPUT_PREFIX ?= rtlplayground-
-OUTPUT_NAME ?= $(OUTPUT_PREFIX)$(FILENAME_EXTENSION).bin
-OUTPUT ?= $(OUTPUT_DIR)/$(OUTPUT_NAME)
 
 # Deterministic build date: honor SOURCE_DATE_EPOCH, else the HEAD commit date,
-# else wall-clock (no-git fallback). Keeps same-commit builds byte-identical
-# (BUILD_DATE is baked into the image and covered by the trailing CRC).
+# else wall-clock for source archives. This timestamp is separate from the
+# Shanghai release date in VERSION_SW.
 SOURCE_DATE_EPOCH ?= $(shell git show -s --format=%ct HEAD 2>/dev/null)
 ifeq ($(SOURCE_DATE_EPOCH),)
 BUILD_DATE := $(shell date +"%Y-%m-%d %H:%M:%S")
@@ -162,7 +153,30 @@ all:
 	@echo "       See machine/machines.json and machine/pcb/*.c for supported targets." >&2
 	@false
 else
-all: create_build_dir $(VERSION_HEADER) $(MACHINE_DESCRIPTOR) $(MACHINE_SRC) $(CONFIG) $(SUBDIRS) $(OUTPUT)
+all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
+	@set -eu; \
+	version=$$(sed -n 's/^#define VERSION_SW "\(.*\)"$$/\1/p' "$(VERSION_HEADER)"); \
+	stem="$$version-$(MACHINE)"; \
+	default_name="rtlplayground-$$stem.bin"; \
+	name="$(OUTPUT_NAME)"; \
+	out="$(OUTPUT)"; \
+	if [ -z "$$name" ]; then name="$(OUTPUT_PREFIX)$$stem.bin"; fi; \
+	if [ -z "$$out" ]; then out="$(OUTPUT_DIR)/$$name"; fi; \
+	mkdir -p "$$(dirname "$$out")"; \
+	tmp=$$(mktemp "$$out.XXXXXX"); \
+	trap 'unlink "$$tmp"' EXIT; \
+	"$(TOOLS_BUILDDIR)/imagebuilder" -i "$(BUILDDIR)/rtlplayground.img" "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(DEFAULT_CONFIG_LOCATION) -s $(IMAGESIZE) -l $(CONFIG_LOCATION) -d "$(CONFIG)" "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/crc_calculator" -u "$$tmp"; \
+	chmod 0644 "$$tmp"; \
+	mv -f "$$tmp" "$$out"; \
+	trap - EXIT; \
+	if [ "$$out" = "$(BUILDDIR)/$$default_name" ]; then \
+		ln -sfn "$$(basename "$(BUILDDIR)")/$$default_name" "$(BUILDDIR)/../rtlplayground.bin"; \
+	fi; \
+	printf 'Built %s\n' "$$out"
 endif
 
 bank_size:
@@ -287,29 +301,33 @@ $(HTML_MIN_STAMP): $(HTML) html/app.js $(HTML_MIN_LIST) tools/minify.py tools/rj
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
-	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -b BANK1 -z -d $(HTML_MIN) -p html_data
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -b BANK1 -z -d $(HTML_MIN) -p html_data
 
-$(VERSION_HEADER): FORCE
-	@printf '%s\n' "#ifndef VERSION_H" "#define VERSION_H" \
-		"#define VERSION_SW \"$(VERSION_EXTENSION)\"" \
+$(VERSION_HEADER): FORCE $(MACHINE_DESCRIPTOR) $(MACHINE_SRC) $(CONFIG)
+	@test -n "$(GIT_VERSION)" || { echo "ERROR: Could not determine the source Git hash." >&2; exit 1; }
+	@mkdir -p "$(@D)"
+	@set -eu; \
+	release=$$(python3 tools/build_version.py "$(MACHINE_CHIPSET)" "$(VERSION_DIR)"); \
+	version="$$release-$(GIT_VERSION)"; \
+	printf '%s\n' "Firmware version: $$version"; \
+	printf '%s\n' "#ifndef VERSION_H" "#define VERSION_H" \
+		"#define VERSION_SW \"$$version\"" \
 		"#define BUILD_DATE \"$(BUILD_DATE)\"" \
 		"#define SDCC_TOOLCHAIN \"$(SDCC_BANNER)\"" \
-		"#endif" > $(VERSION_HEADER).tmp
-	@cmp -s $(VERSION_HEADER).tmp $(VERSION_HEADER) \
-		&& rm -f $(VERSION_HEADER).tmp \
-		|| mv $(VERSION_HEADER).tmp $(VERSION_HEADER)
+		"#endif" > "$@.tmp"; \
+	mv -f "$@.tmp" "$@"
 
 httpd: html_data.h
 
 $(SUBDIRS):
-	$(MAKE) -C $@ BUILDDIR=$(BUILDDIR)
+	$(MAKE) -C $@ BUILDDIR="$(TOOLS_BUILDDIR)"
 
 clean: $(SUBDIRSCLEAN)
-	-rm -f html_data.c html_data.h $(VERSION_HEADER) $(HTML_MIN_LIST) $(HTML_MIN_STAMP)
+	-rm -f html_data.c html_data.h version.h $(VERSION_HEADER) $(HTML_MIN_LIST) $(HTML_MIN_STAMP)
 	-if [ -d $(BUILDDIR) ]; then find $(BUILDDIR) -type f ! -name "*.bin" -delete; fi
 
 distclean: $(SUBDIRSCLEAN)
-	-rm -f html_data.c html_data.h $(VERSION_HEADER) $(HTML_MIN_LIST) $(HTML_MIN_STAMP)
+	-rm -f html_data.c html_data.h version.h $(VERSION_HEADER) $(HTML_MIN_LIST) $(HTML_MIN_STAMP)
 	-rm -rf $(BUILDDIR)
 	-rm -rf toolchain
 
@@ -320,7 +338,7 @@ $(SDCC):
 endif
 
 $(SUBDIRSCLEAN):
-	$(MAKE) -C $(@:clean=) clean
+	$(MAKE) -C $(@:clean=) clean BUILDDIR="$(TOOLS_BUILDDIR)"
 
 # Objects depend on the flags they were built with, through a stamp file that
 # is rewritten only when the compiler flags actually change.
@@ -341,6 +359,8 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
 	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
 
+$(addprefix $(BUILDDIR)/,cmd_parser.rel rtl837x_lldp.rel httpd/page_impl.rel): $(VERSION_HEADER)
+
 ifneq ($(strip $(MACHINE_DESCRIPTOR)),)
 $(BUILDDIR)/machine/pcb/$(MACHINE_PCB_NAME).rel: $(MACHINE_DESCRIPTOR)
 endif
@@ -356,18 +376,6 @@ $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACH
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@
 
-$(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
-	@mkdir -p "$(dir $@)"
-	if [ -e "$@" ]; then rm "$@"; fi
-	tools/$(BUILDDIR)/imagebuilder -i $(BUILDDIR)/rtlplayground.img "$@"
-	tools/$(BUILDDIR)/fileadder -a $(DEFAULT_CONFIG_LOCATION) -s $(IMAGESIZE) -l $(CONFIG_LOCATION) -d "$(CONFIG)" "$@"
-	tools/$(BUILDDIR)/fileadder -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$@"
-	tools/$(BUILDDIR)/fileadder -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -z -d $(HTML_MIN) -b BANK1 "$@"
-	tools/$(BUILDDIR)/crc_calculator -u "$@"
-	if [ "$(OUTPUT)" = "$(BUILDDIR)/rtlplayground-$(FILENAME_EXTENSION).bin" ]; then \
-		ln -sf $(MACHINE)/rtlplayground-$(FILENAME_EXTENSION).bin "$(BUILDDIR)/../rtlplayground.bin"; \
-	fi
-
 .PHONY: clean distclean all $(SUBDIRS) $(SUBDIRSCLEAN) create_build_dir
 .DELETE_ON_ERROR:
 
@@ -375,6 +383,7 @@ $(OUTPUT): $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
 MACHINE_DEFS := $(shell jq -er 'if type == "array" then .[].machine else error("expected an array") end' $(MACHINE_REGISTRY))
 
 .PHONY: machine_check
+machine_check: SHELL := /bin/bash
 machine_check: $(SDCC) $(MACHINE_REGISTRY)
 	@mkdir -p $(BUILDDIR)/tmp
 	@set -eo pipefail; \
