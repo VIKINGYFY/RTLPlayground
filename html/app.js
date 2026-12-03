@@ -129,7 +129,6 @@ var LANG = {
         c_yes: "yes",
         c_no: "no",
         d_system: "System",
-        d_traffic: "Traffic",
         d_traffic_h: "packets/s, live",
         d_txpps: "TX pps",
         d_rxpps: "RX pps",
@@ -151,7 +150,6 @@ var LANG = {
         i_syslog: "Syslog",
         p_state: "State",
         p_disabled: "disabled",
-        p_up: "up",
         p_pkts: "pkts",
         p_module: "Module",
         p_temp: "Temperature",
@@ -314,7 +312,6 @@ var LANG = {
         m_title: "Port mirroring",
         m_active: "active",
         m_monitor: "Monitor port",
-        m_mirror: "Mirror",
         m_both: "Both",
         m_note: "Both = mirror RX and TX of the port to the monitor port.",
         m_none: "Select at least one mirrored port",
@@ -547,7 +544,6 @@ var LANG = {
         c_yes: "はい",
         c_no: "いいえ",
         d_system: "システム",
-        d_traffic: "トラフィック",
         d_traffic_h: "パケット/秒、リアルタイム",
         d_txpps: "TX pps",
         d_rxpps: "RX pps",
@@ -569,7 +565,6 @@ var LANG = {
         i_syslog: "Syslog",
         p_state: "状態",
         p_disabled: "無効",
-        p_up: "アップ",
         p_pkts: "pkts",
         p_module: "モジュール",
         p_temp: "温度",
@@ -697,7 +692,6 @@ var LANG = {
         m_title: "ポートミラーリング",
         m_active: "有効",
         m_monitor: "モニタポート",
-        m_mirror: "ミラー",
         m_both: "両方",
         m_note: "両方 = ポートの RX と TX をモニタポートにミラーします。",
         m_none: "ミラー元ポートを 1 つ以上選択してください",
@@ -939,7 +933,6 @@ var LANG = {
         c_yes: "是",
         c_no: "否",
         d_system: "系统",
-        d_traffic: "流量",
         d_traffic_h: "包/秒，实时",
         d_txpps: "TX pps",
         d_rxpps: "RX pps",
@@ -961,7 +954,6 @@ var LANG = {
         i_syslog: "Syslog",
         p_state: "状态",
         p_disabled: "已禁用",
-        p_up: "已连接",
         p_pkts: "个包",
         p_module: "模块",
         p_temp: "温度",
@@ -1123,7 +1115,6 @@ var LANG = {
         m_title: "端口镜像",
         m_active: "已启用",
         m_monitor: "镜像目的端口",
-        m_mirror: "镜像",
         m_both: "双向",
         m_note: "双向 = 将该端口的 RX 和 TX 都镜像到目的端口。",
         m_none: "请至少选择一个被镜像端口",
@@ -1356,7 +1347,6 @@ var LANG = {
         c_yes: "sí",
         c_no: "no",
         d_system: "Sistema",
-        d_traffic: "Tráfico",
         d_traffic_h: "paquetes/s, en vivo",
         d_txpps: "TX pps",
         d_rxpps: "RX pps",
@@ -1377,7 +1367,6 @@ var LANG = {
         i_syslog: "Syslog",
         p_state: "Estado",
         p_disabled: "deshabilitado",
-        p_up: "activo",
         p_pkts: "paquetes",
         p_module: "Módulo",
         p_temp: "Temperatura",
@@ -1505,7 +1494,6 @@ var LANG = {
         m_title: "Duplicación de puertos",
         m_active: "activa",
         m_monitor: "Puerto monitor",
-        m_mirror: "Duplicar",
         m_both: "Ambos",
         m_note: "Ambos = duplica RX y TX del puerto al puerto monitor.",
         m_none: "Selecciona al menos un puerto duplicado",
@@ -1768,7 +1756,6 @@ var LANG = {
         c_yes: "oui",
         c_no: "non",
         d_system: "Système",
-        d_traffic: "Trafic",
         d_traffic_h: "paquets/s (en direct)",
         d_txpps: "TX pps",
         d_rxpps: "RX pps",
@@ -1790,7 +1777,6 @@ var LANG = {
         i_syslog: "Journal système",
         p_state: "Etat",
         p_disabled: "Inactif",
-        p_up: "Actif",
         p_pkts: "paquets",
         p_module: "Module",
         p_temp: "Température",
@@ -1947,7 +1933,6 @@ var LANG = {
         m_title: "Duplication de ports",
         m_active: "actif",
         m_monitor: "Port de supervision",
-        m_mirror: "Mirroir",
         m_both: "RX&TX",
         m_note: "RX&TX = duplique RX et TX du port vers le port de supervision.",
         m_none: "Selectionnez au moins un port à dupliquer",
@@ -2177,7 +2162,6 @@ var LANG = {
         c_yes: "ja",
         c_no: "nein",
         d_system: "System",
-        d_traffic: "Datenverkehr",
         d_traffic_h: "Pakete/s, live",
         d_txpps: "TX Pakete/s",
         d_rxpps: "RX Pakete/s",
@@ -2199,7 +2183,6 @@ var LANG = {
         i_syslog: "Syslog",
         p_state: "Zustand",
         p_disabled: "deaktiviert",
-        p_up: "verbunden",
         p_pkts: "Pakete",
         p_module: "Modul",
         p_temp: "Temperatur",
@@ -2357,7 +2340,6 @@ var LANG = {
         m_title: "Port-Spiegelung",
         m_active: "aktiv",
         m_monitor: "Monitor-Port",
-        m_mirror: "Spiegeln",
         m_both: "Beide",
         m_note: "Beide = RX und TX des Ports auf den Monitor-Port spiegeln.",
         m_none: "Mindestens einen zu spiegelnden Port wählen",
@@ -2599,8 +2581,22 @@ function badge(txt, cls, tip) {
     return '<span class="badge' + (cls ? " " + cls : "") + '"' + (tip ? ' title="' + esc(tip) + '"' : "") + ">" + esc(txt) + (tip ? " 🛈" : "") + "</span>"
 }
 
+function linkUp(p) {
+    return p.enabled && p.link && p.link !== "DOWN";
+}
+
+function linkText(p, duplex) {
+    if (!p.enabled) return t("c_off");
+    if (!linkUp(p)) return t("c_down");
+    var speed = p.link.endsWith("G") ? parseFloat(p.link) * 1000 + "M" : p.link;
+    if (duplex && typeof p.full_duplex === "boolean") {
+        return speed + "/" + t(p.full_duplex ? "c_full" : "c_half");
+    }
+    return speed;
+}
+
 function linkBadge(p) {
-    return !p.enabled ? badge(t("c_off")) : (p.link != "DOWN" ? badge(p.link, "ok") : badge(t("c_down")));
+    return badge(linkText(p, true), linkUp(p) ? "ok" : "");
 }
 
 function applyTheme() {
@@ -3213,10 +3209,10 @@ function updateStrip() {
             lb = $("ppl" + i);
         if (!el) return;
         el.classList.toggle("dis", !p.enabled);
-        var up = p.enabled && p.link != "DOWN";
+        var up = linkUp(p);
         el.classList.toggle("up", !!up);
         if (up) el.style.setProperty("--pc", "var(" + "--s" + p.link.replace(/\-[HF]D$/,"").replace("2.5G","2G5").toLowerCase() + ")");
-        lb.textContent = !p.enabled ? t("c_off") : (p.link != "DOWN" ? p.link : t("c_down"));
+        lb.textContent = linkText(p, false);
     });
     if (S.tip != null) portTip(S.tip);
     if (S.detail != null) {
@@ -3265,7 +3261,7 @@ function portRows(p) {
         [t("c_type"), p.isSFP ? "SFP" : "RJ45"]
     ];
     if (p.name) rows.push([t("c_name"), p.name]);
-    rows.push([t("p_state"), !p.enabled ? t("p_disabled") : (p.link != "DOWN" ? t("p_up") + " " + p.link : t("c_down"))]);
+    rows.push([t("p_state"), !p.enabled ? t("p_disabled") : linkText(p, true)]);
     rows.push([t("st_txg"), BigInt(p.txG) + " " + t("p_pkts")]);
     rows.push([t("st_txb"), BigInt(p.txB) + " " + t("p_pkts")]);
     rows.push([t("st_rxg"), BigInt(p.rxG) + " " + t("p_pkts")]);
@@ -3348,10 +3344,10 @@ function renderInfo() {
         var v = S.info[r[1]];
         if (r[1] === "uptime") v = fmtUptime(v);
         if (v == null || v === "") return;
-        tb.appendChild(h("tr", null, [h("td", {
+        tb.appendChild(h("div", null, [h("dt", {
             class: "mut",
             text: t(r[0])
-        }), h("td", {
+        }), h("dd", {
             class: "mono",
             text: String(v)
         })]));
@@ -3373,13 +3369,30 @@ function pollInfo() {
     });
 }
 
+var dashVlans = [];
+
+async function dashLoadVlans() {
+    var list = await getJSON("/vlanlist.json");
+    var ports = [];
+    for (var entry of list.vlan) {
+        var vlan = await getJSON("/vlan.json?vid=" + entry.id).catch(function() { return null; });
+        if (!vlan) continue;
+        vlan.untagged_members.concat(vlan.tagged_members).forEach(function(port) {
+            if (!ports[port]) ports[port] = [];
+            ports[port].push(entry.id);
+        });
+    }
+    dashVlans = ports;
+    if (curTab === "dash") dashStatus();
+}
+
 function dashStatus() {
     var tb = $("traffic").tBodies[0];
     if (tb.rows.length !== S.n) {
         tb.innerHTML = "";
         for (var i = 0; i < S.n; i++) {
             var tr = tb.insertRow();
-            for (var c = 0; c < 6; c++) tr.insertCell().className = c >= 2 ? "num" : "";
+            for (var c = 0; c < 7; c++) tr.insertCell().className = c >= 3 ? "num" : "";
         }
     }
     S.ports.forEach(function(p) {
@@ -3388,15 +3401,17 @@ function dashStatus() {
         var rt = S.rates[p.port - 1];
         r.cells[0].textContent = portLabel(p);
         r.cells[1].innerHTML = linkBadge(p);
-        r.cells[2].textContent = rt ? fmtPps(rt.tx) : "-";
-        r.cells[3].textContent = rt ? fmtPps(rt.rx) : "-";
-        r.cells[4].textContent = BigInt(p.txB).toString();
-        r.cells[5].textContent = BigInt(p.rxB).toString();
+        r.cells[2].textContent = rangeStr(dashVlans[p.port] || []);
+        r.cells[3].textContent = rt ? fmtPps(rt.tx) : "-";
+        r.cells[4].textContent = rt ? fmtPps(rt.rx) : "-";
+        r.cells[5].textContent = BigInt(p.txB).toString();
+        r.cells[6].textContent = BigInt(p.rxB).toString();
     });
 }
 tabHooks.dash = {
     enter: function() {
-        pollInfo().catch(function() {})
+        pollInfo().catch(function() {});
+        dashLoadVlans().catch(function() {});
     },
     status: dashStatus,
 };
@@ -4762,13 +4777,9 @@ function buildMirror() {
         value: p,
         text: t("c_port") + " " + p
     }));
-    var tb = $("mtable").tBodies[0];
-    var hd = tb.insertRow();
-    hd.insertCell().className = "mut";
-    var r = tb.insertRow();
-    r.insertCell().textContent = t("m_mirror");
+    var ports = $("mirror-ports");
     for (var q = 1; q <= S.n; q++)(function(q) {
-        hd.insertCell().innerHTML = "<b>" + q + "</b>";
+        var label = t("c_port") + " " + q;
         var seg = h("span", {
             class: "seg",
             id: "mm" + q
@@ -4786,7 +4797,9 @@ function buildMirror() {
             }));
         });
         seg.children[0].classList.add("on");
-        r.insertCell().appendChild(seg);
+        ports.appendChild(h("div", { class: "mirror-port", role: "group", "aria-label": label }, [
+            h("span", { class: "small mut", text: label }), seg
+        ]));
     })(q);
 }
 

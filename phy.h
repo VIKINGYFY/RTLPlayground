@@ -51,6 +51,7 @@
 #define PHY_MMD31_GANLPAR   0xa414
 #define PHY_MMD31_PHYCR2    0xa432
 #define PHY_MMD31_PHYSR     0xa434
+#define PHYSR_FULL_DUPLEX   0x0008
 
 
 

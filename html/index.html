@@ -88,39 +88,67 @@ button.pri{background:var(--ac);color:var(--acfg);border-color:transparent;font-
 button.pri:hover,button.ctl:hover{filter:brightness(1.07)}
 button:disabled,.in:disabled{opacity:.45;cursor:default;filter:none}
 main{padding:18px 20px 40px;width:100%;overflow-y:auto;}
-section.tab{display:none;max-width:1400px;}
+section.tab{display:none;min-width:0}
 section.tab.act{display:block}
 .card{
   background:var(--panel);border:1px solid var(--bd);border-radius:10px;
-  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;
+  box-shadow:var(--shadow);padding:16px 18px;margin-bottom:16px;min-width:0;
 }
 .card h2{font-size:14px;font-weight:650;margin-bottom:12px;color:var(--fg)}
 .card h2 .hint{font-weight:400;font-size:12px;color:var(--fg2);margin-left:8px}
-.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;align-items:start}
-.grid2 .card{margin-bottom:0}
-#lagwrap {grid-template-columns:repeat(2, minmax(0, 1fr))}
-@media (max-width:930px) {
-  #lagwrap {grid-template-columns:1fr}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+section.tab.act.grid2{display:grid}
+.grid2>.card{margin-bottom:0}
+.sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:24px}
+.sysinfo>div{
+  display:grid;grid-template-columns:minmax(6em,1fr) minmax(0,2fr);align-items:center;
+  gap:12px;padding:7px 8px;border-bottom:1px solid var(--bd);overflow-wrap:anywhere;
+}
+.system-grid>.card{display:flex;flex-direction:column}
+.system-grid label.row>.in:not(.sm){flex:1;min-width:0}
+#sy-cout{flex:1;height:70px;min-height:70px;overflow:auto;margin-top:10px}
+#sy-cmd{flex:1;min-width:0}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+.mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
+.mirror-port .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mirror-port .seg button{padding:4px 2px;overflow-wrap:anywhere}
+@media (min-width:1440px){
+  .system-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (min-width:1640px){
+  section.tab.act.wide-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+}
+@media (max-width:1000px){
+  .mirror-ports{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media (max-width:920px){
+  .grid2{grid-template-columns:1fr}
+}
+@media (max-width:570px){
+  .sysinfo{grid-template-columns:1fr}
+  .mirror-ports{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 table.t{width:100%;border-collapse:collapse;font-size:13px}
 table.t th{
   text-align:left;font-weight:600;color:var(--fg2);font-size:12px;
-  padding:6px 8px;border-bottom:1px solid var(--bd);white-space:nowrap;
+  padding:6px 8px;border-bottom:1px solid var(--bd);
 }
 table.t th[data-sort]{cursor:pointer;user-select:none}
 table.t th.num{text-align:right}
 table.t td{padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:middle}
+table.t :is(th,td){overflow-wrap:anywhere}
 table.t tr:last-child td{border-bottom:0}
 table.t tr:hover td{background:var(--sel)}
 table.t tr.sel{background:var(--panel2); font-weight: bold;}
 .num{font-variant-numeric:tabular-nums;text-align:right}
 .scrollx{overflow-x:auto}
 input.in,select.in,textarea.in{
-  background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;outline:none;
+  background:var(--bg);border:1px solid var(--bd);border-radius:7px;padding:5px 8px;outline:none;max-width:100%;
 }
 input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--ac)}
 input.in.sm{width:7em}
-label.row{display:flex;align-items:center;gap:10px;margin:8px 0}
+label.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
 label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
 .switch{position:relative;display:inline-block;width:34px;height:19px;flex:none}
 .switch input{opacity:0;width:0;height:0}
@@ -137,12 +165,12 @@ label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
 .port:first-child{margin-left:auto}
 .port:last-child{margin-right:auto}
 .port{
-  width:40px;border:2px solid var(--bd);border-radius:7px;padding:3px 0 2px;
+  flex:0 0 68px;border:2px solid var(--bd);border-radius:7px;padding:3px 5px 2px;
   text-align:center;cursor:pointer;background:var(--panel2);position:relative;
 }
-.port.sfp{width:50px}
+.port.sfp{flex-basis:76px}
 .port .pn{font-weight:650;font-size:12px}
-.port .ps{font-size:9px;color:var(--fg2);display:block;line-height:1.2}
+.port .ps{font-size:10px;color:var(--fg2);display:block;line-height:1.2;overflow-wrap:anywhere}
 .port .jack{
   display:block;width:21px;height:12px;margin:4px auto 2px;border-radius:2px;
   border:2px solid var(--fg2);border-top-width:8px;opacity:.55;position:relative;
@@ -160,7 +188,7 @@ label.row span.lb{width:110px;flex:none;color:var(--fg2);font-size:13px}
 .port.up.sfp .jack:before{background-color:color-mix(in srgb,var(--pc) 10%,var(--panel2))}
 .port.up .ps{color:var(--pc);font-weight:600}
 .port.dis{opacity:.45;border-style:dashed}
-.badge{font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--fg2)}
+.badge{display:inline-block;white-space:nowrap;font-size:11px;font-weight:600;border-radius:10px;padding:1px 8px;background:var(--panel2);color:var(--fg2)}
 .badge.ok{color:var(--ok)}.badge.bad{color:var(--bad)}
 .seg{display:inline-flex;border:1px solid var(--bd);border-radius:7px;overflow:hidden}
 .seg button{
@@ -202,7 +230,7 @@ pre.cfg{
   font:12px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-all;
 }
 textarea.cfg{
-  width:100%;min-height:200px;background:var(--bg);border:1px solid var(--bd);border-radius:8px;
+  width:100%;min-height:clamp(200px,28vh,360px);background:var(--bg);border:1px solid var(--bd);border-radius:8px;
   padding:10px 12px;font:12px/1.5 ui-monospace,Consolas,monospace;resize:vertical;outline:none;
 }
 .mono{font-family:ui-monospace,Consolas,monospace;font-size:12px}
@@ -271,13 +299,11 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
   <main>
     <section class="tab act" id="tab-dash">
-      <div class="grid2">
-        <div class="card"><h2 data-i18n="d_system">System</h2><table class="t" id="sysinfo"></table></div>
-        <div class="card"><h2><span data-i18n="d_traffic">Traffic</span> <span class="hint" data-i18n="d_traffic_h">packets/s, live</span></h2>
-          <div class="scrollx"><table class="t" id="traffic">
-            <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th class="num" data-i18n="d_txpps">TX pps</th><th class="num" data-i18n="d_rxpps">RX pps</th><th class="num" data-i18n="d_txbad">TX bad</th><th class="num" data-i18n="d_rxbad">RX bad</th></tr></thead>
-            <tbody></tbody></table></div>
-        </div>
+      <div class="card"><h2 data-i18n="d_system">System</h2><dl class="sysinfo" id="sysinfo"></dl></div>
+      <div class="card"><h2><span data-i18n="c_port">Port</span> <span class="hint" data-i18n="d_traffic_h">packets/s, live</span></h2>
+        <div class="scrollx"><table class="t" id="traffic">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th>VLAN ID</th><th class="num" data-i18n="d_txpps">TX pps</th><th class="num" data-i18n="d_rxpps">RX pps</th><th class="num" data-i18n="d_txbad">TX bad</th><th class="num" data-i18n="d_rxbad">RX bad</th></tr></thead>
+          <tbody></tbody></table></div>
       </div>
     </section>
 
@@ -373,7 +399,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
       <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
-        <div style="display:flex;gap:10px;margin-bottom:10px">
+        <div class="actions" style="margin-bottom:10px">
           <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
           <button class="ctl" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
           <span class="small mut" id="l2count" style="align-self:center"></span>
@@ -386,13 +412,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
     <section class="tab" id="tab-mirror">
       <div class="card"><h2 data-i18n="m_title">Port mirroring</h2>
-        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;flex-wrap:wrap">
+        <div class="actions" style="margin-bottom:10px">
           <span class="badge" id="mstate">off</span>
           <label><span data-i18n="m_monitor">Monitor port</span> <select class="in" id="mport"></select></label>
           <button class="ctl pri" id="mapply" data-i18n="c_apply">Apply</button>
           <button class="ctl" id="moff" data-i18n="c_disable">Disable</button>
         </div>
-        <div class="scrollx"><table class="t" id="mtable"><tbody></tbody></table></div>
+        <div class="mirror-ports" id="mirror-ports"></div>
         <p class="small mut" style="margin-top:6px" data-i18n="m_note">Both = mirror RX and TX of the port to the monitor port.</p>
       </div>
     </section>
@@ -411,9 +437,9 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     <section class="tab" id="tab-isolate">
       <div class="card"><h2 data-i18n="iso_title">Port isolation</h2>
         <p class="small mut" style="margin-bottom:10px" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
-        <div class="scrollx"><table class="t" id="isotbl" style="width:auto"><thead></thead><tbody></tbody></table></div>
+        <div class="scrollx"><table class="t" id="isotbl"><thead></thead><tbody></tbody></table></div>
         <p class="small mut" style="margin-top:6px" data-i18n="iso_legend">The cell of the port itself is always allowed.</p>
-        <div style="display:flex;gap:12px;margin-top:10px">
+        <div class="actions" style="margin-top:10px">
           <button class="ctl pri" id="isoapply" data-i18n="c_apply">Apply</button>
           <button class="ctl" id="isoall" data-i18n="iso_all">Allow all</button>
         </div>
@@ -439,7 +465,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
-    <section class="tab" id="tab-bw">
+    <section class="tab wide-pair" id="tab-bw">
       <div class="card"><h2><span data-i18n="bw_title">Bandwidth limits</span> <span class="hint" data-i18n="bw_h">Mbit/s, 0.016-10000</span></h2>
         <div class="scrollx"><table class="t" id="btable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="bw_in">Ingress limit</th><th>Mbit/s</th><th data-i18n="bw_exceed">When exceeded</th><th data-i18n="bw_out">Egress limit</th><th>Mbit/s</th><th></th></tr></thead>
@@ -473,7 +499,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     </section>
 
     <section class="tab" id="tab-system">
-      <div class="grid2">
+      <div class="grid2 system-grid">
         <div class="card"><h2 data-i18n="sy_network">Network</h2>
           <label class="row"><span class="lb" data-i18n="i_host">Hostname</span><input class="in" id="sy-host" maxlength="23"></label>
           <label class="row"><span class="lb" data-i18n="sy_mode">Addressing</span><select class="in" id="sy-mode" data-i18n-t="sy_dhcp_t"><option value="static" data-i18n="sy_static">Static</option><option value="dhcp">DHCP</option></select></label>
@@ -490,11 +516,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
           <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
-          <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
-            <span class="small mut" data-i18n="sy_server">Server</span>
-            <input class="in" id="sy-sysip" style="flex:1;min-width:0;width:0" data-i18n-p="sy_sysip">
-            <span class="small mut" data-i18n="sy_port">Port</span>
-            <input class="in" id="sy-sysport" style="width:64px" type="number" min="1" max="65535"></div>
+          <label class="row"><span class="lb" data-i18n="sy_server">Server</span>
+            <input class="in" id="sy-sysip" data-i18n-p="sy_sysip"></label>
+          <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
+            <input class="in" id="sy-sysport" type="number" min="1" max="65535"></label>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" style="width:80px" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
@@ -524,10 +549,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </div>
         <div class="card"><h2 data-i18n="sy_console">Console</h2>
           <div style="display:flex;gap:8px">
-            <input class="in" id="sy-cmd" style="flex:1" data-i18n-p="sy_cmd" spellcheck="false">
+            <input class="in" id="sy-cmd" data-i18n-p="sy_cmd" spellcheck="false">
             <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
           </div>
-          <pre class="cfg" id="sy-cout" style="margin-top:10px;min-height:70px;max-height:180px;overflow:auto"></pre>
+          <pre class="cfg" id="sy-cout"></pre>
         </div>
         <div class="card"><h2 data-i18n="sy_display">Display</h2>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
@@ -658,7 +683,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </tr></thead><tbody id="cable-pairs"></tbody></table>
       </div>
     </section>
-    <section class="tab" id="tab-ping">
+    <section class="tab grid2" id="tab-ping">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
         <form id="ping-form">
           <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>

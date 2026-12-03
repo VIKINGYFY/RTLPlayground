@@ -305,6 +305,20 @@ static void t_status_macs(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_traffic_link(void)
+{
+	printf("[test] /traffic.json reports duplex only for a live link\n");
+	hw_reset(); out_reset();
+	// Logical ports 0 and 1 have carrier. Only port 0 has a known speed code.
+	hw_reg_set(RTL837X_REG_LINKS_STS, 0x00030000);
+	hw_reg_set(RTL837X_REG_LINKS, 0x000000f5);
+	send_traffic();
+	CHECK(has("\"port\":1,\"link\":\"2.5G\",\"full_duplex\":false"), "port 1 reports the live copper link");
+	CHECK(has("\"port\":2,\"link\":\"DOWN\",\"txG\":"), "unsupported speed has no duplex value");
+	CHECK(has("\"port\":3,\"link\":\"DOWN\",\"txG\":"), "down port has no duplex value");
+	CHECK(balanced(), "valid JSON");
+}
+
 static void t_status_counters(void)
 {
 	printf("[test] /status.json prints 64-bit packet counters in full\n");
@@ -360,6 +374,7 @@ int main(void)
 	t_dhcp_snoop_status();
 	t_status_counters();
 	t_status_macs();
+	t_traffic_link();
 	t_config();
 	t_cabletest();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
