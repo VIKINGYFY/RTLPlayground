@@ -18,7 +18,8 @@ static __xdata uint8_t wol_frame[RTL_FRAME_DESC_SIZE + WOL_FRAME_LEN + 7];
 
 void wol_init(void) __banked
 {
-	memset(wol_hosts, 0, sizeof(wol_hosts));
+	for (uint8_t i = 0; i < WOL_HOST_MAX; i++)
+		wol_hosts[i].name_hex[0] = 0;
 }
 
 void wol_send(const __xdata uint8_t *mac, uint16_t vlan) __banked __reentrant
