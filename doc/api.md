@@ -135,7 +135,7 @@ Array of ports EEE configuration and status
 ## information
 ```json
 {
-    "ip_address":"192.168.10.247",
+    "ip_address":"192.168.10.10",
     "ip_gateway":"192.168.10.1",
     "ip_netmask":"255.255.255.0",
     "syslog_server":"0.0.0.0:514",

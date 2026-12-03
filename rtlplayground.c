@@ -86,8 +86,8 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
 
 __xdata uint8_t idle_ready;
 
-__code const uint8_t ownIP[] = { 192, 168, 2, 2 };
-__code const uint8_t gatewayIP[] = { 192, 168, 2, 22};
+__code const uint8_t ownIP[] = { 192, 168, 10, 10 };
+__code const uint8_t gatewayIP[] = { 192, 168, 10, 1 };
 __code const uint8_t netmask[] = { 255, 255, 255, 0};
 
 __xdata struct uip_eth_addr uip_ethaddr;

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Read switch information or flash a 512 KiB RTLPlayground image.
 
-    fwupdate.py 192.168.10.247                           # Read model and version
-    fwupdate.py 192.168.10.247 output/rtlplayground.bin  # Flash and wait for reboot
+    fwupdate.py 192.168.10.10                           # Read model and version
+    fwupdate.py 192.168.10.10 output/rtlplayground.bin  # Flash and wait for reboot
 
 Set RTLP_PASSWORD or enter the password at the prompt. Python callers can use the same updater directly.
 

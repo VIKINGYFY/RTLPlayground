@@ -807,7 +807,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _api_information(self):
         return {
-            "ip_address":"192.168.10.247",
+            "ip_address":"192.168.10.10",
             "ip_gateway":"192.168.2.22",
             "ip_netmask":"255.255.255.0",
             "ip_source":"static",
