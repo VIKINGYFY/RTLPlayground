@@ -12,9 +12,8 @@ var LANG = {
         nav_eee: "EEE",
         nav_bw: "Bandwidth",
         nav_system: "System",
-        nav_wol: "Wake-on-LAN",
         nav_tools: "Tools",
-        nav_dhcp_services: "DHCP Services",
+        nav_dhcp: "DHCP Services",
         "nav_dhcp-server": "DHCP Server",
         dhcpd_first: "Start address",
         dhcpd_last: "End address",
@@ -46,7 +45,6 @@ var LANG = {
         cable_short: "Short",
         cable_cross: "Cross-pair short",
         cable_mismatch: "Impedance mismatch",
-        nav_ping: "Ping",
         ping_settings: "Settings",
         ping_type: "Address type",
         ping_host: "Hostname",
@@ -487,9 +485,8 @@ var LANG = {
         nav_eee: "EEE",
         nav_bw: "带宽限制",
         nav_system: "系统",
-        nav_wol: "网络唤醒",
         nav_tools: "工具",
-        nav_dhcp_services: "DHCP 服务",
+        nav_dhcp: "DHCP 服务",
         "nav_dhcp-server": "DHCP 服务器",
         dhcpd_first: "起始地址",
         dhcpd_last: "结束地址",
@@ -521,7 +518,6 @@ var LANG = {
         cable_short: "短路",
         cable_cross: "线对间短路",
         cable_mismatch: "阻抗异常",
-        nav_ping: "Ping",
         ping_settings: "设置",
         ping_type: "地址类型",
         ping_host: "主机名",
@@ -1301,21 +1297,6 @@ function confirmModal(title, detail, onok) {
     ]);
 }
 
-var NAV_GROUPS = {
-    multicast: {
-        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z",
-        labelKey: "nav_multicast"
-    },
-    dhcp: {
-        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2",
-        labelKey: "nav_dhcp_services"
-    },
-    tools: {
-        icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z",
-        labelKey: "nav_tools"
-    }
-};
-
 var TABS = [{
         id: "dash",
         icon: "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"
@@ -1361,39 +1342,16 @@ var TABS = [{
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
     },
     {
-        id: "igmp",
-        icon: "M4 6h16M4 12h12M4 18h8",
-        group: "multicast"
+        id: "multicast",
+        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z"
     },
     {
-        id: "mld",
-        icon: "M4 6h16M4 12h12M4 18h8",
-        group: "multicast"
+        id: "dhcp",
+        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2"
     },
     {
-        id: "dhcp-server",
-        icon: "M4 5h16v14H4zM8 10h8m-8 4h8",
-        group: "dhcp"
-    },
-    {
-        id: "dhcp-snooping",
-        icon: "M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6zM9 12l2 2 4-4",
-        group: "dhcp"
-    },
-    {
-        id: "wol",
-        icon: "M12 2v10M5.6 5.6a9 9 0 1012.8 0",
-        group: "tools"
-    },
-    {
-        id: "ping",
-        icon: "M3 12h4l3-7 4 14 3-7h4",
-        group: "tools"
-    },
-    {
-        id: "cabletest",
-        icon: "M4 4h8v6H4zM6 10v4a6 6 0 0012 0v-4m-3-3h6v3h-6z",
-        group: "tools"
+        id: "tools",
+        icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z"
     },
     {
         id: "system",
@@ -1403,45 +1361,20 @@ var TABS = [{
 var curTab = "dash";
 var tabHooks = {};
 
-var navGroups = {};
+var tabAliases = new Map([
+    ["stats", "dash"], ["fw", "system"], ["igmp", "multicast"], ["mld", "multicast"],
+    ["dhcp-server", "dhcp"], ["dhcp-snooping", "dhcp"],
+    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"]
+]);
 
-function navGroup(id) {
-    var group = NAV_GROUPS[id];
-    if (!navGroups[id]) {
-        var el = h("li", {
-            id: "nv-" + id,
-            class: "navgroup"
-        });
-        var sub = h("ul", {
-            class: "navsub"
-        });
-        el.appendChild(h("div", {
-            class: "navhead",
-            onclick: function() {
-                el.classList.toggle("open")
-            }
-        }, [
-            h("span", {
-                html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="' + group.icon + '"/></svg>'
-            }),
-            h("span", {
-                text: t(group.labelKey)
-            }),
-            h("span", {
-                class: "caret",
-                text: "\u203a"
-            }),
-        ]));
-        el.appendChild(sub);
-        $("navlist").appendChild(el);
-        navGroups[id] = el;
-    }
-    return navGroups[id].querySelector("ul.navsub");
+function tabFromHash() {
+    var id = location.hash.slice(1);
+    return tabAliases.has(id) || TABS.some(function(tab) { return tab.id === id; }) ? id : "dash";
 }
 
 function showTab(id) {
     var firmware = id === "fw";
-    if (firmware) id = "system";
+    id = tabAliases.get(id) || id;
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
     curTab = id;
@@ -1450,14 +1383,7 @@ function showTab(id) {
         $("nv-" + tb.id).classList.toggle("act", tb.id === id);
     });
     $("ttitle").textContent = t("nav_" + id);
-    var tb = null;
-    TABS.forEach(function(t) {
-        if (t.id === id) tb = t;
-    });
-    if (tb && tb.group) {
-        var g = $("nv-" + tb.group);
-        if (g) g.classList.add("open");
-    }
+    document.querySelector("main").scrollTop = 0;
     $("nav").classList.remove("open");
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     var hk = tabHooks[id];
@@ -1478,10 +1404,6 @@ TABS.forEach(function(tb) {
             text: t("nav_" + tb.id)
         }),
     ]);
-    if (tb.group) {
-        navGroup(tb.group).appendChild(li);
-        return;
-    }
     $("navlist").appendChild(li);
 });
 $("burger").addEventListener("click", function() {
@@ -3837,7 +3759,7 @@ function sysLoad() {
     dnsLoad();
 }
 
-var dhcpServerVlans = [];
+var dhcpServerVlans = [], dhcpManagementVlan;
 
 function dhcpBytes(text) {
     return (text.match(/../g) || []).map(function(pair) { return parseInt(pair, 16); });
@@ -3850,7 +3772,7 @@ function dhcpHex(bytes) {
 function dhcpServerFields() {
     var running = S.info.dhcp_server;
     var vlan = +$("dhcpd-vlan").value;
-    $("dhcpd-address-row").style.display = vlan && vlan !== +S.info.management_vlan ? "" : "none";
+    $("dhcpd-address-row").style.display = vlan && vlan !== +dhcpManagementVlan ? "" : "none";
     ["vlan", "address", "first", "last"].forEach(function(name) {
         $("dhcpd-" + name).disabled = running;
     });
@@ -3891,14 +3813,15 @@ function dhcpServerRender() {
     dhcpServerFields();
 }
 
-tabHooks["dhcp-server"] = {
+tabHooks.dhcp = {
     enter: function() {
         Promise.all([pollInfo(), getJSON("/vlanlist.json")]).then(function(results) {
             var vlans = results[1];
             dhcpServerVlans = (vlans.vlan || []).map(function(entry) { return Number(entry.id); });
-            S.info.management_vlan = vlans.mgmt;
+            dhcpManagementVlan = vlans.mgmt;
             dhcpServerRender();
-        }).catch(function(error) { toast(error.message, "err"); });
+            return S.n ? undefined : pollStatus();
+        }).then(dhcpSnoopRender).catch(function(error) { toast(error.message, "err"); });
     }
 };
 
@@ -3911,7 +3834,7 @@ $("dhcpd-option-mode").addEventListener("change", function() {
 $("dhcpd-apply").addEventListener("click", function() {
     var enabled = $("dhcpd-on").checked;
     var vlan = +$("dhcpd-vlan").value;
-    var management = S.info.management_vlan;
+    var management = dhcpManagementVlan;
     var first = $("dhcpd-first").value.trim(), last = $("dhcpd-last").value.trim();
     var lease = $("dhcpd-lease").valueAsNumber;
     var fields = ["address", "gateway", "dns1", "dns2"].map(function(name) {
@@ -3953,24 +3876,11 @@ $("dhcpd-apply").addEventListener("click", function() {
     $("dhcpd-controls").disabled = true;
     postCmds(commands).catch(function(error) {
         toast(error.message, "err");
-    }).then(pollInfo).then(function() {
-        S.info.management_vlan = management;
-        dhcpServerRender();
-    }).catch(function(error) {
+    }).then(pollInfo).then(dhcpServerRender).catch(function(error) {
         toast(error.message, "err");
         $("dhcpd-controls").disabled = false;
     });
 });
-
-tabHooks["dhcp-snooping"] = {
-    enter: function() {
-        pollInfo().then(function() {
-            return S.n ? undefined : pollStatus();
-        }).then(dhcpSnoopRender).catch(function(error) {
-            toast(error.message, "err");
-        });
-    }
-};
 
 function dhcpSnoopRender() {
     if (typeof S.info.dhcp_snoop !== "boolean") return;
@@ -4095,7 +4005,7 @@ $("sy-apply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
-["igmp", "mld"].forEach(function(protocol) {
+var multicastRefresh = ["igmp", "mld"].map(function(protocol) {
     var input = $(protocol + "-enabled");
     var apply = $(protocol + "-apply");
     var busy = false;
@@ -4131,8 +4041,13 @@ $("sy-apply").addEventListener("click", function() {
         update(protocol + (input.checked ? " on" : " off"));
     });
     $(protocol + "-refresh").addEventListener("click", function() { update(); });
-    tabHooks[protocol] = {enter: function() { update(); }};
+    return update;
 });
+tabHooks.multicast = {
+    enter: function() {
+        multicastRefresh.forEach(function(refresh) { refresh(); });
+    }
+};
 
 $("sy-syslog").addEventListener("change", function() {
     var cmds = [],
@@ -4944,30 +4859,28 @@ $("wol-add").addEventListener("click", function() {
     }
 });
 
-tabHooks.wol = {
-    enter: function() {
-        if (wolHostsLoaded || wolHostsLoading) return;
-        wolHostsLoading = true;
-        postCmd("wol schedule", true).then(function(r) {
-            if (!/^Wake-on-LAN schedules$/m.test(r.body)) throw new Error(t("wol_load_err"));
-            $("wol-status").textContent = "";
-            $("wol-add").disabled = false;
-            r.body.split("\n").forEach(function(line) {
-                var m = line.match(/^wol schedule (\d+) (off|\d+) ([\da-f:]+) (auto|\d+) ([\da-f]+)$/i);
-                if (!m) return;
-                var bytes = Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); });
-                var time = m[2] === "off" ? "" :
-                    String(Math.floor(+m[2] / 60)).padStart(2, "0") + ":" + String(+m[2] % 60).padStart(2, "0");
-                wolAddRow(+m[1], {name: new TextDecoder().decode(bytes), time: time, mac: m[3], vlan: m[4] === "auto" ? "" : m[4]});
-            });
-            wolHostsLoaded = true;
-        }).catch(function() {
-            $("wol-status").textContent = t("wol_load_err");
-        }).finally(function() {
-            wolHostsLoading = false;
+function wolLoad() {
+    if (wolHostsLoaded || wolHostsLoading) return;
+    wolHostsLoading = true;
+    postCmd("wol schedule", true).then(function(r) {
+        if (!/^Wake-on-LAN schedules$/m.test(r.body)) throw new Error(t("wol_load_err"));
+        $("wol-status").textContent = "";
+        $("wol-add").disabled = false;
+        r.body.split("\n").forEach(function(line) {
+            var m = line.match(/^wol schedule (\d+) (off|\d+) ([\da-f:]+) (auto|\d+) ([\da-f]+)$/i);
+            if (!m) return;
+            var bytes = Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); });
+            var time = m[2] === "off" ? "" :
+                String(Math.floor(+m[2] / 60)).padStart(2, "0") + ":" + String(+m[2] % 60).padStart(2, "0");
+            wolAddRow(+m[1], {name: new TextDecoder().decode(bytes), time: time, mac: m[3], vlan: m[4] === "auto" ? "" : m[4]});
         });
-    }
-};
+        wolHostsLoaded = true;
+    }).catch(function() {
+        $("wol-status").textContent = t("wol_load_err");
+    }).finally(function() {
+        wolHostsLoading = false;
+    });
+}
 
 var pingTimer, pingGeneration = 0, pingActive = false, pingRequest = false;
 var pingLabels = ["ping_idle", "ping_resolving", "ping_running", "ping_done",
@@ -5012,7 +4925,7 @@ function pingCommand(cmd) {
     }).then(function() {
         pingRequest = false;
         pingButtons();
-        if (curTab === "ping") pingRefresh();
+        if (curTab === "tools") pingRefresh();
     });
 }
 
@@ -5034,14 +4947,6 @@ $("ping-form").addEventListener("submit", function(event) {
 });
 
 $("ping-stop").addEventListener("click", function() { pingCommand("ping stop"); });
-tabHooks.ping = {
-    enter: pingRefresh,
-    leave: function() {
-        clearTimeout(pingTimer);
-        ++pingGeneration;
-    }
-};
-
 var cableTimer, cableGeneration = 0, cableRequest = false;
 var cableLabels = ["cable_unknown", "cable_ok", "cable_open", "cable_short", "cable_cross", "cable_mismatch"];
 
@@ -5094,29 +4999,29 @@ $("cable-start").addEventListener("click", function() {
             toast(error.message, "err");
         }).then(function() {
             cableRequest = false;
-            if (curTab === "cabletest") cableRefresh();
+            if (curTab === "tools") cableRefresh();
         });
     });
 });
-tabHooks.cabletest = {
-    enter: cableRefresh,
+tabHooks.tools = {
+    enter: function() {
+        wolLoad();
+        pingRefresh();
+        cableRefresh();
+    },
     leave: function() {
+        clearTimeout(pingTimer);
         clearTimeout(cableTimer);
+        ++pingGeneration;
         ++cableGeneration;
     }
 };
 
 window.addEventListener("hashchange", function() {
-    var id = location.hash.slice(1);
-    if ((id === "fw" || TABS.some(function(tb) {
-            return tb.id === id
-        })) && id !== curTab) showTab(id);
+    var id = tabFromHash();
+    if (id !== curTab) showTab(id);
 });
 (function() {
-    var id = location.hash.slice(1);
-    if (id !== "fw" && !TABS.some(function(tb) {
-            return tb.id === id
-        })) id = "dash";
     pollInfo().catch(function() {});
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
@@ -5124,5 +5029,5 @@ window.addEventListener("hashchange", function() {
                 return isConfCmd(l.trim())
             })) setDirty(true);
     }).catch(function() {});
-    showTab(id);
+    showTab(tabFromHash());
 })();

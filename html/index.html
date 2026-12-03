@@ -55,19 +55,7 @@ a{color:var(--ac);text-decoration:none}
 }
 #navlist li svg{flex:none;stroke:currentColor}
 #navlist li:hover{background:var(--panel2);color:var(--fg)}
-#navlist li.navgroup:hover{background:none}
 #navlist li.act{background:var(--sel);color:var(--ac)}
-#navlist li.navgroup{display:block;padding:0}
-#navlist .navhead{
-  display:flex;align-items:center;gap:9px;padding:7px 10px;
-  border-radius:7px;cursor:pointer;color:var(--fg2);font-weight:500;
-}
-#navlist .navhead:hover{background:var(--panel2);color:var(--fg)}
-#navlist .caret{margin-left:auto;font-size:16px;line-height:1;transition:transform .15s}
-#navlist li.navgroup.open .caret{transform:rotate(90deg)}
-#navlist ul.navsub{display:none;list-style:none;padding:0 0 0 20px;margin:0}
-#navlist li.navgroup.open ul.navsub{display:block}
-#navlist ul.navsub li{padding:6px 10px;font-size:13px}
 #navfoot{padding:10px 16px;border-top:1px solid var(--bd);font-size:12px;color:var(--fg2)}
 #wrap{flex:1;min-width:0;display:flex;flex-direction:column}
 #top{
@@ -500,16 +488,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
-    <section class="tab" id="tab-igmp">
+    <section class="tab grid2" id="tab-multicast">
       <div class="card"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
         <button class="ctl pri" id="igmp-apply" data-i18n="c_apply" disabled>Apply</button>
         <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
       </div>
-    </section>
-
-    <section class="tab" id="tab-mld">
       <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
@@ -616,7 +601,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </div>
       </div>
     </section>
-    <section class="tab" id="tab-dhcp-server">
+    <section class="tab grid2" id="tab-dhcp">
       <div class="card"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
         <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
           <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
@@ -645,9 +630,6 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
         <p class="small mut" data-i18n="dhcpd_note">Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.</p>
       </div>
-    </section>
-
-    <section class="tab" id="tab-dhcp-snooping">
       <div class="card"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
         <fieldset id="dhcp-snoop" disabled style="border:0;padding:0;min-width:0">
           <label class="row"><span data-i18n="c_enabled">Enabled</span>
@@ -661,13 +643,13 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
-    <section class="tab" id="tab-wol">
+    <section class="tab" id="tab-tools">
       <div class="card"><h2 data-i18n="wol_title">Wake-on-LAN</h2>
         <p class="small mut" data-i18n="wol_intro">Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.</p>
         <label class="row"><span class="lb" data-i18n="wol_mac">MAC address</span>
           <input class="in mono" id="wolmac" maxlength="17" spellcheck="false" data-i18n-p="wol_mac_p" placeholder="aa:bb:cc:dd:ee:ff"></label>
         <label class="row"><span class="lb" data-i18n="wol_vlan">VLAN (optional)</span>
-          <input class="in sm" id="wolvlan" type="number" min="0" max="4094" data-i18n-p="wol_vlan_p" placeholder="management VLAN"></label>
+          <input class="in sm" id="wolvlan" type="number" min="0" max="4094" data-i18n-p="wol_vlan_p" placeholder="Auto"></label>
         <div style="margin-top:10px"><button class="ctl pri" id="wolsend" data-i18n="wol_send">Send magic packet</button></div>
       </div>
       <div class="card">
@@ -680,23 +662,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <p class="small mut" id="wol-status" role="status"></p>
         <button class="ctl" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
       </div>
-    </section>
-    <section class="tab" id="tab-cabletest">
-      <div class="card">
-        <label class="row"><span class="lb" data-i18n="c_port">Port</span>
-          <select class="in" id="cable-port" disabled></select></label>
-        <button class="ctl pri" id="cable-start" data-i18n="cable_start" disabled>Run test</button>
-        <p class="small mut" id="cable-status" role="status"></p>
-      </div>
-      <div class="card" id="cable-results" hidden>
-        <table class="t"><thead><tr>
-          <th scope="col" data-i18n="cable_pair">Pair</th>
-          <th scope="col" data-i18n="ping_status">Status</th>
-          <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
-        </tr></thead><tbody id="cable-pairs"></tbody></table>
-      </div>
-    </section>
-    <section class="tab grid2" id="tab-ping">
+      <div class="grid2" style="margin-bottom:16px">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
         <form id="ping-form">
           <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>
@@ -728,6 +694,21 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">—</td></tr>
           <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">—</td></tr>
         </tbody></table>
+      </div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="nav_cabletest">Cable diagnostics</h2>
+        <label class="row"><span class="lb" data-i18n="c_port">Port</span>
+          <select class="in" id="cable-port" disabled></select></label>
+        <button class="ctl pri" id="cable-start" data-i18n="cable_start" disabled>Run test</button>
+        <p class="small mut" id="cable-status" role="status"></p>
+        <div class="scrollx" id="cable-results" hidden>
+          <table class="t"><thead><tr>
+            <th scope="col" data-i18n="cable_pair">Pair</th>
+            <th scope="col" data-i18n="ping_status">Status</th>
+            <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
+          </tr></thead><tbody id="cable-pairs"></tbody></table>
+        </div>
       </div>
     </section>
   </main>
