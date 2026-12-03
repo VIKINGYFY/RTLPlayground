@@ -1707,6 +1707,7 @@ function renderInfo() {
         var v = S.info[r[1]];
         if (r[1] === "uptime") v = fmtUptime(v);
         if (v == null || v === "") return;
+        if (r[1] === "chip_temp") v = String(v).replace(/ C$/, " \u00b0C");
         tb.appendChild(h("div", null, [h("dt", {
             class: "mut",
             text: t(r[0])
