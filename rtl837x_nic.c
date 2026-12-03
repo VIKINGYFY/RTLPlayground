@@ -59,7 +59,7 @@ bool nic_rx_packet(__xdata uint8_t *buffer, uint16_t ring_ptr) __reentrant
 /*
  * Transfers data in XMEM to the ASIC for transmission by the NIC
  */
-void nic_tx_packet(__xdata uint8_t *buffer, uint16_t len, uint16_t ring_ptr)
+bool nic_tx_packet(__xdata uint8_t *buffer, uint16_t len, uint16_t ring_ptr)
 {
 	uint16_t guard = 0;
 
@@ -84,7 +84,8 @@ void nic_tx_packet(__xdata uint8_t *buffer, uint16_t len, uint16_t ring_ptr)
 	while (SFR_NIC_CTRL != 0) {
 		if (++guard == 0) {
 			print_string("NIC: TX transfer did not complete\n");
-			return;
+			return false;
 		}
 	}
+	return true;
 }
