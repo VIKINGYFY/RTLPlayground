@@ -129,6 +129,8 @@ endif
 CONFIG_STAMP := $(BUILDDIR)/.config
 VERSION_HEADER := $(BUILDDIR)/rtlplayground_version.h
 VERSION_DIR ?= .build-versions
+# A release workflow can allocate one revision for all of its machine builds.
+FIRMWARE_RELEASE ?=
 GIT_VERSION := $(shell git rev-parse --verify HEAD 2>/dev/null | cut -c1-7)
 TOOLS_BUILDDIR := $(if $(filter /%,$(BUILDDIR)),$(BUILDDIR)/tools,$(abspath tools/$(BUILDDIR)))
 
@@ -323,7 +325,7 @@ $(VERSION_HEADER): FORCE $(MACHINE_DESCRIPTOR) $(MACHINE_SRC) $(CONFIG)
 	@test -n "$(GIT_VERSION)" || { echo "ERROR: Could not determine the source Git hash." >&2; exit 1; }
 	@mkdir -p "$(@D)"
 	@set -eu; \
-	release=$$(python3 tools/build_version.py "$(MACHINE_CHIPSET)" "$(VERSION_DIR)"); \
+	release=$$(python3 tools/build_version.py "$(MACHINE_CHIPSET)" "$(VERSION_DIR)" --release "$(FIRMWARE_RELEASE)"); \
 	version="$$release-$(GIT_VERSION)"; \
 	printf '%s\n' "Firmware version: $$version"; \
 	printf '%s\n' "#ifndef VERSION_H" "#define VERSION_H" \

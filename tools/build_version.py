@@ -5,13 +5,21 @@ import argparse
 from datetime import datetime, timedelta, timezone
 import fcntl
 from pathlib import Path
+import re
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("chipset", choices=("RTL8372", "RTL8373"))
     parser.add_argument("directory", type=Path)
+    parser.add_argument("--release", help="revision already reserved for a multi-machine release")
     args = parser.parse_args()
+
+    if args.release:
+        if not re.fullmatch(r"[0-9]{8}-r[1-9][0-9]*", args.release):
+            parser.error("release must use YYYYMMDD-rN")
+        print(args.release)
+        return
 
     shanghai = timezone(timedelta(hours=8))
     day = datetime.now(shanghai).strftime("%Y%m%d")

@@ -1,0 +1,153 @@
+name: Release firmware for all devices
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    if: github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Reserve the Shanghai-date revision and partition the machine registry
+        id: plan
+        run: |
+          matrix=$(jq -ce '
+            map(.machine) | sort
+            | if length == 0 or length != (unique | length)
+                 or any(.[]; test("^[A-Z0-9_]+$") | not)
+              then error("machine registry must contain unique machine names")
+              else . end
+            | to_entries | group_by(.key % 8)
+            | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}
+          ' machine/machines.json)
+          day=$(TZ=Asia/Shanghai date +%Y%m%d)
+          tags=$(git ls-remote --tags --refs origin "refs/tags/$day-r*")
+          last=$(sed -nE "s|^[0-9a-f]+[[:space:]]+refs/tags/$day-r([1-9][0-9]*)-[0-9a-f]{7}$|\\1|p" <<< "$tags" | sort -n | tail -1)
+          version="$day-r$((${last:-0} + 1))-${GITHUB_SHA:0:7}"
+          # Reserve the revision even if this build fails.
+          git tag "$version" "$GITHUB_SHA"
+          git push origin "refs/tags/$version"
+          printf 'matrix=%s\nversion=%s\n' "$matrix" "$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: compiler
+        with:
+          path: toolchain
+          key: release-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
+      - name: Prepare the patched compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex libboost-dev patch bzip2 curl
+          make create_build_dir
+
+  build:
+    name: Build firmware (batch ${{ matrix.batch }})
+    needs: prepare
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/cache/restore@v6
+        with:
+          path: toolchain
+          key: release-sdcc-ubuntu-24.04-${{ runner.arch }}-${{ hashFiles('sdcc/*') }}
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config bison flex libboost-dev patch bzip2 curl jq python3 zlib1g-dev
+      - name: Compile and check each firmware image
+        env:
+          MACHINE_NAMES: ${{ matrix.machines }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          read -ra machines <<< "$MACHINE_NAMES"
+          for machine in "${machines[@]}"; do
+            make -j"$(nproc)" CI=1 MACHINE="$machine" FIRMWARE_RELEASE="${VERSION%-*}" OUTPUT_DIR=dist
+            image="dist/rtlplayground-$VERSION-$machine.bin"
+            test "$(stat -c %s "$image")" -eq 524288
+            "tools/output/$machine/crc_calculator" -v "$image"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware-${{ needs.prepare.outputs.version }}-${{ matrix.batch }}
+          path: dist/*.bin
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    needs: [prepare, build]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: firmware-${{ needs.prepare.outputs.version }}-*
+          path: dist
+          merge-multiple: true
+      - name: Check the complete set of firmware images
+        run: |
+          jq -er --arg version "$VERSION" \
+            '.[].machine | "rtlplayground-\($version)-\(.).bin"' machine/machines.json \
+            | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          (cd dist && printf '%s\n' *.bin | LC_ALL=C sort) > "$RUNNER_TEMP/built"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/built"
+          (cd dist && sha256sum -- *.bin > SHA256SUMS)
+      - name: Publish the verified build and remove older releases
+        run: |
+          gh release list --json tagName,isLatest --limit 100 > "$RUNNER_TEMP/releases"
+          latest=$(jq -r '.[] | select(.isLatest) | .tagName' "$RUNNER_TEMP/releases")
+          if [[ $latest =~ ^[0-9]{8}-r[1-9][0-9]*-[0-9a-f]{7}$ && $latest != "$VERSION" ]] &&
+             [[ $(printf '%s\n' "$latest" "$VERSION" | sort -V | tail -1) == "$latest" ]]; then
+            echo "A newer firmware release ($latest) has already been published."
+            exit 0
+          fi
+          count=$(wc -l < "$RUNNER_TEMP/expected")
+          printf 'Built %s firmware images from %s.\n' "$count" "$GITHUB_SHA" > "$RUNNER_TEMP/release-notes"
+          if draft=$(gh release view "$VERSION" --json isDraft --jq .isDraft); then
+            if [[ $draft == true ]]; then
+              gh release upload "$VERSION" --clobber dist/*
+              gh release edit "$VERSION" --draft=false --latest
+            fi
+          else
+            gh release create "$VERSION" --verify-tag --latest \
+              --title "RTLPlayground $VERSION" --notes-file "$RUNNER_TEMP/release-notes" dist/*
+          fi
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$VERSION"
+          gh release view "$VERSION" --json assets --jq '.assets[].name' | LC_ALL=C sort > "$RUNNER_TEMP/uploaded"
+          (cd dist && printf '%s\n' *) | LC_ALL=C sort > "$RUNNER_TEMP/assets"
+          diff -u "$RUNNER_TEMP/assets" "$RUNNER_TEMP/uploaded"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | .tag_name' > "$RUNNER_TEMP/published-tags"
+          while IFS= read -r tag; do
+            if [[ $tag != "$VERSION" ]]; then
+              gh release delete --yes -- "$tag"
+            fi
+          done < "$RUNNER_TEMP/published-tags"
