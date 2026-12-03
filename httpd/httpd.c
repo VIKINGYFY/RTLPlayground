@@ -998,6 +998,7 @@ newdata:
 		__xdata uint8_t *q = p;
 		while (*p && !is_separator(*p))
 			p++;
+		bool has_query = *p == '?';
 		*p = NUL;
 		dbg_string_x(q);
 		dbg_char('\n');
@@ -1019,8 +1020,9 @@ newdata:
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
 			} else if (!strcmp(q, "/vlan.json")) {
-				parse_short(q + 15);
-				send_vlan(short_parsed);
+				if (!has_query || !strstart(q + sizeof("/vlan.json"), "vid=") ||
+				    parse_short(q + sizeof("/vlan.json?vid=") - 1) || send_vlan(short_parsed))
+					send_bad_request();
 			} else if (is_word(q, "/counters.json")) {
 				uint8_t cport = q[20] - '0';
 				if (send_counters(cport))
