@@ -89,14 +89,20 @@ section.tab.act{display:block}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 section.tab.act.grid2{display:grid}
 .grid2>.card{margin-bottom:0}
-.sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--bd)}
 .sysinfo>div{
   display:grid;grid-template-columns:minmax(6em,1fr) minmax(0,2fr);align-items:center;
   gap:12px;padding:7px 12px;overflow-wrap:anywhere;
 }
 .sysinfo>div:not(:last-child){border-bottom:1px solid var(--bd)}
+.sysinfo>div:hover{background:var(--sel)}
 @media (min-width:571px){
   .sysinfo>div:nth-child(odd):nth-last-child(2){border-bottom:0}
+  .sysinfo>div:nth-child(odd):hover+div,
+  .sysinfo>div:nth-child(odd):has(+div:hover){background:var(--sel)}
+  .sysinfo>div:nth-child(odd):last-child{position:relative}
+  .sysinfo>div:nth-child(odd):last-child::after{content:"";position:absolute;inset:0 auto 0 100%;width:100%}
+  .sysinfo>div:nth-child(odd):last-child:hover::after{background:var(--sel)}
 }
 .system-grid>.card{display:flex;flex-direction:column}
 .system-grid label.row>.lb+.in{max-width:100%}
@@ -135,10 +141,10 @@ table.t th{
 table.t th[data-sort]{cursor:pointer;user-select:none}
 table.t th.num{text-align:right}
 table.t td{padding:6px 8px;vertical-align:middle}
-table.t thead tr,table.t tr:not(:last-child){border-bottom:1px solid var(--bd)}
+table.t tr{border-bottom:1px solid var(--bd)}
 table.t :is(th,td){overflow-wrap:anywhere}
-table.t tr:hover td{background:var(--sel)}
 table.t tr.sel{background:var(--panel2); font-weight: bold;}
+table.t tr:hover{background:var(--sel)}
 table.with-actions tr>:last-child{width:1%;text-align:right;white-space:nowrap}
 table.with-actions:not(:has(tbody td:last-child>*)) tr>:last-child{display:none}
 table.with-actions .actions{display:inline-flex;flex-wrap:nowrap;gap:6px}
