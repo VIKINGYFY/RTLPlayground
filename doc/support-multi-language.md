@@ -8,7 +8,7 @@ changes are needed.
 
 All translation logic lives at the top of `html/app.js`:
 
-- A `LANG` object with one sub-object per language (`en`, `ja`, `zh`)
+- A `LANG` object with English (`en`) and Simplified Chinese (`zh`)
 - Language auto-detection (browser language, overridden by the
   `rtl_lang` key in `localStorage`, which the language selector in the
   System section writes)
@@ -50,8 +50,7 @@ nav_dash:"...",
 ```html
 <select class="ctl" id="langSel" data-i18n-t="sy_lang">
   <option value="en">English</option>
-  <option value="ja">日本語</option>
-  <option value="zh">中文</option>
+  <option value="zh">简体中文</option>
   <option value="LANGCODE">Native name</option>
 </select>
 ```
@@ -61,10 +60,11 @@ nav_dash:"...",
 The inline table there holds, per language: page title, subtitle,
 password label, button label, wrong-password message.
 
-### 4. Verify auto-detection
+### 4. Update the language selection
 
-The detection normalises `navigator.language` to its first two
-characters and selects that language if `LANG` has it, otherwise English.
+Update the supported saved choices and browser language mapping in both
+pages. The current mapping uses Simplified Chinese for the `zh` language
+family and English for other browser languages.
 
 ## Two Translation Mechanisms
 
@@ -95,11 +95,8 @@ Strings that are identical in every language (`10M`, `2.5G`, `MAC`,
 
 ## Size Considerations
 
-- Each language adds roughly 3 KB to `app.js` before compression; the
-  build gzips the file, so the flash cost of a language is closer to 1 KB
-- The largest embedded file must stay below 64 KB after compression
-  (`uint16_t` length in the file table); `app.js` with three languages
-  is about 29 KB compressed
+- The build gzips the embedded assets. Each compressed file must fit
+  the 16-bit length in the file table.
 
 ## Build
 
