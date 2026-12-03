@@ -1,8 +1,8 @@
 #ifndef _RTL837X_PINS_H_
 #define _RTL837X_PINS_H_
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "stdbool.h"
+#include "stdint.h"
 
 #define GPIO0_LED0                0
 #define GPIO1_LED1                1

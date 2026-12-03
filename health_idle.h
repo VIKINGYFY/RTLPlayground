@@ -1,7 +1,7 @@
 #ifndef _HEALTH_IDLE_H_
 #define _HEALTH_IDLE_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 static __xdata uint16_t health_t2_per_tick;
 static __xdata uint16_t health_sleep_tick;

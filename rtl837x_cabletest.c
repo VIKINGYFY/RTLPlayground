@@ -1,5 +1,5 @@
-#include <stdint.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "stdbool.h"
 #include "rtl837x_common.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_cabletest.h"

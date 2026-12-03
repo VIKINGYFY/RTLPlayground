@@ -1,9 +1,9 @@
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <stdbool.h>
-#include <stddef.h>
+#include "stdint.h"
+#include "stdio.h"
+#include "string.h"
+#include "stdlib.h"
+#include "stdbool.h"
+#include "stddef.h"
 
 #include "rtl837x_common.h"
 #include "machine.h"

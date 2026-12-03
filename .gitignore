@@ -13,7 +13,6 @@ tools/injector
 tools/fileadder
 build/
 
-# host-test stand-ins for the two generated headers
+# Host-test stand-in for the generated web assets header
 !test/stub/html_data.h
-!test/stub/version.h
 .vscode

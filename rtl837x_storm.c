@@ -1,4 +1,4 @@
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_common.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"

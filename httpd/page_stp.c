@@ -3,7 +3,7 @@
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "uip.h"
-#include <stdint.h>
+#include "stdint.h"
 #include "phy.h"
 #include "machine.h"
 #include "rtl837x_stp.h"

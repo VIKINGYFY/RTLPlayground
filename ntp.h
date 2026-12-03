@@ -1,7 +1,7 @@
 #ifndef _NTP_H_
 #define _NTP_H_
 
-#include <stdint.h>
+#include "stdint.h"
 #include "dns.h"
 
 #define NTP_DST_OFF	0

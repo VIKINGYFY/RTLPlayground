@@ -1,5 +1,5 @@
-#include <8051.h>
-#include <stdint.h>
+#include "8051.h"
+#include "stdint.h"
 
 // #define REGDBG 1
 // #define RXTXDBG 1

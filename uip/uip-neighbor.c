@@ -39,7 +39,7 @@
  *         Adam Dunkels <adam@sics.se>
  */
 
-#include <stddef.h>
+#include "stddef.h"
 #include "uip-neighbor.h"
 #include "../rtl837x_common.h"
 

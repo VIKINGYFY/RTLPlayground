@@ -1,7 +1,7 @@
 #ifndef _RTL837X_SERDES_H_
 #define _RTL837X_SERDES_H_
 
-#include <stdbool.h>
+#include "stdbool.h"
 
 #define SDS_PAGE_CTRL00  0x00
 #define SDS_REG_CTRL00_REG00     0x00

@@ -1,8 +1,8 @@
-#include <stdint.h>
-#include <stdio.h>
+#include "stdint.h"
+#include "stdio.h"
 
 #include "health_idle.h"
-#include <test/support.h>
+#include "test/support.h"
 
 #define PER_TICK 52083u
 

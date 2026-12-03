@@ -33,7 +33,7 @@
  * $Id: uip-split.c,v 1.2 2006/06/12 08:00:30 adam Exp $
  */
 
-#include <stdint.h>
+#include "stdint.h"
 
 #include "../rtl837x_common.h"
 #include "uip-split.h"

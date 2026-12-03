@@ -5,16 +5,16 @@
  * independent statement of the entry layout (hw_mock.h), and what it reads
  * back is checked against what it wrote. The module is compiled unmodified.
  */
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
+#include "stdint.h"
+#include "stdio.h"
+#include "string.h"
 
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "machine.h"
-#include <test/support.h>
-#include <test/hw_mock.h>
+#include "test/support.h"
+#include "test/hw_mock.h"
 
 extern struct machine_runtime machine_detected;
 

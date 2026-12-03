@@ -85,7 +85,7 @@
 #include "uip.h"
 #include "uipopt.h"
 #include "uip_arch.h"
-#include <stddef.h>
+#include "stddef.h"
 
 #pragma codeseg BANK1
 #pragma constseg BANK1

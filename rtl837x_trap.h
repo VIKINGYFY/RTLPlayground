@@ -1,7 +1,7 @@
 #ifndef _RTL837X_TRAP_H_
 #define _RTL837X_TRAP_H_
 
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_common.h"
 
 #define TRAP_RX_HDR_SIZE	(12 + RTL_TAG_SIZE)

@@ -1,7 +1,7 @@
 #ifndef _RTL837X_IGMP_H_
 #define _RTL837X_IGMP_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 #define IGMP_PROTO		2
 #define IGMP_QUERY		0x11

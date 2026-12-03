@@ -8,16 +8,16 @@
  * AddressSanitizer redzones catch the same off-by-one overflows the 8051 hits.
  */
 #include "sdcc_shim.h"
-#include <stdint.h>
-#include <stddef.h>
-#include <stdio.h>
-#include <signal.h>
+#include "stdint.h"
+#include "stddef.h"
+#include "stdio.h"
+#include "signal.h"
 /* Declared by hand instead of <unistd.h>, whose sleep() prototype clashes with
  * the firmware's own sleep() declaration in rtl837x_common.h. */
 extern unsigned int alarm(unsigned int);
 extern void _exit(int);
 #include "rtl837x_common.h"     /* SBUF_SIZE, CMD_BUF_SIZE, CMD_HISTORY_SIZE, decls */
-#include <test/support.h>
+#include "test/support.h"
 #include "rtl837x_phy.h"     /* enum phy_type, decls */
 
 /* --- symbols the editor/parser reference (extern in the firmware headers) --- */

@@ -1,7 +1,7 @@
 #ifndef __PAGE_IMPL_H__
 #define __PAGE_IMPL_H__
 
-#include <stdbool.h>
+#include "stdbool.h"
 
 #define JSONQUOTE(x) #x
 

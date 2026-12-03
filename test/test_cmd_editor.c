@@ -10,11 +10,11 @@
  * overflow is caught by AddressSanitizer redzones on cmd_buffer[].
  */
 #include "sdcc_shim.h"
-#include <stdint.h>
-#include <string.h>
-#include <stdio.h>
+#include "stdint.h"
+#include "string.h"
+#include "stdio.h"
 #include "rtl837x_common.h"     /* CMD_BUF_SIZE */
-#include <test/support.h>
+#include "test/support.h"
 
 /* editor state (globals in cmd_editor.c, external linkage) */
 extern __xdata uint8_t cmd_line_len;

@@ -8,7 +8,7 @@
 #pragma codeseg BANK3
 #pragma constseg BANK3
 
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_lacp.h"

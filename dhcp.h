@@ -2,7 +2,7 @@
 #define _DHCP_H_
 
 #include "uipopt.h"
-#include <stdint.h>
+#include "stdint.h"
 
 #define DHCPC_SERVER_PORT	67
 #define DHCPC_CLIENT_PORT	68

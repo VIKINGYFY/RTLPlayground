@@ -1,7 +1,7 @@
 #ifndef _DNS_H_
 #define _DNS_H_
 
-#include <stdint.h>
+#include "stdint.h"
 #include "timer.h"
 
 #define DNS_NAME_LEN	48

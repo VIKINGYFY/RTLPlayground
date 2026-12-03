@@ -1,7 +1,7 @@
 #ifndef _RTL837X_STORM_H_
 #define _RTL837X_STORM_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 #define STORM_TYPES	4
 #define STORM_METER_BASE	24

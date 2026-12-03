@@ -55,7 +55,7 @@
 #ifndef __UIP_CONF_H__
 #define __UIP_CONF_H__
 
-#include <stdint.h>
+#include "stdint.h"
 
 #define UIP_CONF_EXTERNAL_BUFFER
 #define UIP_ARCH_CHKSUM 1

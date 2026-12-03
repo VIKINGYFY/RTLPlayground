@@ -53,7 +53,7 @@
  *
  */
 
-#include <stddef.h>
+#include "stddef.h"
 
 #include "uip.h"
 #include "uip_arch.h"

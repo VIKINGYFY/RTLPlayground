@@ -77,13 +77,10 @@ JSON polling of the visible section).
 - `fileadder` terminates the embedded files with a NUL directly after the
   content (previously at `data_read + 1`), so the `strlen()`-based size
   computation no longer depends on uninitialised buffer content.
-- `version.h` is now written by a single atomic `printf` (change from
-  upstream) instead of five separate `echo`s, so a parallel build
-  (`make -j`) can no longer read a half-written copy.  It depends on
-  `FORCE`, so its recipe runs on every build, but the file is only
-  rewritten when its content changes.  The minified copy in
-  `output/html_min/` is redone only when a web file, the list of web
-  files or `tools/minify.py` changes.
+- Each firmware build writes `rtlplayground_version.h` to its build directory
+  before compiling the files that use it. This keeps the firmware string and
+  the image name in sync under `make -j`. The minified web assets rebuild when
+  their source files, the file list or the minifiers change.
 
 ## Verification
 

@@ -1,8 +1,8 @@
 #ifndef RTL837X_NIC_H
 #define RTL837X_NIC_H
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "stdbool.h"
+#include "stdint.h"
 
 // #define RXTXDBG 1
 

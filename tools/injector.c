@@ -2,8 +2,8 @@
  * injector <input.bin> <patch.hex> <output.bin>
  * e.g.:  ./injector image.bin patch.hex image_patched.bin
  */
-#include <stdio.h>
-#include <stdlib.h>
+#include "stdio.h"
+#include "stdlib.h"
 
 #define OFFSET 2
 

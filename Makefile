@@ -115,7 +115,7 @@ ifndef BUILDDIR
 endif
 
 CONFIG_STAMP := $(BUILDDIR)/.config
-VERSION_HEADER := $(BUILDDIR)/version.h
+VERSION_HEADER := $(BUILDDIR)/rtlplayground_version.h
 VERSION_DIR ?= .build-versions
 GIT_VERSION := $(shell git rev-parse --verify HEAD 2>/dev/null | cut -c1-7)
 TOOLS_BUILDDIR := $(if $(filter /%,$(BUILDDIR)),$(BUILDDIR)/tools,$(abspath tools/$(BUILDDIR)))

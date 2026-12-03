@@ -12,9 +12,9 @@
  *
  * Run: make -C test    (exit code 0 = all scenarios pass)
  */
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "stdio.h"
+#include "stdlib.h"
+#include "string.h"
 
 /* Some hosts ship these in <sys/_endian.h>, and they assign to their argument;
  * uip.h refuses to be included next to them. The firmware definitions are the

@@ -6,14 +6,14 @@
  * The polynomial of the CRC is 0xa001: x^16 + x^15 + x^2 + 1
  */
 
-#include <stdio.h>
-#include <stdint.h>
-#include <stdbool.h>
-#include <argp.h>
-#include <string.h>
-#include <fcntl.h>
-#include <stdlib.h>
-#include <unistd.h>
+#include "stdio.h"
+#include "stdint.h"
+#include "stdbool.h"
+#include "argp.h"
+#include "string.h"
+#include "fcntl.h"
+#include "stdlib.h"
+#include "unistd.h"
 
 
 // Use a 4MB buffer, the same as the flash rom size

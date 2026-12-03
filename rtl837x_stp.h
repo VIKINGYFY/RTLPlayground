@@ -1,7 +1,7 @@
 #ifndef _RTL837X_STP_H_
 #define _RTL837X_STP_H_
 
-#include <stdint.h>
+#include "stdint.h"
 #include "timer.h"
 void stp_in(void) __banked;
 void stp_setup(void) __banked;

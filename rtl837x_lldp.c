@@ -10,7 +10,7 @@
 #include "uip.h"
 #include "uip/uip.h"
 #include "machine.h"
-#include <version.h>
+#include "rtlplayground_version.h"
 #include "timer.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"

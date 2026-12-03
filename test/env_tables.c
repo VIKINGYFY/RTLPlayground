@@ -5,8 +5,8 @@
  * Buffers keep their firmware sizes so AddressSanitizer sees the same bounds
  * the 8051 has.
  */
-#include <stdint.h>
-#include <stdio.h>
+#include "stdint.h"
+#include "stdio.h"
 
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
@@ -16,7 +16,7 @@
 #include "syslog.h"
 #include "dhcp.h"
 #include "rtl837x_phy.h"
-#include <test/support.h>
+#include "test/support.h"
 #include "rtl837x_lacp.h"
 
 /* ---- console: everything lands in out_buf (support.c) ---- */

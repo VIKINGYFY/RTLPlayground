@@ -11,8 +11,8 @@
 #ifndef SDCC_SHIM_H
 #define SDCC_SHIM_H
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "stdbool.h"
+#include "stdint.h"
 
 /* Memory-space qualifiers → nothing (host has one flat address space). */
 #define __xdata
@@ -42,7 +42,7 @@
  * everything, so pulling <string.h> in here puts the libc versions in scope
  * before any firmware header and nothing clashes. sleep() is not in
  * <string.h> and is declared on its own rather than through <unistd.h>. */
-#include <string.h>
+#include "string.h"
 extern unsigned int sleep(unsigned int seconds);
 
 /* Function attributes → nothing (no banking / no 8051 calling conventions). */

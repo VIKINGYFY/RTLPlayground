@@ -1,8 +1,8 @@
 #ifndef _RTL837X_CABLETEST_H_
 #define _RTL837X_CABLETEST_H_
 
-#include <stdint.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "stdbool.h"
 
 #define CABLE_RESULT_UNSPEC		0
 #define CABLE_RESULT_OK			1

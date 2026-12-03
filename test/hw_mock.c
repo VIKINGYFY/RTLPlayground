@@ -6,10 +6,10 @@
  * keywords here and re-including the header emits the definitions once, so
  * the mock tracks the real register list without a hand-kept copy.
  */
-#include <stdint.h>
-#include <stdbool.h>
-#include <string.h>
-#include <stdlib.h>
+#include "stdint.h"
+#include "stdbool.h"
+#include "string.h"
+#include "stdlib.h"
 
 #undef __sfr
 #undef __sfr16
@@ -31,7 +31,7 @@
 
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
-#include <test/hw_mock.h>
+#include "test/hw_mock.h"
 
 uint8_t sfr_data[4];
 unsigned long hw_reads, hw_writes;

@@ -9,7 +9,7 @@
 // Phy ID of the external RTL8224 PHY.
 #define RTL8224_PHY_ID 0x00
 
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_common.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"

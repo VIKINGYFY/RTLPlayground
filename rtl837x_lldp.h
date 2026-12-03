@@ -1,7 +1,7 @@
 #ifndef _LLDP_H_
 #define _LLDP_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 #define LLDP_MIN_ETHERNET_PAYLOAD_LENGTH 46
 #define LLDP_ETHERTYPE       0x88cc

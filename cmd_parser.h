@@ -1,7 +1,7 @@
 #ifndef _CMD_PARSER_H_
 #define _CMD_PARSER_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 #include "rtl837x_common.h"
 

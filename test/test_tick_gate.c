@@ -4,13 +4,13 @@
  * timer.c; the STP block of handle_tick() is restated here, so this
  * checks the arithmetic, not that function.
  */
-#include <stdint.h>
-#include <stdio.h>
+#include "stdint.h"
+#include "stdio.h"
 
 #include "rtl837x_common.h"
 #include "rtl837x_stp.h"
 #include "timer.h"
-#include <test/support.h>
+#include "test/support.h"
 
 volatile uint32_t ticks;
 

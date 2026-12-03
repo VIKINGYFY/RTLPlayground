@@ -1,7 +1,7 @@
-#include <stdint.h>
-#include <stdbool.h>
-#include <stdio.h>
-#include <string.h>
+#include "stdint.h"
+#include "stdbool.h"
+#include "stdio.h"
+#include "string.h"
 
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"

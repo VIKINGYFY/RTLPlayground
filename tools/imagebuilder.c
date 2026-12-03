@@ -2,16 +2,16 @@
  * Adds data files into specified locations of an image, optionally creates
  * an index in the form of a header file
  */
-#include <stdint.h>
-#include <fcntl.h>
-#include <arpa/inet.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <argp.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "fcntl.h"
+#include "arpa/inet.h"
+#include "sys/stat.h"
+#include "unistd.h"
+#include "stdio.h"
+#include "stdlib.h"
+#include "string.h"
+#include "argp.h"
+#include "stdbool.h"
 
 
 #define OFFSET 2

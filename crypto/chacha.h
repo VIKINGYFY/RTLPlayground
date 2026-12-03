@@ -1,7 +1,7 @@
 #ifndef _CHACHA_H_
 #define _CHACHA_H_
 
-#include <stdint.h>
+#include "stdint.h"
 
 // In order to test, CHACHA20_TEST needs to be defined
 // #define CHACHA20_TEST

@@ -3,8 +3,8 @@
 
 #include "clock-arch.h"
 #include "uip/uip-conf.h"
-#include <stdint.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "stdbool.h"
 
 #define SYS_TICK_HZ CLOCK_CONF_SECOND
 

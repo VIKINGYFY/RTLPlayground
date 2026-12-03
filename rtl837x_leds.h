@@ -21,7 +21,7 @@
 #define LEDS_5G			0x40000
 #define LEDS_TWO_PAIR_2G5	0x80000
 
-#include <stdint.h>
+#include "stdint.h"
 void leds_dump(void) __banked;
 void leds_setup(void) __banked;
 

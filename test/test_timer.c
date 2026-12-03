@@ -2,11 +2,11 @@
  * test_timer.c - timer.c against a ticks counter the test moves by hand:
  * expiry on the tick, wrap of the 16-bit clock, reset keeping its phase.
  */
-#include <stdint.h>
-#include <stdio.h>
+#include "stdint.h"
+#include "stdio.h"
 #include "rtl837x_common.h"
 #include "timer.h"
-#include <test/support.h>
+#include "test/support.h"
 
 volatile uint32_t ticks;
 

@@ -3,7 +3,7 @@
  * This code is in the Public Domain
  */
 
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_common.h"
 #include "rtl837x_stp.h"
 #include "machine.h"

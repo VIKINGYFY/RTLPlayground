@@ -8,8 +8,8 @@
 #ifndef TEST_SUPPORT_H
 #define TEST_SUPPORT_H
 
-#include <stdint.h>
-#include <stddef.h>
+#include "stdint.h"
+#include "stddef.h"
 
 /* Distinct-named string helpers so host code needn't include <string.h>, which
  * would clash with the firmware's own memset/strlen/strcpy prototypes in

@@ -1,9 +1,9 @@
 #pragma codeseg BANK3
 #pragma constseg BANK3
 
-#include <8051.h>
-#include <stdint.h>
-#include <stdbool.h>
+#include "8051.h"
+#include "stdint.h"
+#include "stdbool.h"
 
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"

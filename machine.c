@@ -1,6 +1,6 @@
-#include <stdint.h>
-#include <stdbool.h>
-#include <machine.h>
+#include "stdint.h"
+#include "stdbool.h"
+#include "machine.h"
 
 extern __code const struct machine machine;
 

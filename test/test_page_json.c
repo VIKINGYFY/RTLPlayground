@@ -4,18 +4,18 @@
  * compiled unmodified, so what the web page shows is checked against what
  * the CLI configured, through the same bytes the switch would hold.
  */
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
+#include "stdint.h"
+#include "stdio.h"
+#include "string.h"
+#include "stdlib.h"
 
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "machine.h"
 #include "page_impl.h"
-#include <test/support.h>
-#include <test/hw_mock.h>
+#include "test/support.h"
+#include "test/hw_mock.h"
 
 extern uint8_t  outbuf[TCP_OUTBUF_SIZE];
 extern uint16_t slen;

@@ -5,7 +5,7 @@
 // #define DEBUG
 // #define REGDBG 1
 
-#include <8051.h>
+#include "8051.h"
 #include "cmd_parser.h"
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
@@ -28,7 +28,7 @@
 #include "dns.h"
 #include "ntp.h"
 #include "uip/uip.h"
-#include <version.h>
+#include "rtlplayground_version.h"
 
 #include "machine.h"
 #include "rtl837x_leds.h"

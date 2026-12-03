@@ -1,8 +1,8 @@
 #ifndef _MACHINE_H_
 #define _MACHINE_H_
 
-#include <stdint.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "stdbool.h"
 #include "rtl837x_serdes.h"
 
 #define MACHINE_STR_HELPER(x)  #x

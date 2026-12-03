@@ -1,7 +1,7 @@
 #ifndef _RTL837X_PORT_H_
 #define _RTL837X_PORT_H_
 
-#include <stdint.h>
+#include "stdint.h"
 #include "rtl837x_regs.h"
 
 #define STAT_COUNTER_TX_PKTS	46

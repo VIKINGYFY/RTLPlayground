@@ -1,8 +1,8 @@
 #ifndef _SYSLOG_H_
 #define _SYSLOG_H_
 
-#include <stdbool.h>
-#include <stdint.h>
+#include "stdbool.h"
+#include "stdint.h"
 
 #define LOGBUF_SIZE 512
 

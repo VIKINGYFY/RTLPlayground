@@ -16,8 +16,8 @@
 #ifndef TEST_HW_MOCK_H
 #define TEST_HW_MOCK_H
 
-#include <stdint.h>
-#include <stdbool.h>
+#include "stdint.h"
+#include "stdbool.h"
 
 void     hw_reset(void);                       /* every register 0, tables empty */
 void     hw_reg_set(uint16_t addr, uint32_t v);
