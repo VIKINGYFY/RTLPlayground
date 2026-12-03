@@ -156,6 +156,7 @@ table.t .rate-field select.in{width:auto}
 .row-info{display:inline-grid;place-items:center;width:var(--control-height);height:var(--control-height);color:var(--fg2)}
 button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
+#traffic td.num{white-space:nowrap}
 .scrollx{max-width:100%;overflow-x:auto}
 :where(main,.scrollx,#strip,#navlist,#mbody,#sy-cout,textarea.cfg){scrollbar-width:thin;scrollbar-color:var(--fg2) transparent}
 :is(button.ctl,select.ctl,input.in,select.in){height:var(--control-height)}
@@ -318,9 +319,14 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
   <main>
     <section class="tab act" id="tab-dash">
       <div class="card"><h2 data-i18n="d_system">System</h2><dl class="sysinfo" id="sysinfo"></dl></div>
-      <div class="card"><h2><span data-i18n="c_port">Port</span> <span class="hint" data-i18n="d_traffic_h">packets/s, live</span></h2>
-        <div class="scrollx"><table class="t" id="traffic">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th>VLAN ID</th><th class="num" data-i18n="d_txpps">TX pps</th><th class="num" data-i18n="d_rxpps">RX pps</th><th class="num" data-i18n="d_txbad">TX bad</th><th class="num" data-i18n="d_rxbad">RX bad</th></tr></thead>
+      <div class="card"><h2 data-i18n="c_port">Port</h2>
+        <div class="scrollx"><table class="t with-actions" id="traffic">
+          <thead><tr>
+            <th data-i18n="c_port">Port</th><th data-i18n="c_link">Link</th><th>VLAN ID</th>
+            <th class="num" data-i18n="d_tx_rate">TX rate</th><th class="num" data-i18n="d_tx_count">TX count</th><th class="num" data-i18n="st_txb">TX errors</th>
+            <th class="num" data-i18n="d_rx_rate">RX rate</th><th class="num" data-i18n="d_rx_count">RX count</th><th class="num" data-i18n="st_rxb">RX errors</th>
+            <th data-i18n="st_details">Details</th>
+          </tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
@@ -367,14 +373,6 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="scrollx"><table class="t" id="stpcnt">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="stp_crx">BPDUs received</th><th data-i18n="stp_ctx">BPDUs sent</th><th data-i18n="stp_ctrx">TC received</th><th data-i18n="stp_cttx">TC sent</th><th data-i18n="stp_cage">Last BPDU [s]</th></tr></thead>
           <tbody></tbody></table></div></details>
-      </div>
-    </section>
-
-    <section class="tab" id="tab-stats">
-      <div class="card"><h2><span data-i18n="st_title">Port statistics</span> <span class="hint" data-i18n="st_h">totals since boot</span></h2>
-        <div class="scrollx"><table class="t with-actions" id="stable">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th class="num" data-i18n="st_txg">TX good</th><th class="num" data-i18n="st_txb">TX bad</th><th class="num" data-i18n="st_rxg">RX good</th><th class="num" data-i18n="st_rxb">RX bad</th><th></th></tr></thead>
-          <tbody></tbody></table></div>
       </div>
     </section>
 

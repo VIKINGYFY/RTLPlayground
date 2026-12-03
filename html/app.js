@@ -4,7 +4,6 @@ var LANG = {
         nav_dash: "Dashboard",
         nav_ports: "Ports",
         nav_stp: "Spanning tree",
-        nav_stats: "Statistics",
         nav_vlan: "VLANs",
         nav_l2: "IP/MAC table",
         nav_mirror: "Mirroring",
@@ -129,11 +128,10 @@ var LANG = {
         c_yes: "yes",
         c_no: "no",
         d_system: "System",
-        d_traffic_h: "packets/s, live",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
-        d_txbad: "TX bad",
-        d_rxbad: "RX bad",
+        d_tx_rate: "TX rate",
+        d_tx_count: "TX count",
+        d_rx_rate: "RX rate",
+        d_rx_count: "RX count",
         i_host: "Hostname",
         i_ip: "IP address",
         i_mask: "Netmask",
@@ -241,12 +239,10 @@ var LANG = {
         stp_ctrx: "TC received",
         stp_cttx: "TC sent",
         stp_cage: "Last BPDU [s]",
-        st_title: "Port statistics",
-        st_h: "totals since boot",
         st_txg: "TX good",
-        st_txb: "TX bad",
+        st_txb: "TX errors",
         st_rxg: "RX good",
-        st_rxb: "RX bad",
+        st_rxb: "RX errors",
         st_details: "Details",
         st_counters: "MIB counters",
         st_nonzero: "non-zero only",
@@ -484,7 +480,6 @@ var LANG = {
         nav_dash: "仪表盘",
         nav_ports: "端口",
         nav_stp: "生成树",
-        nav_stats: "统计",
         nav_vlan: "VLAN",
         nav_l2: "IP/MAC 表",
         nav_mirror: "端口镜像",
@@ -609,11 +604,10 @@ var LANG = {
         c_yes: "是",
         c_no: "否",
         d_system: "系统",
-        d_traffic_h: "包/秒，实时",
-        d_txpps: "TX pps",
-        d_rxpps: "RX pps",
-        d_txbad: "TX 错误",
-        d_rxbad: "RX 错误",
+        d_tx_rate: "TX 速率",
+        d_tx_count: "TX 统计",
+        d_rx_rate: "RX 速率",
+        d_rx_count: "RX 统计",
         i_host: "主机名",
         i_ip: "IP 地址",
         i_mask: "子网掩码",
@@ -721,8 +715,6 @@ var LANG = {
         stp_ctrx: "收到的 TC",
         stp_cttx: "发送的 TC",
         stp_cage: "上次收到 BPDU [秒]",
-        st_title: "端口统计",
-        st_h: "自启动以来的累计值",
         st_txg: "TX 正常",
         st_txb: "TX 错误",
         st_rxg: "RX 正常",
@@ -1277,7 +1269,10 @@ function modal(title, bodyEl, buttons) {
 
 function closeModal() {
     S.detail = null;
-    if (ctrPoll) ctrPoll.stop();
+    if (ctrPoll) {
+        ctrPoll.stop();
+        ctrPoll = null;
+    }
     $("mback").classList.remove("show")
 }
 $("mx").addEventListener("click", closeModal);
@@ -1334,10 +1329,6 @@ var TABS = [{
     {
         id: "stp",
         icon: "M12 3v5M12 8L5 13v8M12 8l7 5v8M2 21h20"
-    },
-    {
-        id: "stats",
-        icon: "M4 20V10M10 20V4M16 20v-7M22 20H2"
     },
     {
         id: "vlan",
@@ -1847,10 +1838,15 @@ function dashStatus() {
     var tb = $("traffic").tBodies[0];
     if (tb.rows.length !== S.n) {
         tb.innerHTML = "";
-        for (var i = 0; i < S.n; i++) {
+        S.ports.forEach(function(p) {
             var tr = tb.insertRow();
-            for (var c = 0; c < 7; c++) tr.insertCell().className = c >= 3 ? "num" : "";
-        }
+            for (var c = 0; c < 9; c++) tr.insertCell().className = c >= 3 ? "num" : "";
+            tr.insertCell().appendChild(h("button", {
+                class: "ctl",
+                text: t("st_details"),
+                onclick: function() { showCounters(p.port); }
+            }));
+        });
     }
     S.ports.forEach(function(p) {
         var r = tb.rows[p.port - 1];
@@ -1860,15 +1856,20 @@ function dashStatus() {
         r.cells[1].innerHTML = linkBadge(p);
         r.cells[2].textContent = rangeStr(dashVlans[p.port] || []);
         r.cells[3].textContent = rt ? fmtPps(rt.tx) : "-";
-        r.cells[4].textContent = rt ? fmtPps(rt.rx) : "-";
+        r.cells[4].textContent = BigInt(p.txG).toString();
         r.cells[5].textContent = BigInt(p.txB).toString();
-        r.cells[6].textContent = BigInt(p.rxB).toString();
+        r.cells[6].textContent = rt ? fmtPps(rt.rx) : "-";
+        r.cells[7].textContent = BigInt(p.rxG).toString();
+        r.cells[8].textContent = BigInt(p.rxB).toString();
     });
 }
 tabHooks.dash = {
     enter: function() {
         pollInfo().catch(function() {});
         dashLoadVlans().catch(function() {});
+    },
+    leave: function() {
+        if (ctrPoll) closeModal();
     },
     status: dashStatus,
 };
@@ -2407,7 +2408,7 @@ function decodeCounters(s) {
 }
 var ctrPoll = null;
 
-function showCounters(i) {
+function showCounters(port) {
     var body = h("div");
     var bar = h("div", {
         class: "actions",
@@ -2429,7 +2430,7 @@ function showCounters(i) {
     body.appendChild(wrap);
 
     function load() {
-        return getJSON("/counters.json?port=" + (i + 1)).then(function(s) {
+        return getJSON("/counters.json?port=" + port).then(function(s) {
             var rows = decodeCounters(s);
             var tb = h("table", {
                 class: "t"
@@ -2451,6 +2452,8 @@ function showCounters(i) {
             });
             wrap.innerHTML = "";
             wrap.appendChild(tb);
+        }).catch(function() {
+            wrap.textContent = t("st_fail");
         });
     }
     nz.addEventListener("change", load);
@@ -2459,10 +2462,8 @@ function showCounters(i) {
         return auto.checked ? load() : Promise.resolve()
     }, 2500);
     ctrPoll.start();
-    load().catch(function() {
-        wrap.textContent = t("st_fail")
-    });
-    modal(t("c_port") + " " + (i + 1) + ": " + t("st_counters"), body,
+    load();
+    modal(t("c_port") + " " + port + ": " + t("st_counters"), body,
         [h("button", {
                 class: "ctl",
                 text: t("c_refresh"),
@@ -2473,48 +2474,10 @@ function showCounters(i) {
             h("button", {
                 class: "ctl pri",
                 text: t("c_close"),
-                onclick: function() {
-                    ctrPoll.stop();
-                    closeModal()
-                }
+                onclick: closeModal
             })
         ]);
 }
-
-function statsStatus() {
-    var tb = $("stable").tBodies[0];
-    if (tb.rows.length !== S.n) {
-        tb.innerHTML = "";
-        for (var i = 0; i < S.n; i++)(function(i) {
-            var tr = tb.insertRow();
-            for (var c = 0; c < 7; c++) tr.insertCell().className = c >= 3 ? "num" : "";
-            tr.insertCell().appendChild(h("button", {
-                class: "ctl",
-                text: t("st_details"),
-                onclick: function() {
-                    showCounters(i)
-                }
-            }));
-        })(i);
-    }
-    S.ports.forEach(function(p) {
-        var r = tb.rows[p.port - 1];
-        if (!r) return;
-        r.cells[0].textContent = p.port;
-        r.cells[1].textContent = p.name || "";
-        r.cells[2].innerHTML = linkBadge(p);
-        r.cells[3].textContent = BigInt(p.txG).toString();
-        r.cells[4].textContent = BigInt(p.txB).toString();
-        r.cells[5].textContent = BigInt(p.rxG).toString();
-        r.cells[6].textContent = BigInt(p.rxB).toString();
-    });
-}
-tabHooks.stats = {
-    leave: function() {
-        if (ctrPoll) ctrPoll.stop()
-    },
-    status: statsStatus,
-};
 
 function rangeStr(list) {
     if (!list.length) return "-";
