@@ -95,6 +95,10 @@ ifeq ($(strip $(FRIENDLY_NAME)),)
 $(error friendly_name is missing from $(MACHINE_DESCRIPTOR))
 endif
 	MACHINE_CC_FLAGS += -DFRIENDLY_NAME='"$(FRIENDLY_NAME)"'
+	# Use the model as a DNS label. A bare PCB build uses its PCB name.
+	HOSTNAME_SOURCE := $(if $(GENERIC_PCB_BUILD),$(MACHINE_PCB_NAME),$(FRIENDLY_NAME))
+	DEFAULT_HOSTNAME := $(shell printf '%s\n' '$(HOSTNAME_SOURCE)' | LC_ALL=C sed -E 's/^[[:alpha:]]+ +//; s/[^a-zA-Z0-9-]+/-/g; s/^-+//' | cut -c1-23 | sed -E 's/-+$$//')
+	MACHINE_CC_FLAGS += -DDEFAULT_HOSTNAME='"$(DEFAULT_HOSTNAME)"'
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
 endif
