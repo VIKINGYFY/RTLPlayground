@@ -196,6 +196,13 @@ int8_t vlan_get(uint16_t vlan) __banked
 }
 
 
+bool vlan_has_cpu(uint16_t vlan) __banked
+{
+	return vlan_get(vlan) == 0 && (sfr_data[0] & 0x02) &&
+	       (sfr_data[2] & (PMASK_CPU >> 8));
+}
+
+
 __xdata uint16_t vlan_name(uint16_t vlan) __banked
 {
 	__xdata int16_t i = 0;

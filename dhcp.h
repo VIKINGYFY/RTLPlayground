@@ -34,7 +34,6 @@ extern __xdata uint8_t dhcpd_option43_len;
 extern __xdata uint16_t dhcpd_vlan;
 uint8_t dhcpd_configure(const __xdata uint8_t *encoded) __banked;
 uint8_t dhcpd_input(void) __banked;
-extern __xdata uint8_t dhcpd_pool_first, dhcpd_pool_count;
 extern __xdata struct uip_udp_conn * __xdata dhcpd_conn;
 uint8_t dhcpd_start(void) __banked;
 void dhcpd_stop(void) __banked;

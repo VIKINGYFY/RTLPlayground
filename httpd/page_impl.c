@@ -274,9 +274,9 @@ void send_basic_info(void)
 	for (uint8_t i = 0; i < DHCPD_CONFIG_HEADER + dhcpd_option43_len; i++)
 		byte_to_html(((__xdata uint8_t *)&dhcpd_config)[i]);
 	str_code_to_html("\",\"dhcp_pool_first\":");
-	itoa_html(dhcpd_pool_first);
+	itoa_html(dhcpd_config.first);
 	str_code_to_html(",\"dhcp_pool_count\":");
-	itoa_html(dhcpd_pool_count);
+	itoa_html(dhcpd_config.count);
 	str_code_to_html(",\"dhcp_snoop\":");
 	bool_to_json(dhcp_snoop_on);
 	str_code_to_html(",\"dhcp_trusted_ports\":[");

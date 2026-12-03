@@ -1,5 +1,5 @@
 /*
- * This is a DHCP client implementation for the RTL837x-based switches
+ * DHCP client and VLAN-scoped DHCP server for RTL837x switches
  */
 
 // #define REGDBG
@@ -8,6 +8,7 @@
 #include "stdint.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_common.h"
+#include "rtl837x_port.h"
 #include "dhcp.h"
 #include "dns.h"
 #include "uip.h"
@@ -67,7 +68,6 @@ struct dhcpd_lease {
 
 static __xdata struct dhcpd_lease dhcpd_leases[DHCPD_POOL_MAX];
 __xdata struct uip_udp_conn * __xdata dhcpd_conn;
-__xdata uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_DEFAULT;
 __xdata uint16_t dhcpd_vlan;
 __xdata struct dhcpd_config dhcpd_config = {
 	.lease_hi = 3600 >> 8, .lease_lo = 3600 & 255,
@@ -289,10 +289,20 @@ uint8_t long_opt(void)
 }
 
 
-void parse_opts(void)
+static bool parse_opts(__xdata uint16_t end)
 {
-	while (DHCP_OPT[dhcp_state.opt_ptr] && DHCP_OPT[dhcp_state.opt_ptr] != DHCP_END) {
-		switch(DHCP_OPT[dhcp_state.opt_ptr]) {
+	while (dhcp_state.opt_ptr < end) {
+		uint8_t code = DHCP_OPT[dhcp_state.opt_ptr];
+		if (code == DHCP_END)
+			return true;
+		if (!code) {
+			dhcp_state.opt_ptr++;
+			continue;
+		}
+		if (end - dhcp_state.opt_ptr < 2 ||
+		    DHCP_OPT[dhcp_state.opt_ptr + 1] > end - dhcp_state.opt_ptr - 2)
+			return false;
+		switch (code) {
 		case DHCP_SUBNET_MASK:
 			ip_opt(&dhcp_state.subnet[0]);
 			break;
@@ -320,20 +330,18 @@ void parse_opts(void)
 			if (long_opt())
 				dhcp_state.renewal = long_value;
 			break;
-		case DHCP_END:
-			break;
 		default:
-			print_string("Unknown DHCP option: "); print_byte(DHCP_OPT[dhcp_state.opt_ptr]); write_char('\n');
-			dhcp_state.opt_ptr++;
-			dhcp_state.opt_ptr += DHCP_OPT[dhcp_state.opt_ptr];
-			dhcp_state.opt_ptr++;
+			dhcp_state.opt_ptr += 2u + DHCP_OPT[dhcp_state.opt_ptr + 1];
 		}
 	}
+	return false;
 }
 
 
 void parse_dhcp(void)
 {
+	if (uip_datalen() < sizeof(struct dhcp_pkt) + 3 || DHCP_P->type != 2)
+		return;
 	if (DHCP_P->tid != dhcp_state.transaction_id)
 		return;
 	if (DHCP_P->cookie[0] != 0x63 || DHCP_P->cookie[1] != 0x82 || DHCP_P->cookie[2] != 0x53 || DHCP_P->cookie[3] != 0x63)
@@ -342,18 +350,21 @@ void parse_dhcp(void)
 	dhcp_state.opt_ptr = 0;
 	if (DHCP_OPT[dhcp_state.opt_ptr++] != DHCP_MESSAGE_TYPE || DHCP_OPT[dhcp_state.opt_ptr++] != DHCP_MESSAGE_TYPE_LEN)
 		return;
-	if (DHCP_OPT[dhcp_state.opt_ptr] == DHCP_MESSAGE_OFFER) {
-		dhcp_state.opt_ptr++;
+	uint8_t type = DHCP_OPT[dhcp_state.opt_ptr++];
+	if ((type != DHCP_MESSAGE_OFFER || dhcp_state.state != DHCP_DISCOVER_SENT) &&
+	    (type != DHCP_MESSAGE_ACK || dhcp_state.state != DHCP_REQUEST_SENT))
+		return;
+	if (!parse_opts(uip_datalen() - sizeof(struct dhcp_pkt)))
+		return;
+	if (type == DHCP_MESSAGE_OFFER) {
 		dhcp_state.current_ip[0] = DHCP_P->your_ip[0];
 		dhcp_state.current_ip[1] = DHCP_P->your_ip[1];
 		dhcp_state.current_ip[2] = DHCP_P->your_ip[2];
 		dhcp_state.current_ip[3] = DHCP_P->your_ip[3];
-		parse_opts();
 		print_string("DHCP offer received for IP "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');
 		dhcp_send_request();
-	} else if (DHCP_OPT[dhcp_state.opt_ptr++] == DHCP_MESSAGE_ACK) {
-		parse_opts();
+	} else {
 		print_string("DHCP ACK, our IP is "); dhcp_print_ip(dhcp_state.current_ip);
 		write_char('\n');
 		print_string("DHCP netmask "); dhcp_print_ip(dhcp_state.subnet);
@@ -507,6 +518,12 @@ static uint8_t dhcpd_hex(uint8_t ch)
 	return ch >= 'a' && ch <= 'f' ? ch - 'a' + 10 : 255;
 }
 
+static void dhcpd_clear_leases(void)
+{
+	for (uint8_t i = 0; i < DHCPD_POOL_MAX; i++)
+		dhcpd_leases[i].remaining = 0;
+}
+
 uint8_t dhcpd_configure(const __xdata uint8_t *encoded) __banked
 {
 	static __xdata struct dhcpd_config candidate;
@@ -546,20 +563,18 @@ uint8_t dhcpd_configure(const __xdata uint8_t *encoded) __banked
 	     memcmp(candidate.address, dhcpd_config.address, 4)))
 		return 0;
 	if (candidate.first != dhcpd_config.first || candidate.count != dhcpd_config.count)
-		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
+		dhcpd_clear_leases();
 	memcpy(&dhcpd_config, &candidate, len);
 	dhcpd_option43_len = len - DHCPD_CONFIG_HEADER;
-	dhcpd_pool_first = dhcpd_config.first;
-	dhcpd_pool_count = dhcpd_config.count;
 	return 1;
 }
 
 void dhcpd_show(void) __banked
 {
 	print_string(dhcpd_conn ? "DHCP server on, pool ." : "DHCP server off, pool .");
-	itoa(dhcpd_pool_first);
+	itoa(dhcpd_config.first);
 	print_string(" through .");
-	itoa(dhcpd_pool_first + dhcpd_pool_count - 1);
+	itoa(dhcpd_config.first + dhcpd_config.count - 1);
 	write_char('\n');
 }
 
@@ -578,9 +593,7 @@ uint8_t dhcpd_set_pool(uint8_t first, __xdata uint8_t count) __banked
 		return 0;
 	}
 	if (first != prior_first || count != prior_count)
-		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
-	dhcpd_pool_first = first;
-	dhcpd_pool_count = count;
+		dhcpd_clear_leases();
 	return 1;
 }
 
@@ -600,6 +613,8 @@ uint8_t dhcpd_start(void) __banked
 	    (vid == management_vlan && memcmp(address, uip_hostaddr, 4)) ||
 	    !dhcpd_pool_valid(&dhcpd_config))
 		return 0;
+	if (!vlan_has_cpu(vid))
+		return 0;
 
 	uip_ipaddr(server, 255, 255, 255, 255);
 	dhcpd_conn = uip_udp_new(&server, HTONS(DHCPC_CLIENT_PORT));
@@ -607,7 +622,7 @@ uint8_t dhcpd_start(void) __banked
 		return 0;
 	uip_udp_bind(dhcpd_conn, HTONS(DHCPC_SERVER_PORT));
 	if (dhcpd_vlan != vid || memcmp(dhcpd_host, address, 4))
-		memset(dhcpd_leases, 0, sizeof(dhcpd_leases));
+		dhcpd_clear_leases();
 	dhcpd_vlan = vid;
 	memcpy(dhcpd_host, address, 4);
 	return 1;
@@ -623,7 +638,7 @@ void dhcpd_stop(void) __banked
 
 void dhcpd_tick(void) __banked
 {
-	for (uint8_t i = 0; i < dhcpd_pool_count; i++) {
+	for (uint8_t i = 0; i < dhcpd_config.count; i++) {
 		if (dhcpd_leases[i].remaining)
 			dhcpd_leases[i].remaining--;
 	}
@@ -657,7 +672,7 @@ static void dhcpd_reply(uint8_t type, __xdata uint8_t slot, __xdata uint8_t unic
 
 	if (type != DHCP_MESSAGE_NAK) {
 		memcpy(DHCP_P->your_ip, dhcpd_host, 3);
-		DHCP_P->your_ip[3] = dhcpd_pool_first + slot;
+		DHCP_P->your_ip[3] = dhcpd_config.first + slot;
 		dhcpd_option_ip(DHCP_SUBNET_MASK, (const __xdata uint8_t *)uip_netmask);
 		router = dhcpd_gateway(&dhcpd_config);
 		if (dhcpd_has_ip(router) && !memcmp(router, dhcpd_host, 3) &&
@@ -755,10 +770,10 @@ void dhcpd_callback(void) __banked
 		return;
 
 	slot = free_slot = DHCPD_POOL_MAX;
-	server_slot = ((const __xdata uint8_t *)dhcpd_host)[3] - dhcpd_pool_first;
+	server_slot = ((const __xdata uint8_t *)dhcpd_host)[3] - dhcpd_config.first;
 	router = dhcpd_gateway(&dhcpd_config);
-	gateway_slot = memcmp(router, dhcpd_host, 3) ? DHCPD_POOL_MAX : router[3] - dhcpd_pool_first;
-	for (uint8_t i = 0; i < dhcpd_pool_count; i++) {
+	gateway_slot = memcmp(router, dhcpd_host, 3) ? DHCPD_POOL_MAX : router[3] - dhcpd_config.first;
+	for (uint8_t i = 0; i < dhcpd_config.count; i++) {
 		if (i == server_slot || i == gateway_slot)
 			continue;
 		if (!dhcpd_leases[i].remaining) {
@@ -788,7 +803,7 @@ void dhcpd_callback(void) __banked
 
 	if (!requested)
 		return;
-	if (slot == DHCPD_POOL_MAX || requested[3] != dhcpd_pool_first + slot ||
+	if (slot == DHCPD_POOL_MAX || requested[3] != dhcpd_config.first + slot ||
 	    memcmp(requested, dhcpd_host, 3)) {
 		if (type == DHCP_MESSAGE_REQUEST && server_id)
 			dhcpd_reply(DHCP_MESSAGE_NAK, 0, 0);

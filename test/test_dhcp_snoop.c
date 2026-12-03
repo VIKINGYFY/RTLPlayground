@@ -50,6 +50,9 @@ static void end_options(void)
 	uint16_t len = opt + 1 - udp;
 	udp[4] = len >> 8;
 	udp[5] = len & 0xff;
+	len += 20;
+	udp[-18] = len >> 8;
+	udp[-17] = len & 0xff;
 }
 
 static void frame(uint8_t port, uint8_t op, uint16_t sport, uint16_t dport, uint8_t msg)

@@ -138,21 +138,25 @@ static uint8_t ds_parse(void)
 	if (uip_len < DS_IP_OFFSET + 20 + 8 + DS_BOOTP_MIN)
 		return 0;
 	ds_p = &uip_buf[DS_IP_OFFSET];
-	if ((ds_p[0] & 0xf0) != 0x40 || ds_p[9] != DS_IP_PROTO_UDP)
+	if ((ds_p[0] & 0xf0) != 0x40 || ds_p[9] != DS_IP_PROTO_UDP ||
+	    (ds_p[6] & 0x3f) || ds_p[7])
 		return 0;
 	ds_i = (ds_p[0] & 0x0f) << 2;
-	ds_e = DS_IP_OFFSET + ds_i + 8;
-	if (ds_i < 20 || uip_len < ds_e + DS_BOOTP_MIN)
+	ds_len = ((uint16_t)ds_p[2] << 8) | ds_p[3];
+	if (ds_i < 20 || ds_len < ds_i + 8 + DS_BOOTP_MIN ||
+	    ds_len > uip_len - DS_IP_OFFSET)
 		return 0;
+	ds_len -= ds_i;
 	ds_p += ds_i;
-	ds_i = ((uint16_t)ds_p[0] << 8) | ds_p[1];
-	if (ds_i != DHCP_SERVER_PORT && ds_i != DHCP_CLIENT_PORT)
+	ds_i = ((uint16_t)ds_p[2] << 8) | ds_p[3];
+	if (ds_p[0] || ds_p[4] != (ds_len >> 8) || ds_p[5] != (uint8_t)ds_len)
 		return 0;
-	ds_len = ((uint16_t)ds_p[4] << 8) | ds_p[5];
-	if (ds_len < 8 + DS_BOOTP_MIN || ds_len - 8 > uip_len - ds_e)
-		return 0;
+	ds_sport = ds_p[1];
 	ds_len -= 8;
 	ds_p += 8;
+	if (!((ds_sport == DHCP_SERVER_PORT && ds_i == DHCP_CLIENT_PORT && ds_p[0] == 2) ||
+	      (ds_sport == DHCP_CLIENT_PORT && ds_i == DHCP_SERVER_PORT && ds_p[0] == 1)))
+		return 0;
 	if (ds_p[1] != 1 || ds_p[2] != 6 || ds_p[236] != 0x63 || ds_p[237] != 0x82
 	    || ds_p[238] != 0x53 || ds_p[239] != 0x63)
 		return 0;
@@ -176,7 +180,7 @@ static uint8_t ds_parse(void)
 		ds_e++;
 		ds_e += ds_l;
 		if (ds_e > ds_len)
-			break;
+			return 0;
 		if (ds_c == 53 && ds_l)
 			ds_msg = ds_p[ds_i + 2];
 		else if (ds_c == 12 && ds_l && !ds_hostname_len) {
@@ -194,7 +198,7 @@ static uint8_t ds_parse(void)
 	if (ds_port >= sizeof(machine.log_to_phys_port))
 		return 0;
 	ds_vid = (((uint16_t)uip_buf[12 + RTL_TAG_SIZE + 2] << 8) | uip_buf[12 + RTL_TAG_SIZE + 3]) & 0x0fff;
-	return 1;
+	return ds_msg != 0;
 }
 
 void dhcp_snoop_in(void) __banked

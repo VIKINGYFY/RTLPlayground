@@ -205,6 +205,7 @@ bool send_counters(uint8_t phys_port) { (void)phys_port; return false; }
 void send_ports(void) { }
 void send_traffic(void) { }
 bool send_vlan(uint16_t vlan) { return vlan >= 4095; }
+bool vlan_has_cpu(uint16_t vlan) { return vlan == 7 || vlan == 8; }
 void send_basic_info(void) { }
 void send_bandwidth(void) { }
 void send_storm(void) { }
@@ -993,6 +994,9 @@ static void scenario_dhcp_server(void)
 	dhcp_state.state = DHCP_START;
 	CHECK(!dhcpd_start() && !dhcpd_conn, "DHCP client mode blocks server startup");
 	dhcp_state.state = DHCP_OFF;
+	management_vlan = 6;
+	CHECK(!dhcpd_start() && !dhcpd_conn, "DHCP cannot start on a VLAN without the CPU port");
+	management_vlan = 7;
 	CHECK(!dhcpd_set_pool(1, 1) && !dhcpd_set_pool(254, 1) &&
 	      !dhcpd_set_pool(254, 2) && dhcpd_set_pool(100, 1),
 	      "DHCP pool needs a usable address within the subnet");
