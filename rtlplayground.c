@@ -32,11 +32,19 @@
 #include "phy.h"
 #include "syslog.h"
 #include "dns.h"
+#include "ping.h"
 #include "ntp.h"
+#include "wol.h"
 #include "timer.h"
 #include "httpd/page_impl.h"
 #include "boot.h"
 #include "sfp.h"
+#include "rtl837x_acl.h"
+#include "rtl837x_dhcp_snoop.h"
+
+#ifdef MACHINE_PROFILE_HEADER
+#include MACHINE_PROFILE_HEADER
+#endif
 
 extern __code const struct machine machine;
 extern __xdata uint32_t flash_size;
@@ -46,7 +54,11 @@ __xdata struct machine_runtime machine_detected;
 void crc16_bank1(__xdata uint8_t *v) __naked;
 
 // See setup_serial_timer1() for valid baudrate settings!
+#if defined(BOARD_BOOT_SINGLE_IO)
+#define SERIAL_BAUD_RATE BOARD_SERIAL_BAUD_RATE
+#else
 #define SERIAL_BAUD_RATE 115200
+#endif
 
 /* All RTL839x switches have an external 25MHz Oscillator,
    VALID RTL8372/3 CPU frequencies found in switches are:
@@ -57,8 +69,11 @@ void crc16_bank1(__xdata uint8_t *v) __naked;
    For the following frequencies, divider settings are known
    and can be selected on all known HW (Register 0x6040)
 */
+#if defined(BOARD_BOOT_SINGLE_IO)
+#define CLOCK_HZ BOARD_CPU_HZ
+#else
 #define CLOCK_HZ 125000000
-//#define CLOCK_HZ 20800000
+#endif
 
 // Derive the divider settings for the internal clock
 #if CLOCK_HZ == 20800000
@@ -127,7 +142,6 @@ __xdata uint8_t uip_buf[UIP_CONF_BUFFER_ALLOC_SIZE];
 
 __xdata uint16_t rx_packet_vlan;
 __xdata uint16_t management_vlan;
-__xdata bool frame_tagged;
 __xdata uint8_t tx_seq;
 
 __xdata bool stp_enabled;
@@ -192,15 +206,6 @@ struct nonq_frame {
 
 #define ETH_IN ((__xdata struct eth_in *)&uip_buf[0])
 #define ETHERTYPE_OFFSET (12 + VLAN_TAG_SIZE + RTL_TAG_SIZE)
-
-// The output frame structure with initial frame descriptor including padding
-#define FRAME ((__xdata struct nonq_frame *)&uip_buf[0])
-
-// The output frame structure with 802.1Q field and the padding moved before the buffer-start
-#define FRAME_Q ((__xdata struct q_frame *)&uip_buf[0])
-
-// Ether-type of the output frame, which is the RTL tag on a CPU-tagged frame
-#define FRAME_ETHERTYPE (*(__xdata uint16_t *)&uip_buf[RTL_FRAME_DESC_SIZE + 2 * sizeof(struct uip_eth_addr)])
 
 void isr_timer0(void) __interrupt(1)
 {
@@ -906,30 +911,33 @@ void delay(uint16_t t)
 
 
 /*
- * Adds TX Header to uip_buf and calls nic_tx_packet to send the packet
- * over the wire
+ * Adds the TX header to a frame buffer and calls nic_tx_packet to send the packet
+ * over the wire. vlan selects the optional 802.1Q tag; 0 sends untagged.
  */
-void tcpip_output(void)
+void tcpip_output_vlan(__xdata uint8_t *buffer, uint16_t len, uint16_t vlan)
 {
-	// Add TX-TAG
-	FRAME->tx_seq = tx_seq++;
-	FRAME->chksum_flags = 0x07;    // Enable all checksums
-	FRAME->reserved_1[0] = 0x00; FRAME->reserved_1[1] = 0x00;
-	FRAME->len = uip_len;
-	FRAME->reserved_2[0] = 0x00; FRAME->reserved_2[1] = 0x00;
+	__xdata struct nonq_frame *frame = (__xdata struct nonq_frame *)buffer;
+	__xdata struct q_frame *tagged = (__xdata struct q_frame *)buffer;
+	uint16_t ethertype = *(__xdata uint16_t *)(buffer + RTL_FRAME_DESC_SIZE + 12);
+	bool frame_tagged = vlan && ethertype != HTONS(RTL_FRAME_TAG_ID);
 
-	// For the management VLAN we insert an 802.1Q VLAN tag, but never into a
+	// Add TX-TAG
+	frame->tx_seq = tx_seq++;
+	frame->chksum_flags = 0x07;    // Enable all checksums
+	frame->reserved_1[0] = 0x00; frame->reserved_1[1] = 0x00;
+	frame->len = len;
+	frame->reserved_2[0] = 0x00; frame->reserved_2[1] = 0x00;
+
+	// For the selected VLAN we insert an 802.1Q VLAN tag, but never into a
 	// CPU-tagged frame, where the ASIC expects its tag right behind the addresses
-	frame_tagged = false;
-	if (management_vlan && FRAME_ETHERTYPE != HTONS(RTL_FRAME_TAG_ID)) {
-		frame_tagged = true;
+	if (frame_tagged) {
 		// Shift the ethernet header before the HW type including the rtl_frame_desc to the beginning of uip_buf
 		// to allow space to insert the dot 1Q tag
 		for (uint8_t i = 0; i < sizeof(struct q_frame) - DOT_1Q_TAG_SIZE; i++)
-			uip_buf[i] = uip_buf[i + DOT_1Q_TAG_SIZE];
-		FRAME_Q->len += DOT_1Q_TAG_SIZE;
-		FRAME_Q->tpid = HTONS(0x8100);  // Change ether-type to Dot1Q
-		FRAME_Q->tci = HTONS(management_vlan);
+			buffer[i] = buffer[i + DOT_1Q_TAG_SIZE];
+		tagged->len += DOT_1Q_TAG_SIZE;
+		tagged->tpid = HTONS(0x8100);  // Change ether-type to Dot1Q
+		tagged->tci = HTONS(vlan);
 	}
 
 	reg_read_m(RTL837X_REG_CPU_TX_CURR_PKT);
@@ -940,9 +948,9 @@ void tcpip_output(void)
 	// frame starts at uip_buf; an untagged frame retains four bytes of padding.
 	bool copied;
 	if (frame_tagged)
-		copied = nic_tx_packet(uip_buf, FRAME_Q->len, ring_ptr);
+		copied = nic_tx_packet(buffer, tagged->len, ring_ptr);
 	else
-		copied = nic_tx_packet(uip_buf + VLAN_TAG_SIZE, FRAME->len, ring_ptr);
+		copied = nic_tx_packet(buffer + VLAN_TAG_SIZE, frame->len, ring_ptr);
 	if (!copied)
 		return;
 
@@ -951,6 +959,12 @@ void tcpip_output(void)
 
 	// Do actual TX of data on ASIC side
 	REG_SET(RTL837X_REG_NIC_TXCMD, 1);
+}
+
+
+void tcpip_output(void)
+{
+	tcpip_output_vlan(uip_buf, uip_len, management_vlan);
 }
 
 
@@ -1023,6 +1037,8 @@ void handle_rx(void)
 				tcpip_output();
 			}
 		} else if (ETH_IN->ether_type == HTONS(0x0806)) { // ARP
+			if (dhcpd_input())
+				continue;
 			if (!management_vlan || management_vlan == rx_packet_vlan) {
 				uip_arp_arpin();
 				if (uip_len) {
@@ -1030,8 +1046,14 @@ void handle_rx(void)
 				}
 			}
 		} else if (ETH_IN->ether_type == HTONS(0x0800)) { // IPv4
-			if (!management_vlan || management_vlan == rx_packet_vlan) {
+			if (dhcp_snoop_on)
+				dhcp_snoop_in();
+			if (((uip_buf[0] & 1) || !memcmp(uip_buf, uip_ethaddr.addr, 6)) && dhcpd_input())
+				continue;
+			if ((!management_vlan || management_vlan == rx_packet_vlan)
+			    && ((uip_buf[0] & 1) || !memcmp(uip_buf, uip_ethaddr.addr, 6))) {
 				uip_arp_ipin();
+				ping_reply();
 				uip_input();
 				if (uip_len)
 					uip_split_output();
@@ -1069,6 +1091,8 @@ void handle_tx(void)
 
 bool gpio_pin_test(uint8_t pin)
 {
+	if (pin >= GPIO_EXP_BASE && pin != GPIO_NA)
+		return gpio_exp_test(pin);
 	reg_read_m(RTL837X_REG_GPIO_00_31_INPUT + (pin > 31 ? 4 : 0));
 	return sfr_data[3-((pin >> 3) & 3)] & (1 << (pin & 7));
 }
@@ -1248,6 +1272,11 @@ static void handle_tick(void)
 
 		// Check for button presses once a second
 		handle_button();
+		acl_poll();
+		if (dhcp_snoop_on)
+			dhcp_snoop_tick();
+		dhcpd_tick();
+		wol_tick();
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {
@@ -1268,6 +1297,7 @@ static void handle_tick(void)
 	}
 	health_phase(HEALTH_PH_SFP);
 	handle_tx();
+	ping_poll();
 	health_phase(HEALTH_PH_TX);
 	if (stp_enabled) {
 		uint8_t n = STP_CATCH_UP;
@@ -1362,12 +1392,14 @@ void setup_clock(void)
 {
 	reg_read_m(RTL837X_REG_HW_CONF);
 	sfr_mask_data(0, 0x30, 0);
-#if CLOCK_DIV != 0
+#if CLOCK_DIV != 0 || defined(BOARD_BOOT_SINGLE_IO)
 	 // Divider in bits 4 & 5
 	sfr_mask_data(0, 0, CLOCK_DIV << 4);
 #endif
+#if !defined(BOARD_BOOT_SINGLE_IO)
 	// Bit 8 is set in managed mode 125MHz to use fast SPI mode
 	sfr_mask_data(1, 0, 0x01);
+#endif
 	reg_write_m(RTL837X_REG_HW_CONF);
 
 	// Enable serial interface, set bit 0
@@ -1504,7 +1536,7 @@ void set_sys_led_state(uint8_t state)
  * |    57600 |   1   |   4 |    34 | 0xde |  57444.9 | −0.27% |
  * |   115200 |   1   |   4 |    17 | 0xef | 114889.7 | −0.27% |
  */
-#if CLOCK_HZ != 125000000
+#if CLOCK_HZ != 125000000 && !(CLOCK_HZ == 20800000 && SERIAL_BAUD_RATE == 9600)
 #warning "SERIAL 0 baudrate setting may only valid for F_CPU = 125 MHz!"
 #endif
 void setup_serial_timer1(void)
@@ -1755,6 +1787,7 @@ void main(void)
 	syslog_init();
 	dns_init();
 	ntp_init();
+	wol_init();
 
 #ifdef DEBUG
 	// This register seems to work on the RTL8373 only if also the SDS
@@ -1781,6 +1814,7 @@ void main(void)
 	trap_init();
 	vlan_setup();
 	port_l2_setup();
+	mld_enabled = 0;
 	igmp_setup();
 	bandwidth_setup();
 	uip_init();

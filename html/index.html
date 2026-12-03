@@ -54,7 +54,19 @@ a{color:var(--ac);text-decoration:none}
 }
 #navlist li svg{flex:none;stroke:currentColor}
 #navlist li:hover{background:var(--panel2);color:var(--fg)}
+#navlist li.navgroup:hover{background:none}
 #navlist li.act{background:var(--sel);color:var(--ac)}
+#navlist li.navgroup{display:block;padding:0}
+#navlist .navhead{
+  display:flex;align-items:center;gap:9px;padding:7px 10px;
+  border-radius:7px;cursor:pointer;color:var(--fg2);font-weight:500;
+}
+#navlist .navhead:hover{background:var(--panel2);color:var(--fg)}
+#navlist .caret{margin-left:auto;font-size:16px;line-height:1;transition:transform .15s}
+#navlist li.navgroup.open .caret{transform:rotate(90deg)}
+#navlist ul.navsub{display:none;list-style:none;padding:0 0 0 20px;margin:0}
+#navlist li.navgroup.open ul.navsub{display:block}
+#navlist ul.navsub li{padding:6px 10px;font-size:13px}
 #navfoot{padding:10px 16px;border-top:1px solid var(--bd);font-size:12px;color:var(--fg2)}
 #wrap{flex:1;min-width:0;display:flex;flex-direction:column}
 #top{
@@ -341,7 +353,25 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     </section>
 
     <section class="tab" id="tab-l2">
-      <div class="card"><h2><span data-i18n="l2_title">MAC address table</span>
+      <div class="card">
+        <form class="row" id="l2aging-form">
+          <label class="row"><span data-i18n="l2_aging">Aging time</span>
+            <input class="in sm" id="l2aging" type="number" min="1" max="13107" required disabled>
+            <span class="small mut" data-i18n="l2_aging_hint">Seconds (1–13107, default ≈300)</span>
+          </label>
+          <button class="ctl pri" id="l2aging-apply" data-i18n="c_apply" disabled>Apply</button>
+        </form>
+      </div>
+      <div class="card">
+        <h2 data-i18n="l2_static_title">Static MAC table</h2>
+        <div class="scrollx"><table class="t" id="l2-static-table">
+          <thead><tr><th>MAC</th><th data-i18n="l2_static_name">Hostname (optional)</th><th>VLAN</th><th data-i18n="c_port">Port</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="small mut" id="l2-static-status" role="status" hidden></p>
+        <button class="ctl" id="l2-static-add" data-i18n="l2_static_add" disabled>Add entry</button>
+      </div>
+      <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
         <div style="display:flex;gap:10px;margin-bottom:10px">
           <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
@@ -349,7 +379,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <span class="small mut" id="l2count" style="align-self:center"></span>
         </div>
         <div class="scrollx"><table class="t" id="l2table">
-          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
+          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="ip">IPv4<span class="arrow"></span></th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th></th></tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
@@ -423,6 +453,25 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
+    <section class="tab" id="tab-igmp">
+      <div class="card"><h2 data-i18n="nav_igmp">IGMP Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="igmp-enabled" disabled><i></i></span></label>
+        <button class="ctl pri" id="igmp-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="igmp-refresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-mld">
+      <div class="card"><h2 data-i18n="nav_mld">MLD Snooping</h2>
+        <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="mld-enabled" disabled><i></i></span></label>
+        <p class="small mut" data-i18n="mld_note">MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.</p>
+        <button class="ctl pri" id="mld-apply" data-i18n="c_apply" disabled>Apply</button>
+        <button class="ctl" id="mld-refresh" data-i18n="c_refresh">Refresh</button>
+      </div>
+    </section>
+
     <section class="tab" id="tab-system">
       <div class="grid2">
         <div class="card"><h2 data-i18n="sy_network">Network</h2>
@@ -439,8 +488,6 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           </div>
         </div>
         <div class="card"><h2 data-i18n="sy_services">Services</h2>
-          <label class="row" style="justify-content:space-between"><span data-i18n="sy_igmp">IGMP snooping</span>
-            <span class="switch"><input type="checkbox" id="sy-igmp"><i></i></span></label>
           <label class="row" style="justify-content:space-between"><span data-i18n="i_syslog">Syslog</span>
             <span class="switch"><input type="checkbox" id="sy-syslog"><i></i></span></label>
           <div class="row" style="display:flex;gap:8px;align-items:center;margin:-2px 0 10px">
@@ -459,9 +506,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <label class="row"><span class="lb" data-i18n="sy_ntpint">Poll interval [min]</span><input class="in sm" id="sy-ntpint" type="number" min="1" max="1440"></label>
           <label class="row"><span class="lb" data-i18n="sy_tz">Time zone</span><select class="in" id="sy-tz"></select></label>
           <label class="row"><span class="lb" data-i18n="sy_dst">Daylight saving</span><select class="in" id="sy-dst"><option value="off" data-i18n="c_offc">Off</option><option value="eu" data-i18n="sy_dst_eu">Europe</option><option value="us" data-i18n="sy_dst_us">United States</option></select></label>
-          <div style="display:flex;gap:10px;margin-top:8px">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:8px">
             <button class="ctl pri" id="sy-ntpapply" data-i18n="c_apply">Apply</button>
             <button class="ctl" id="sy-ntprefresh" data-i18n="c_refresh">Refresh</button>
+            <button class="ctl" id="sy-browser-sync" data-i18n="sy_browser_sync">Sync with browser</button>
           </div>
           <label class="row" style="margin-top:10px"><span class="lb" data-i18n="sy_now">Local time</span><span class="mono" id="sy-now">-</span></label>
           <label class="row"><span class="lb" data-i18n="sy_sync">Last synchronisation</span><span id="sy-sync">-</span></label>
@@ -528,6 +576,120 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <progress id="fwprog" max="100" value="0" style="display:none;width:220px"></progress>
           <span class="small" id="fwstat"></span>
         </div>
+      </div>
+    </section>
+    <section class="tab" id="tab-dhcp-server">
+      <div class="card"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
+        <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_vlan">VLAN</span>
+            <select class="in" id="dhcpd-vlan"></select></label>
+          <label class="row" id="dhcpd-address-row" style="display:none"><span class="lb" data-i18n="dhcpd_address">Server IP</span>
+            <input class="in" id="dhcpd-address" size="15" placeholder="0.0.0.0"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_first">Start address</span>
+            <input class="in" id="dhcpd-first" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_last">End address</span>
+            <input class="in" id="dhcpd-last" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span>
+            <input class="in" id="dhcpd-gateway" size="15"></label>
+          <label class="row"><span class="lb">DNS 1</span><input class="in" id="dhcpd-dns1" size="15"></label>
+          <label class="row"><span class="lb">DNS 2</span><input class="in" id="dhcpd-dns2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_lease">Lease (seconds)</span>
+            <input class="in" id="dhcpd-lease" type="number" min="1" max="65535"></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_mode">Option 43 mode</span>
+            <select class="in" id="dhcpd-option-mode"><option value="0" data-i18n="dhcpd_none">None</option>
+              <option value="1">HEX</option><option value="2">ASCII</option></select></label>
+          <label class="row"><span class="lb" data-i18n="dhcpd_option_value">Option 43 value</span>
+            <input class="in" id="dhcpd-option-value" maxlength="64" size="34" disabled></label>
+          <button class="ctl pri" id="dhcpd-apply" data-i18n="c_apply">Apply</button>
+        </fieldset>
+        <p class="small mut" id="dhcpd-client-note" data-i18n="dhcpd_client_note" hidden>Switch management addressing to Static to enable the DHCP server.</p>
+        <p class="small mut" data-i18n="dhcpd_note">Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.</p>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-dhcp-snooping">
+      <div class="card"><h2 data-i18n="nav_dhcp-snooping">DHCP Snooping</h2>
+        <fieldset id="dhcp-snoop" disabled style="border:0;padding:0;min-width:0">
+          <label class="row"><span data-i18n="c_enabled">Enabled</span>
+            <span class="switch"><input type="checkbox" id="dhcp-snoop-on"><i></i></span></label>
+          <div class="row" id="dhcp-snoop-trust" role="group" aria-labelledby="dhcp-snoop-trust-label" style="display:flex;gap:8px;flex-wrap:wrap">
+            <span class="small mut" id="dhcp-snoop-trust-label" data-i18n="sy_dhcp_trust">Trusted ports</span>
+            <span id="dhcp-snoop-trust-ports" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+          </div>
+          <button class="ctl pri" id="dhcp-snoop-apply" data-i18n="c_apply" disabled>Apply</button>
+        </fieldset>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-wol">
+      <div class="card"><h2 data-i18n="wol_title">Wake-on-LAN</h2>
+        <p class="small mut" data-i18n="wol_intro">Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.</p>
+        <label class="row"><span class="lb" data-i18n="wol_mac">MAC address</span>
+          <input class="in mono" id="wolmac" maxlength="17" spellcheck="false" data-i18n-p="wol_mac_p" placeholder="aa:bb:cc:dd:ee:ff"></label>
+        <label class="row"><span class="lb" data-i18n="wol_vlan">VLAN (optional)</span>
+          <input class="in sm" id="wolvlan" type="number" min="0" max="4094" data-i18n-p="wol_vlan_p" placeholder="management VLAN"></label>
+        <div style="margin-top:10px"><button class="ctl pri" id="wolsend" data-i18n="wol_send">Send magic packet</button></div>
+      </div>
+      <div class="card">
+        <h2 data-i18n="wol_schedule">Scheduled wake-up</h2>
+        <p class="small mut" data-i18n="wol_schedule_note">Uses the switch's local time after clock synchronization. Leave the time blank for manual wake-up only.</p>
+        <div class="scrollx"><table class="t" id="wol-hosts">
+          <thead><tr><th data-i18n="c_name">Name</th><th data-i18n="wol_mac">MAC address</th><th data-i18n="wol_daily">Daily time</th><th>VLAN</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <p class="small mut" id="wol-status" role="status"></p>
+        <button class="ctl" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
+      </div>
+    </section>
+    <section class="tab" id="tab-cabletest">
+      <div class="card">
+        <label class="row"><span class="lb" data-i18n="c_port">Port</span>
+          <select class="in" id="cable-port" disabled></select></label>
+        <button class="ctl pri" id="cable-start" data-i18n="cable_start" disabled>Run test</button>
+        <p class="small mut" id="cable-status" role="status"></p>
+      </div>
+      <div class="card" id="cable-results" hidden>
+        <table class="t"><thead><tr>
+          <th scope="col" data-i18n="cable_pair">Pair</th>
+          <th scope="col" data-i18n="ping_status">Status</th>
+          <th scope="col" data-i18n="cable_distance">Estimated fault distance</th>
+        </tr></thead><tbody id="cable-pairs"></tbody></table>
+      </div>
+    </section>
+    <section class="tab" id="tab-ping">
+      <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
+        <form id="ping-form">
+          <label class="row"><span class="lb" data-i18n="ping_type">Address type</span>
+            <select class="in" id="ping-type">
+              <option value="host" data-i18n="ping_host">Hostname</option>
+              <option value="ip">IPv4</option>
+            </select>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_target">Target address</span>
+            <input class="in mono" id="ping-target" maxlength="47" spellcheck="false" required>
+          </label>
+          <label class="row"><span class="lb" data-i18n="ping_count">Packet count</span>
+            <input class="in sm" id="ping-count" type="number" min="1" max="65535" value="4" required>
+            <span class="small mut">1–65535</span>
+          </label>
+          <div class="row">
+            <button class="ctl pri" id="ping-start" type="submit">Ping</button>
+            <button class="ctl" id="ping-stop" type="button" data-i18n="ping_stop" disabled>Stop</button>
+          </div>
+        </form>
+      </div>
+      <div class="card"><h2 data-i18n="ping_results">Ping results</h2>
+        <table class="t"><tbody>
+          <tr><th scope="row" data-i18n="ping_status">Status</th><td id="ping-status" role="status">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_sent">Packets sent</th><td id="ping-sent">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_received">Packets received</th><td id="ping-received">0</td></tr>
+          <tr><th scope="row" data-i18n="ping_loss">Packet loss</th><td id="ping-loss">0%</td></tr>
+          <tr><th scope="row" data-i18n="ping_min">Minimum RTT</th><td id="ping-min">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">—</td></tr>
+        </tbody></table>
       </div>
     </section>
   </main>

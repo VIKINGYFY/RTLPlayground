@@ -4,6 +4,8 @@
 #include "stdint.h"
 #include "dns.h"
 
+#define NTP_RESOLVE	1
+
 #define NTP_DST_OFF	0
 #define NTP_DST_EU	1
 #define NTP_DST_US	2
@@ -33,7 +35,9 @@ extern __xdata struct ntp_state ntp_state;
 void ntp_init(void) __banked;
 void ntp_start(void) __banked;
 void ntp_stop(void) __banked;
+void ntp_set_time(uint32_t utc) __banked __reentrant;
 void ntp_show(void) __banked __reentrant;
+uint32_t ntp_local_time(void) __banked __reentrant;
 void ntp_show_time(void) __banked __reentrant;
 void ntp_callback(uint16_t lport) __banked __reentrant;
 void ntp_parse(void) __banked __reentrant;

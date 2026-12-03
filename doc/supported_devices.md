@@ -45,6 +45,7 @@ The following devices have been tested and are fully working:
 | LIANGUO  | HYWS-SGT0108S   | No      | [2G5F_20G_V1.01](devices/2G5F_20G_V1.01.md)                                           | 0.5M  | 8 + 1 |
 | LIANGUO  | SWTG024AS       | No      | [PCB-SWTG024AS-V2.0-17452](devices/PCB-SWTG024AS-V2.0-17452.md)                       | 0.5M  | 4 + 2 |
 | LIANGUO  | ZX-SWTGW215AS   | Yes     | [PCB-SWTG115AS-V2.0 / PCB-SWTG115AS-V2.1](devices/PCB-SWTG115AS-V2.0-16030.md)        | 2M    | 5 + 1 |
+| Mercury  | SE106 Pro       | Yes     | [2088501190 (V1.0)](devices/2088501190.md)                                            | 4M    | 4 + 2 |
 | MokerLink| 2G040210GSM     | Yes     | [2M-PCB43-V1.1](devices/2M-PCB43-V1.1.md)                                             |       | 4 + 2 |
 | MokerLink| 2G08110GSN      | No      | [PCB-SWTG018AS-A V2.0.1_19649](devices/PCB-SWTG018AS-A-V2.0.1_19649.md)               | 0.5M  | 8 + 1 |
 | MokerLink| POE-2G080110GS  | No      | [2M-PCB51-ML-V1.1](devices/2M-PCB51-ML-V1.1.md)                                       | 4M    | 8 + 1 |
@@ -99,3 +100,16 @@ serial consoles and use 4 independent RTL8372 SoCs. No central control is provid
 even if it has been successfully demonstrated to install RTLPlayground to individual SoCs.
 - [GigaPlus GP-S25-1602](https://www.servethehome.com/gigaplus-gp-s25-1602-review-a-cheap-16-port-2-5gbe-and-2-port-10g-switch/)
 - [Vimin VM S251602P 16 Port 2.5G PoE Switch With 2x 10G SFP+](https://www.servethehome.com/vimin-vm-s251602p-16-port-2-5g-poe-switch-review-cyperf/vimin-vm-s251602p-16-port-2-5g-poe-switch-with-2x-10g-sfp-battery-2/)
+
+Experimental PR #561 profiles and validation status: [Lianguo and SEEKER](adapted_targets.md).
+
+- [Lianguo 2G5F4_10G2 V1.01](devices/LIANGUO_2G5F4_10G2_V1_01.md)
+- [SEEKER RTL-4GT-2S+ V1.03](devices/SEEKER_RTL_4GT_2S_PLUS_V1_03.md)
+
+Build-verified board profiles awaiting hardware testing
+
+- [DOTX DX-1006N](devices/DOTX_DX_1006N.md)
+- [iKuai IK-S3009MT](devices/IK-S3009MT.md)
+- [GRJ-4GT-2SX](adapted_targets.md)
+- [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
+- [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md#xikestor-sks3210-4e2x)

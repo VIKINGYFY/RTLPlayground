@@ -61,6 +61,7 @@ else ifneq ($(strip $(MACHINE)),)
     $(error MACHINE='$(MACHINE)' has no valid entry in $(MACHINE_DESCRIPTOR))
 	endif
 	MACHINE_SRC = machine/pcb/$(MACHINE_PCB_NAME).c
+	MACHINE_PROFILE_HEADER := $(shell jq -r --arg machine "$(MACHINE)" '.[] | select(.machine == $$machine) | .profile_header // empty' $(MACHINE_DESCRIPTOR))
 	else
     $(error Machine registry $(MACHINE_DESCRIPTOR) does not exist)
 	endif
@@ -95,6 +96,12 @@ endif
 	MACHINE_CC_FLAGS += -DFRIENDLY_NAME='"$(FRIENDLY_NAME)"'
 ifneq ($(MACHINE_PCB_NAME),)
 	MACHINE_CC_FLAGS += -DMACHINE_PCB_NAME=$(MACHINE_PCB_NAME)
+endif
+ifeq ($(MACHINE_PCB_NAME),DOTX_DX_1006N)
+	MACHINE_CC_FLAGS += -DBOARD_DX_1006N_SDS0_RTL8221B
+endif
+ifneq ($(MACHINE_PROFILE_HEADER),)
+	MACHINE_CC_FLAGS += -DMACHINE_PROFILE_HEADER='"$(MACHINE_PROFILE_HEADER)"'
 endif
 endif
 endif
@@ -234,6 +241,8 @@ SRCS = \
 	dns_cli.c \
 	ntp.c \
 	ntp_cli.c \
+	ping.c \
+	wol.c \
 	syslog.c \
 	timer.c \
 	udp_apps.c \
@@ -241,6 +250,9 @@ SRCS = \
 
 # RTL837x
 SRCS += \
+	rtl837x_acl.c \
+	rtl837x_acl_cmd.c \
+	rtl837x_dhcp_snoop.c \
 	rtl837x_bandwidth.c \
 	rtl837x_cabletest.c \
 	rtl837x_flash.c \

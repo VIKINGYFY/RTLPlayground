@@ -12,6 +12,8 @@
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
+#include "rtl837x_dhcp_snoop.h"
+#include "rtl837x_cabletest.h"
 #include "machine.h"
 #include "page_impl.h"
 #include "test/support.h"
@@ -147,6 +149,28 @@ static void t_l2(void)
 	CHECK(count("\"mac\":") == 4 && count("44:03") == 2, "and still finds all three before repeating 0x8f0");
 }
 
+static void t_l2_delete_protection(void)
+{
+	printf("[test] /l2_del.json protects static entries and stale indices\n");
+	hw_reset();
+	put(0x010, 1, 1, CPU_LOGICAL_PORT, true);
+	put(0x020, 2, 1, 4, true);
+	put(0x030, 3, 1, 4, false);
+	put(0x040, 4, 1, CPU_LOGICAL_PORT, false);
+	out_reset();
+	l2_delete(0x010);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "static CPU entry is protected");
+	out_reset();
+	l2_delete(0x020);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "static user entry is protected");
+	out_reset();
+	l2_delete(0x025);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "stale index cannot delete the next entry");
+	out_reset();
+	l2_delete(0x040);
+	CHECK(has("\"result\":0") && hw_l2_count() == 4, "learned CPU entry is protected");
+}
+
 /* Walk the table the way the page does: ask for the index after the last
  * entry of each page until an index comes back that was seen before. */
 static void t_l2_page(void)
@@ -183,6 +207,64 @@ static void t_l2_page(void)
 	CHECK(pages == 2, "in two pages");
 	CHECK(biggest <= TCP_OUTBUF_SIZE, "no page outgrows outbuf");
 	CHECK(balanced(), "every page is valid JSON");
+}
+
+static void t_dhcp_bindings(void)
+{
+	printf("[test] /dhcp_bindings.json exports confirmed IPv4 leases by VLAN and MAC\n");
+	memset(dhcp_bind, 0, sizeof(dhcp_bind));
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(!strcmp(body(), "[]"), "empty binding table");
+
+	dhcp_bind[0] = (struct dhcp_binding){
+		.mac = {0x02, 0xaa, 0xbb, 0xcc, 0xdd, 0xee},
+		.ip = {192, 168, 1, 101}, .vid = 1, .state = DHCP_BIND_BOUND,
+		.hostname = "test-client.local",
+	};
+	dhcp_bind[1] = dhcp_bind[0];
+	dhcp_bind[1].vid = 257;
+	dhcp_bind[1].ip[2] = 2;
+	dhcp_bind[1].hostname[0] = 0;
+	dhcp_bind[2] = dhcp_bind[0];
+	dhcp_bind[2].state = DHCP_BIND_PENDING;
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(count("\"mac\":") == 2, "pending binding omitted");
+	CHECK(has("{\"vlan\":1,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.1.101\",\"hostname\":\"test-client.local\"}"),
+	      "VLAN 1 gets its own IP and hostname");
+	CHECK(has("{\"vlan\":257,\"mac\":\"02:aa:bb:cc:dd:ee\",\"ip\":\"192.168.2.101\"}"),
+	      "the same MAC in a different VLAN keeps a distinct IP");
+
+	for (uint8_t i = 0; i < DHCP_BIND_MAX; i++) {
+		dhcp_bind[i] = dhcp_bind[0];
+		dhcp_bind[i].vid = 4094;
+		dhcp_bind[i].mac[5] = i;
+		memset(dhcp_bind[i].ip, 254, sizeof(dhcp_bind[i].ip));
+		memset(dhcp_bind[i].hostname, 'a', DHCP_HOSTNAME_MAX);
+		dhcp_bind[i].hostname[DHCP_HOSTNAME_MAX] = 0;
+	}
+	out_reset();
+	send_dhcp_bindings();
+	CHECK(count("\"hostname\":") == DHCP_BIND_MAX && slen < TCP_OUTBUF_SIZE && balanced(),
+	      "the full binding table fits in one valid JSON response");
+}
+
+static void t_dhcp_snoop_status(void)
+{
+	printf("[test] /information.json reports the live DHCP snooping configuration\n");
+	hw_reset(); out_reset();
+	dhcp_snoop_on = 1;
+	dhcp_snoop_trust = (1 << 0) | (1 << 3);
+	send_basic_info();
+	CHECK(has("\"dhcp_snoop\":true,\"dhcp_trusted_ports\":[1,4]"), "trusted logical ports become front-panel numbers");
+	CHECK(balanced(), "valid JSON");
+
+	out_reset();
+	dhcp_snoop_on = 0;
+	dhcp_snoop_trust = 0;
+	send_basic_info();
+	CHECK(has("\"dhcp_snoop\":false,\"dhcp_trusted_ports\":[]"), "snooping off with no trusted ports");
 }
 
 extern uint8_t flash_image[CONFIG_LEN];
@@ -241,16 +323,45 @@ static void t_status_counters(void)
 	CHECK(balanced(), "valid JSON");
 }
 
+static void t_cabletest(void)
+{
+	printf("[test] /cabletest.json reports progress and results\n");
+	out_reset();
+	ct_port = 4;
+	ct_state = 1;
+	send_cabletest();
+	CHECK(has("\"state\":\"running\"") && has("\"pairs\":[]"), "pending test has no results");
+	out_reset();
+	ct_state = 0;
+	ct_have = ct_valid = 1;
+	ct_result[0] = CABLE_RESULT_OK;
+	ct_result[1] = CABLE_RESULT_OPEN;
+	ct_len[1] = 123;
+	send_cabletest();
+	CHECK(has("\"state\":\"done\"") &&
+	      has("{\"status\":1,\"distance_dm\":null}") &&
+	      has("{\"status\":2,\"distance_dm\":123}") &&
+	      count("\"distance_dm\"") == 4 && balanced(), "four pairs report distance only for faults");
+	out_reset();
+	ct_valid = 0;
+	send_cabletest();
+	CHECK(has("\"state\":\"timeout\"") && has("\"pairs\":[]"), "timeout has no results");
+}
+
 int main(void)
 {
 	printf("== httpd/page_impl.c JSON tests ==\n");
 	t_vlan();
 	t_vlanlist();
 	t_l2();
+	t_l2_delete_protection();
 	t_l2_page();
+	t_dhcp_bindings();
+	t_dhcp_snoop_status();
 	t_status_counters();
 	t_status_macs();
 	t_config();
+	t_cabletest();
 	printf("\n%d checks, %d failed\n", tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
 }

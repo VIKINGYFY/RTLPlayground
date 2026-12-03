@@ -19,6 +19,9 @@
 #include "page_impl.h"
 #include "syslog.h"
 #include "dhcp.h"
+#include "rtl837x_dhcp_snoop.h"
+#include "ping.h"
+#include "rtl837x_cabletest.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -265,8 +268,29 @@ void send_basic_info(void)
 			send_sfp_info(1);
 		}
 	}
-	char_to_html('"');
-	char_to_html('}');
+	str_code_to_html("\",\"dhcp_server\":");
+	bool_to_json(dhcpd_conn != 0);
+	str_code_to_html(",\"dhcp_settings\":\"");
+	for (uint8_t i = 0; i < DHCPD_CONFIG_HEADER + dhcpd_option43_len; i++)
+		byte_to_html(((__xdata uint8_t *)&dhcpd_config)[i]);
+	str_code_to_html("\",\"dhcp_pool_first\":");
+	itoa_html(dhcpd_pool_first);
+	str_code_to_html(",\"dhcp_pool_count\":");
+	itoa_html(dhcpd_pool_count);
+	str_code_to_html(",\"dhcp_snoop\":");
+	bool_to_json(dhcp_snoop_on);
+	str_code_to_html(",\"dhcp_trusted_ports\":[");
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		uint8_t physical = machine.log_to_phys_port[port];
+		if (physical == NOP || !(dhcp_snoop_trust & ((uint16_t)1 << port)))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		itoa_html(physical);
+	}
+	str_code_to_html("]}");
 }
 
 bool send_vlan(uint16_t vlan)
@@ -363,6 +387,105 @@ err:
 	return true;
 }
 
+
+void send_ping(void) __reentrant
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{\"status\":");
+	itoa_html(ping_result.status);
+	str_code_to_html(",\"sent\":");
+	itoa16_html(ping_result.sent);
+	str_code_to_html(",\"received\":");
+	itoa16_html(ping_result.received);
+	str_code_to_html(",\"lost\":");
+	itoa16_html(ping_result.lost);
+	str_code_to_html(",\"min\":");
+	itoa16_html(ping_result.min_ms);
+	str_code_to_html(",\"max\":");
+	itoa16_html(ping_result.max_ms);
+	str_code_to_html(",\"avg\":");
+	itoa16_html(ping_result.received ?
+		(ping_result.total_ms + ping_result.received / 2) / ping_result.received : 0);
+	char_to_html('}');
+}
+
+void send_cabletest(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	str_code_to_html("{\"state\":\"");
+	if (ct_state)
+		str_code_to_html("running");
+	else if (!ct_have)
+		str_code_to_html("idle");
+	else if (ct_valid)
+		str_code_to_html("done");
+	else
+		str_code_to_html("timeout");
+	str_code_to_html("\",\"port\":");
+	itoa_html(ct_state || ct_have ? machine.log_to_phys_port[ct_port] : 0);
+	str_code_to_html(",\"supported\":[");
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (!cabletest_supported(port))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		itoa_html(machine.log_to_phys_port[port]);
+	}
+	str_code_to_html("],\"pairs\":[");
+	if (!ct_state && ct_have && ct_valid) {
+		for (uint8_t pair = 0; pair < 4; pair++) {
+			if (pair)
+				char_to_html(',');
+			str_code_to_html("{\"status\":");
+			itoa_html(ct_result[pair]);
+			str_code_to_html(",\"distance_dm\":");
+			if (ct_result[pair] >= CABLE_RESULT_OPEN && ct_result[pair] <= CABLE_RESULT_MISMATCH)
+				itoa16_html(ct_len[pair]);
+			else
+				str_code_to_html("null");
+			char_to_html('}');
+		}
+	}
+	str_code_to_html("]}");
+}
+
+void send_dhcp_bindings(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('[');
+	__bit first = true;
+	for (uint8_t i = 0; i < DHCP_BIND_MAX; i++) {
+		__xdata const struct dhcp_binding *binding = &dhcp_bind[i];
+		if (binding->state != DHCP_BIND_BOUND)
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		str_code_to_html("{\"vlan\":");
+		itoa16_html(binding->vid);
+		str_code_to_html(",\"mac\":\"");
+		for (uint8_t j = 0; j < 6; j++) {
+			if (j)
+				char_to_html(':');
+			byte_to_html(binding->mac[j]);
+		}
+		str_code_to_html("\",\"ip\":\"");
+		for (uint8_t j = 0; j < 4; j++) {
+			if (j)
+				char_to_html('.');
+			itoa_html(binding->ip[j]);
+		}
+		if (binding->hostname[0]) {
+			str_code_to_html("\",\"hostname\":\"");
+			for (uint8_t j = 0; j < DHCP_HOSTNAME_MAX && binding->hostname[j]; j++)
+				char_to_html(binding->hostname[j]);
+		}
+		str_code_to_html("\"}");
+	}
+	char_to_html(']');
+}
 
 void send_l2(uint16_t idx)
 {
@@ -488,8 +611,16 @@ void l2_delete(uint16_t idx)
 	do {
 		reg_read(RTL837X_TBL_CTRL);
 	} while (SFR_DATA_0 & 0x1);
+	reg_read_m(RTL837x_TBL_DATA_0);
+	uint16_t found = ((uint16_t)(sfr_data[2] & 0x0f) << 8) | sfr_data[3];
+	reg_read_m(RTL837x_L2_DATA_OUT_C);
+	if (found != idx || (sfr_data[1] & 1)) {
+		str_code_to_html("0}");
+		return;
+	}
+	uint8_t port = (sfr_data[3] & 3) << 2;
 	reg_read_m(RTL837x_L2_DATA_OUT_B);
-	if (!(SFR_DATA_24 & 0x20)) {
+	if (!(SFR_DATA_24 & 0x20) || (port | (sfr_data[0] >> 6)) == CPU_LOGICAL_PORT) {
 		char_to_html('0');
 	} else {
 		__bit is_our_mac_addr = uip_ethaddr.addr[0] == SFR_DATA_8 && uip_ethaddr.addr[1] == SFR_DATA_0;

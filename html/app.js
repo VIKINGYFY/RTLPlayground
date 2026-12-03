@@ -6,7 +6,7 @@ var LANG = {
         nav_stp: "Spanning tree",
         nav_stats: "Statistics",
         nav_vlan: "VLANs",
-        nav_l2: "MAC table",
+        nav_l2: "IP/MAC table",
         nav_mirror: "Mirroring",
         nav_isolate: "Isolation",
         nav_lag: "LAG",
@@ -14,6 +14,82 @@ var LANG = {
         nav_bw: "Bandwidth",
         nav_system: "System",
         nav_fw: "Firmware",
+        nav_wol: "Wake-on-LAN",
+        nav_tools: "Tools",
+        nav_dhcp_services: "DHCP Services",
+        "nav_dhcp-server": "DHCP Server",
+        dhcpd_first: "Start address",
+        dhcpd_last: "End address",
+        dhcpd_vlan: "Service VLAN",
+        dhcpd_management: "Management VLAN",
+        dhcpd_address: "Server IP",
+        dhcpd_lease: "Lease (seconds)",
+        dhcpd_option_mode: "Option 43 mode",
+        dhcpd_option_value: "Option 43 value",
+        dhcpd_none: "None",
+        dhcpd_option_error: "Enter 1–32 bytes of HEX or printable ASCII.",
+        dhcpd_note: "Use any range from .1 through .254 in the /24. The server and gateway addresses are reserved. Blank gateway and DNS 1 inherit the system settings.",
+        dhcpd_client_note: "Switch management addressing to Static to enable the DHCP server.",
+        dhcpd_pool_error: "Enter a valid address range within the server /24 and check the network settings.",
+        nav_cabletest: "Cable diagnostics",
+        cable_start: "Run test",
+        cable_pair: "Pair",
+        cable_distance: "Estimated fault distance",
+        cable_confirm: "The selected port will briefly lose its link.",
+        cable_idle: "Ready",
+        cable_running: "Testing port {port}…",
+        cable_done: "Port {port} test complete",
+        cable_timeout: "Port {port} test timed out",
+        cable_read_error: "Could not read cable test status",
+        cable_no_ports: "No compatible copper ports",
+        cable_unknown: "Unknown",
+        cable_ok: "Normal",
+        cable_open: "Open",
+        cable_short: "Short",
+        cable_cross: "Cross-pair short",
+        cable_mismatch: "Impedance mismatch",
+        nav_ping: "Ping",
+        ping_settings: "Settings",
+        ping_type: "Address type",
+        ping_host: "Hostname",
+        ping_target: "Target address",
+        ping_count: "Packet count",
+        ping_stop: "Stop",
+        ping_results: "Ping results",
+        ping_status: "Status",
+        ping_sent: "Packets sent",
+        ping_received: "Packets received",
+        ping_loss: "Packet loss",
+        ping_min: "Minimum RTT",
+        ping_max: "Maximum RTT",
+        ping_avg: "Average RTT",
+        ping_idle: "Ready",
+        ping_resolving: "Resolving hostname…",
+        ping_running: "Running…",
+        ping_done: "Completed",
+        ping_stopped: "Stopped",
+        ping_dns_failed: "DNS lookup failed",
+        ping_unreachable: "Target or gateway unreachable",
+        ping_invalid: "Enter a valid target address",
+        ping_read_failed: "Could not read Ping results",
+        wol_title: "Wake-on-LAN",
+        wol_intro: "Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.",
+        wol_mac: "MAC address",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (optional)",
+        wol_vlan_p: "management VLAN",
+        wol_send: "Send magic packet",
+        wol_schedule: "Scheduled wake-up",
+        wol_schedule_note: "Uses the switch’s local time after clock synchronization. Leave the time blank for manual wake-up only.",
+        wol_daily: "Daily time",
+        wol_add: "Add host",
+        wol_wake: "Wake",
+        wol_name_err: "Enter a host name of up to 31 UTF-8 bytes",
+        wol_load_err: "Could not load scheduled hosts",
+        wol_sent: "Magic packet sent",
+        wol_mac_err: "Enter a valid MAC address",
+        wol_unicast_err: "Enter the target network adapter’s unicast MAC address",
+        wol_vlan_err: "VLAN must be 0-4094 or empty",
         nav_lldp: "LLDP",
         hdr_dirty: "unsaved changes",
         hdr_dirty_t: "Running config differs from startup config",
@@ -215,8 +291,18 @@ var LANG = {
         v_vid_dup: "VLAN ID already exists",
         v_mgmt_d: "The switch will start tagging its own traffic with that VLAN. If the port you are connected through does not carry it, this page becomes unreachable and the setting can only be undone over the console.",
         v_mgmt_tt: "The management VLAN cannot be deleted, you need to assign management to another VLAN first.",
-        l2_title: "MAC address table",
+        l2_title: "IP/MAC table",
+        l2_static_title: "Static MAC table",
+        l2_static_name: "Hostname (optional)",
+        l2_static_add: "Add entry",
+        l2_static_pin: "Make static",
+        l2_static_invalid: "Enter a unicast MAC, a valid VLAN and port",
+        l2_static_name_limit: "Hostname note must be at most 40 UTF-8 bytes",
+        l2_static_full: "The static table supports up to 16 entries",
+        l2_aging: "Aging time",
+        l2_aging_hint: "Seconds (1–13107, default ≈300)",
         l2_filter: "filter...",
+        l2_hostname: "Hostname",
         l2_flush: "Flush learned entries",
         l2_static: "static",
         l2_learned: "learned",
@@ -284,7 +370,13 @@ var LANG = {
         sy_static: "Static",
         sy_dhcp_t: "Request address via DHCP",
         sy_services: "Services",
-        sy_igmp: "IGMP snooping",
+        nav_multicast: "Multicast",
+        mld_note: "MLDv1 uses hardware snooping. MLDv2 reports and unknown IPv6 multicast are flooded.",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
+        "nav_dhcp-snooping": "DHCP Snooping",
+        sy_dhcp_trust: "Trusted ports",
+        sy_dhcp_trust_required: "Select the port connected to the DHCP server.",
         sy_sysip: "server IP",
         sy_server: "Server",
         sy_port: "Port",
@@ -320,6 +412,9 @@ var LANG = {
         sy_dns_err: "Invalid DNS server IP",
         sy_dns_dhcp: "from DHCP: {ip}",
         sy_time: "Time",
+        sy_browser_sync: "Sync with browser",
+        sy_browser_synced: "Clock synced with the browser",
+        sy_manual_ago: "{n} min ago (manual)",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP server",
         sy_ntpsrv_p: "host name or IPv4 address",
@@ -394,13 +489,26 @@ var LANG = {
         nav_stp: "スパニングツリー",
         nav_stats: "統計",
         nav_vlan: "VLAN",
-        nav_l2: "MAC テーブル",
+        nav_l2: "IP/MAC テーブル",
         nav_mirror: "ミラーリング",
         nav_lag: "LAG",
         nav_eee: "EEE",
         nav_bw: "帯域制限",
         nav_system: "システム",
         nav_fw: "ファームウェア",
+        nav_wol: "Wake-on-LAN",
+        nav_tools: "ツール",
+        wol_title: "Wake-on-LAN",
+        wol_intro: "MAC アドレスにマジックパケットを送信します。VLAN を省略すると管理 VLAN を使用し、VLAN 0 はタグなしで送信します。",
+        wol_mac: "MAC アドレス",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (任意)",
+        wol_vlan_p: "管理 VLAN",
+        wol_send: "マジックパケットを送信",
+        wol_sent: "マジックパケットを送信しました",
+        wol_mac_err: "有効な MAC アドレスを入力してください",
+        wol_unicast_err: "対象のネットワークアダプターのユニキャスト MAC アドレスを入力してください",
+        wol_vlan_err: "VLAN は 0〜4094 または空欄にしてください",
         hdr_dirty: "未保存の変更",
         hdr_dirty_t: "実行中の設定が起動設定と異なります",
         hdr_save: "フラッシュに保存",
@@ -573,8 +681,11 @@ var LANG = {
         v_vid_first: "先に VLAN ID を入力してください",
         v_mgmt_q: "VLAN {n} を管理 VLAN に設定しますか?",
         v_mgmt_d: "スイッチは自身のトラフィックにこの VLAN のタグを付けるようになります。接続中のポートがこの VLAN を通さない場合、このページにアクセスできなくなり、コンソールからしか元に戻せません。",
-        l2_title: "MAC アドレステーブル",
+        l2_title: "IP/MAC テーブル",
+        l2_aging: "エージング時間",
+        l2_aging_hint: "秒（1–13107、既定値 約300）",
         l2_filter: "フィルタ...",
+        l2_hostname: "ホスト名",
         l2_flush: "学習エントリを消去",
         l2_static: "静的",
         l2_learned: "学習",
@@ -616,7 +727,9 @@ var LANG = {
         sy_static: "静的",
         sy_dhcp_t: "DHCP でアドレスを取得",
         sy_services: "サービス",
-        sy_igmp: "IGMP スヌーピング",
+        nav_multicast: "マルチキャスト",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "サーバー IP",
         sy_server: "サーバー",
         sy_port: "ポート",
@@ -703,7 +816,7 @@ var LANG = {
         nav_stp: "生成树",
         nav_stats: "统计",
         nav_vlan: "VLAN",
-        nav_l2: "MAC 表",
+        nav_l2: "IP/MAC 表",
         nav_mirror: "端口镜像",
         nav_isolate: "端口隔离",
         nav_lag: "LAG",
@@ -711,6 +824,82 @@ var LANG = {
         nav_bw: "带宽限制",
         nav_system: "系统",
         nav_fw: "固件",
+        nav_wol: "网络唤醒",
+        nav_tools: "工具",
+        nav_dhcp_services: "DHCP 服务",
+        "nav_dhcp-server": "DHCP 服务器",
+        dhcpd_first: "起始地址",
+        dhcpd_last: "结束地址",
+        dhcpd_vlan: "生效 VLAN",
+        dhcpd_management: "管理 VLAN",
+        dhcpd_address: "服务器 IP",
+        dhcpd_lease: "租期（秒）",
+        dhcpd_option_mode: "Option 43 模式",
+        dhcpd_option_value: "Option 43 值",
+        dhcpd_none: "无",
+        dhcpd_option_error: "请输入 1–32 字节的十六进制值或可打印 ASCII。",
+        dhcpd_note: "地址池可覆盖 /24 网段的 .1 至 .254，自动跳过服务器和网关地址。网关和 DNS 1 留空时继承系统配置。",
+        dhcpd_client_note: "请将管理接口设为静态地址，再启用 DHCP 服务器。",
+        dhcpd_pool_error: "请填写服务器所在 /24 网段内的有效地址范围和网络参数。",
+        nav_cabletest: "铜缆诊断",
+        cable_start: "开始测试",
+        cable_pair: "线对",
+        cable_distance: "故障距离估算",
+        cable_confirm: "测试会短暂断开所选端口的链路。",
+        cable_idle: "就绪",
+        cable_running: "正在测试端口 {port}…",
+        cable_done: "端口 {port} 测试完成",
+        cable_timeout: "端口 {port} 测试超时",
+        cable_read_error: "无法读取铜缆测试状态",
+        cable_no_ports: "没有支持测试的铜口",
+        cable_unknown: "未知",
+        cable_ok: "正常",
+        cable_open: "开路",
+        cable_short: "短路",
+        cable_cross: "线对间短路",
+        cable_mismatch: "阻抗异常",
+        nav_ping: "Ping",
+        ping_settings: "设置",
+        ping_type: "地址类型",
+        ping_host: "主机名",
+        ping_target: "目标地址",
+        ping_count: "发包次数",
+        ping_stop: "停止",
+        ping_results: "Ping 结果",
+        ping_status: "状态",
+        ping_sent: "已发送",
+        ping_received: "已接收",
+        ping_loss: "丢包率",
+        ping_min: "最小延迟",
+        ping_max: "最大延迟",
+        ping_avg: "平均延迟",
+        ping_idle: "就绪",
+        ping_resolving: "正在解析主机名…",
+        ping_running: "正在运行…",
+        ping_done: "已完成",
+        ping_stopped: "已停止",
+        ping_dns_failed: "DNS 解析失败",
+        ping_unreachable: "目标或网关不可达",
+        ping_invalid: "请输入有效的目标地址",
+        ping_read_failed: "无法读取 Ping 结果",
+        wol_title: "网络唤醒",
+        wol_intro: "向 MAC 地址发送魔术包。省略 VLAN 时使用管理 VLAN；VLAN 0 表示不带标签发送。",
+        wol_mac: "MAC 地址",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (可选)",
+        wol_vlan_p: "管理 VLAN",
+        wol_send: "发送魔术包",
+        wol_schedule: "定时唤醒",
+        wol_schedule_note: "交换机校时后，按本地时间执行。留空时仅手动唤醒。",
+        wol_daily: "每日时间",
+        wol_add: "添加主机",
+        wol_wake: "唤醒",
+        wol_name_err: "请输入主机名称（UTF-8 最多 31 字节）",
+        wol_load_err: "无法读取定时唤醒列表",
+        wol_sent: "魔术包已发送",
+        wol_mac_err: "请输入有效的 MAC 地址",
+        wol_unicast_err: "请输入目标网卡的单播 MAC 地址",
+        wol_vlan_err: "VLAN 必须为 0-4094 或留空",
         nav_lldp: "LLDP",
         hdr_dirty: "未保存的更改",
         hdr_dirty_t: "运行配置与启动配置不同",
@@ -911,8 +1100,18 @@ var LANG = {
         v_mgmt_q: "将 VLAN {n} 设为管理 VLAN?",
         v_mgmt_d: "交换机将开始为自身流量打上该 VLAN 标签。如果您所连接的端口不属于该 VLAN，本页面将无法访问，且只能通过控制台撤销此设置。",
         v_mgmt_tt: "无法删除管理 VLAN，请先将管理功能分配给另一个 VLAN。",
-        l2_title: "MAC 地址表",
+        l2_title: "IP/MAC 地址表",
+        l2_static_title: "MAC 静态地址表",
+        l2_static_name: "主机名（备注）",
+        l2_static_add: "添加条目",
+        l2_static_pin: "转为静态",
+        l2_static_invalid: "请输入单播 MAC、有效的 VLAN 和端口",
+        l2_static_name_limit: "主机名备注最多 40 字节（UTF-8）",
+        l2_static_full: "静态表最多支持 16 条",
+        l2_aging: "老化时间",
+        l2_aging_hint: "秒（1–13107，默认约 300）",
         l2_filter: "筛选...",
+        l2_hostname: "主机名",
         l2_flush: "清除学习条目",
         l2_static: "静态",
         l2_learned: "动态学习",
@@ -980,7 +1179,13 @@ var LANG = {
         sy_static: "静态",
         sy_dhcp_t: "通过 DHCP 获取地址",
         sy_services: "服务",
-        sy_igmp: "IGMP 侦听",
+        nav_multicast: "组播",
+        mld_note: "MLDv1 使用硬件侦听。MLDv2 报告和未知 IPv6 组播流量按 VLAN 泛洪。",
+        nav_igmp: "IGMP 侦听",
+        nav_mld: "MLD 侦听",
+        "nav_dhcp-snooping": "DHCP 侦听",
+        sy_dhcp_trust: "可信端口",
+        sy_dhcp_trust_required: "请选择连接 DHCP 服务器的端口。",
         sy_sysip: "服务器 IP",
         sy_server: "服务器",
         sy_port: "端口",
@@ -1016,6 +1221,9 @@ var LANG = {
         sy_dns_err: "DNS 服务器 IP 地址无效",
         sy_dns_dhcp: "DHCP 下发：{ip}",
         sy_time: "时间",
+        sy_browser_sync: "与浏览器同步",
+        sy_browser_synced: "已与浏览器同步时间",
+        sy_manual_ago: "{n} 分钟前（手动同步）",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP 服务器",
         sy_ntpsrv_p: "主机名或 IPv4 地址",
@@ -1090,13 +1298,26 @@ var LANG = {
         nav_stp: "Árbol de expansión",
         nav_stats: "Estadísticas",
         nav_vlan: "VLAN",
-        nav_l2: "Tabla MAC",
+        nav_l2: "Tabla IP/MAC",
         nav_mirror: "Duplicación",
         nav_lag: "LAG",
         nav_eee: "EEE",
         nav_bw: "Ancho de banda",
         nav_system: "Sistema",
         nav_fw: "Firmware",
+        nav_wol: "Wake-on-LAN",
+        nav_tools: "Herramientas",
+        wol_title: "Wake-on-LAN",
+        wol_intro: "Envía un magic packet a una dirección MAC. Sin VLAN se usa la VLAN de gestión; VLAN 0 envía sin etiqueta.",
+        wol_mac: "Dirección MAC",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (opcional)",
+        wol_vlan_p: "VLAN de gestión",
+        wol_send: "Enviar magic packet",
+        wol_sent: "Magic packet enviado",
+        wol_mac_err: "Introduce una dirección MAC válida",
+        wol_unicast_err: "Introduce la dirección MAC unicast del adaptador de destino",
+        wol_vlan_err: "La VLAN debe ser 0-4094 o estar vacía",
         hdr_dirty: "cambios sin guardar",
         hdr_dirty_t: "La configuración en ejecución difiere de la guardada",
         hdr_save: "Guardar en flash",
@@ -1268,8 +1489,11 @@ var LANG = {
         v_vid_first: "Introduce primero un ID de VLAN",
         v_mgmt_q: "¿Establecer VLAN {n} como VLAN de gestión?",
         v_mgmt_d: "El switch empezará a etiquetar su propio tráfico con esa VLAN. Si el puerto por el que te conectas no la transporta, esta página dejará de ser accesible y el ajuste solo podrá deshacerse por la consola.",
-        l2_title: "Tabla de direcciones MAC",
+        l2_title: "Tabla IP/MAC",
+        l2_aging: "Tiempo de envejecimiento",
+        l2_aging_hint: "Segundos (1–13107, valor predeterminado ≈300)",
         l2_filter: "filtrar...",
+        l2_hostname: "Nombre de host",
         l2_flush: "Vaciar entradas aprendidas",
         l2_static: "estática",
         l2_learned: "aprendida",
@@ -1311,7 +1535,9 @@ var LANG = {
         sy_static: "Estática",
         sy_dhcp_t: "Solicitar dirección mediante DHCP",
         sy_services: "Servicios",
-        sy_igmp: "IGMP snooping",
+        nav_multicast: "Multidifusión",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "IP del servidor",
         sy_server: "Servidor",
         sy_port: "Puerto",
@@ -1452,6 +1678,9 @@ var LANG = {
         sy_dns_err: "IP del servidor DNS no válida",
         sy_dns_dhcp: "desde DHCP: {ip}",
         sy_time: "Hora",
+        sy_browser_sync: "Sincronizar con el navegador",
+        sy_browser_synced: "Hora sincronizada con el navegador",
+        sy_manual_ago: "hace {n} min (manual)",
         sy_ntp: "NTP",
         sy_ntpsrv: "Servidor NTP",
         sy_ntpsrv_p: "nombre de host o dirección IPv4",
@@ -1479,7 +1708,7 @@ var LANG = {
         nav_stp: "Arborescence",
         nav_stats: "Statistiques",
         nav_vlan: "LANs virtuels",
-        nav_l2: "Table MAC",
+        nav_l2: "Table IP/MAC",
         nav_mirror: "Mise en mirroir",
         nav_isolate: "Isolation",
         nav_lag: "Aggrégation",
@@ -1487,6 +1716,19 @@ var LANG = {
         nav_bw: "Bande passante",
         nav_system: "Système",
         nav_fw: "Micro logiciel",
+        nav_wol: "Wake-on-LAN",
+        nav_tools: "Outils",
+        wol_title: "Wake-on-LAN",
+        wol_intro: "Envoie un magic packet à une adresse MAC. Sans VLAN, la VLAN de gestion est utilisée ; VLAN 0 envoie sans étiquette.",
+        wol_mac: "Adresse MAC",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (facultatif)",
+        wol_vlan_p: "VLAN de gestion",
+        wol_send: "Envoyer le magic packet",
+        wol_sent: "Magic packet envoyé",
+        wol_mac_err: "Saisissez une adresse MAC valide",
+        wol_unicast_err: "Saisissez l’adresse MAC unicast de la carte réseau cible",
+        wol_vlan_err: "La VLAN doit être comprise entre 0 et 4094, ou vide",
         nav_lldp: "Couche de Liaison",
         hdr_dirty: "Changements non sauvegardés",
         hdr_dirty_t: "La configuration utilisée diffère de celle au démarrage",
@@ -1689,8 +1931,11 @@ var LANG = {
         v_vid_dup: "Cet ID de VLAN existe déjà",
         v_mgmt_d: "Ce commutateur commencera par taguer son propre trafic avec ce VLAN. Si le port avec lequel vous êtes connecté ne le permet pas, cette page deviendra inaccessible et les paramètres ne pourront plus être changés que via la console.",
         v_mgmt_tt: "Le VLAN de management VLAN ne peut pas être supprimé, vous devez d’abord assigner un autre VLAN de management.",
-        l2_title: "Table des adresses MAC",
+        l2_title: "Table IP/MAC",
+        l2_aging: "Temps de vieillissement",
+        l2_aging_hint: "Secondes (1–13107, valeur par défaut ≈300)",
         l2_filter: "filtre...",
+        l2_hostname: "Nom d’hôte",
         l2_flush: "Effacer les entrées apprises",
         l2_static: "static",
         l2_learned: "appris",
@@ -1758,7 +2003,9 @@ var LANG = {
         sy_static: "Statique",
         sy_dhcp_t: "Aquérir l'adresse via le protocole DHCP",
         sy_services: "Services",
-        sy_igmp: "Surveillance IGMP",
+        nav_multicast: "Multidiffusion",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "IP du serveur...",
         sy_server: "Serveur",
         sy_port: "Port",
@@ -1794,6 +2041,9 @@ var LANG = {
         sy_dns_err: "Adresse IP du DNS invalide",
         sy_dns_dhcp: "émis par le DHCP: {ip}",
         sy_time: "Temps",
+        sy_browser_sync: "Synchroniser avec le navigateur",
+        sy_browser_synced: "Heure synchronisée avec le navigateur",
+        sy_manual_ago: "il y a {n} min (manuel)",
         sy_ntp: "NTP",
         sy_ntpsrv: "Serveur NTP",
         sy_ntpsrv_p: "Nom d'hôte ou adresse IPv4",
@@ -1868,7 +2118,7 @@ var LANG = {
         nav_stp: "Spanning Tree",
         nav_stats: "Statistik",
         nav_vlan: "VLANs",
-        nav_l2: "MAC-Tabelle",
+        nav_l2: "IP/MAC-Tabelle",
         nav_mirror: "Spiegelung",
         nav_isolate: "Isolation",
         nav_lag: "LAG",
@@ -1876,6 +2126,19 @@ var LANG = {
         nav_bw: "Bandbreite",
         nav_system: "System",
         nav_fw: "Firmware",
+        nav_wol: "Wake-on-LAN",
+        nav_tools: "Werkzeuge",
+        wol_title: "Wake-on-LAN",
+        wol_intro: "Sendet ein Magic Packet an eine MAC-Adresse. Ohne VLAN wird das Management-VLAN verwendet; VLAN 0 sendet ohne Tag.",
+        wol_mac: "MAC-Adresse",
+        wol_mac_p: "aa:bb:cc:dd:ee:ff",
+        wol_vlan: "VLAN (optional)",
+        wol_vlan_p: "Management-VLAN",
+        wol_send: "Magic Packet senden",
+        wol_sent: "Magic Packet gesendet",
+        wol_mac_err: "Gültige MAC-Adresse eingeben",
+        wol_unicast_err: "Geben Sie die Unicast-MAC-Adresse des Zielnetzwerkadapters ein",
+        wol_vlan_err: "VLAN muss 0-4094 oder leer sein",
         hdr_dirty: "ungespeicherte Änderungen",
         hdr_dirty_t: "Laufende Konfiguration weicht von der Startkonfiguration ab",
         hdr_save: "Im Flash speichern",
@@ -2078,8 +2341,11 @@ var LANG = {
         v_mgmt_q: "VLAN {n} als Management-VLAN setzen?",
         v_mgmt_d: "Der Switch versieht dann seinen eigenen Verkehr mit diesem VLAN-Tag. Führt der Port, über den du verbunden bist, dieses VLAN nicht, ist diese Seite nicht mehr erreichbar und die Einstellung lässt sich nur noch über die serielle Konsole zurücknehmen.",
         v_mgmt_tt: "Das Management-VLAN lässt sich nicht löschen. Lege zuerst ein anderes VLAN als Management-VLAN fest.",
-        l2_title: "MAC-Adresstabelle",
+        l2_title: "IP/MAC-Tabelle",
+        l2_aging: "Alterungszeit",
+        l2_aging_hint: "Sekunden (1–13107, Standard ≈300)",
         l2_filter: "filtern...",
+        l2_hostname: "Hostname",
         l2_flush: "Gelernte Einträge löschen",
         l2_static: "statisch",
         l2_learned: "gelernt",
@@ -2147,7 +2413,9 @@ var LANG = {
         sy_static: "Statisch",
         sy_dhcp_t: "Adresse per DHCP beziehen",
         sy_services: "Dienste",
-        sy_igmp: "IGMP Snooping",
+        nav_multicast: "Multicast",
+        nav_igmp: "IGMP Snooping",
+        nav_mld: "MLD Snooping",
         sy_sysip: "Server-IP",
         sy_server: "Server",
         sy_port: "Port",
@@ -2184,6 +2452,9 @@ var LANG = {
         sy_dns_dhcp: "von DHCP: {ip}",
         sy_sysport_err: "Syslog-Port muss zwischen 1 und 65535 liegen",
         sy_time: "Uhrzeit",
+        sy_browser_sync: "Mit Browser synchronisieren",
+        sy_browser_synced: "Uhrzeit mit dem Browser synchronisiert",
+        sy_manual_ago: "vor {n} min (manuell)",
         sy_ntp: "NTP",
         sy_ntpsrv: "NTP-Server",
         sy_ntpsrv_p: "Hostname oder IPv4-Adresse",
@@ -2454,11 +2725,24 @@ var CONF_CMDS = [
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+guard\s+(none|bpdu|root)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+filter\s+(on|off)$/,
     /^stp\s+(port\s+\d+|lag\s+[1-4])\s+p2p\s+(auto|on|off)$/,
-    /^igmp\s+(on|off)$/,
+    /^(igmp|mld)\s+(on|off)$/,
     /^mtu\s+\d+\s+\d+$/,
+    /^l2\s+aging\s+\d+$/,
+    /^l2\s+static\s+\d{1,2}\s+(?:delete|\d{1,4}\s+[a-fA-F0-9:-]{17}\s+\d{1,2}(?:\s+(?:name=[a-fA-F0-9]{2,80}|[\d.]+))?)$/,
+    /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
+    /^acl\s+\d{1,2}\s+\S.*$/,
+    /^acl\s+meter\s+\d{1,2}\s+\d+\s+(kbps|pps)\s+\d+(\s+ifg)?$/,
+    /^acl\s+field\s+\d{1,2}\s+(off(\s+\d{1,3})?|(raw|llc|ipv4|arp|ipv6|ip|l4)\s+\d{1,3})$/,
+    /^acl\s+default\s+(permit|drop(\s+\d)+)$/,
+    /^acl\s+counter\s+\d{1,2}\s+(mode\s+(bytes|packets)|width\s+(32|64))$/,
+    /^acl\s+gpio\s+([0-3]\s+(on|off)|polarity\s+(high|low))$/,
+    /^dhcp\s+snooping\s+(on|off)$/,
+    /^dhcp\s+snooping\s+trust(\s+\d)+$/,
+    /^dhcp\s+snooping\s+trust\s+none$/,
+    /^dhcpd\s+(on|off|pool\s+\d{1,3}\s+\d{1,3}|settings\s+[0-9a-f]+)$/i,
 ];
 
 function isConfCmd(line) {
@@ -2571,6 +2855,21 @@ function confirmModal(title, detail, onok) {
     ]);
 }
 
+var NAV_GROUPS = {
+    multicast: {
+        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z",
+        labelKey: "nav_multicast"
+    },
+    dhcp: {
+        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2",
+        labelKey: "nav_dhcp_services"
+    },
+    tools: {
+        icon: "M14 3l7 7-3 3-7-7zM3 18l6-6 3 3-6 6H3z",
+        labelKey: "nav_tools"
+    }
+};
+
 var TABS = [{
         id: "dash",
         icon: "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"
@@ -2620,6 +2919,41 @@ var TABS = [{
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
     },
     {
+        id: "igmp",
+        icon: "M4 6h16M4 12h12M4 18h8",
+        group: "multicast"
+    },
+    {
+        id: "mld",
+        icon: "M4 6h16M4 12h12M4 18h8",
+        group: "multicast"
+    },
+    {
+        id: "dhcp-server",
+        icon: "M4 5h16v14H4zM8 10h8m-8 4h8",
+        group: "dhcp"
+    },
+    {
+        id: "dhcp-snooping",
+        icon: "M12 3l7 3v5c0 4-3 7-7 10-4-3-7-6-7-10V6zM9 12l2 2 4-4",
+        group: "dhcp"
+    },
+    {
+        id: "wol",
+        icon: "M12 2v10M5.6 5.6a9 9 0 1012.8 0",
+        group: "tools"
+    },
+    {
+        id: "ping",
+        icon: "M3 12h4l3-7 4 14 3-7h4",
+        group: "tools"
+    },
+    {
+        id: "cabletest",
+        icon: "M4 4h8v6H4zM6 10v4a6 6 0 0012 0v-4m-3-3h6v3h-6z",
+        group: "tools"
+    },
+    {
         id: "system",
         icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2M18 12h2M12 4v2M12 18v2M6 6l1.5 1.5M16.5 16.5L18 18M18 6l-1.5 1.5M7.5 16.5L6 18"
     },
@@ -2631,6 +2965,42 @@ var TABS = [{
 var curTab = "dash";
 var tabHooks = {};
 
+var navGroups = {};
+
+function navGroup(id) {
+    var group = NAV_GROUPS[id];
+    if (!navGroups[id]) {
+        var el = h("li", {
+            id: "nv-" + id,
+            class: "navgroup"
+        });
+        var sub = h("ul", {
+            class: "navsub"
+        });
+        el.appendChild(h("div", {
+            class: "navhead",
+            onclick: function() {
+                el.classList.toggle("open")
+            }
+        }, [
+            h("span", {
+                html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="' + group.icon + '"/></svg>'
+            }),
+            h("span", {
+                text: t(group.labelKey)
+            }),
+            h("span", {
+                class: "caret",
+                text: "\u203a"
+            }),
+        ]));
+        el.appendChild(sub);
+        $("navlist").appendChild(el);
+        navGroups[id] = el;
+    }
+    return navGroups[id].querySelector("ul.navsub");
+}
+
 function showTab(id) {
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
@@ -2640,13 +3010,21 @@ function showTab(id) {
         $("nv-" + tb.id).classList.toggle("act", tb.id === id);
     });
     $("ttitle").textContent = t("nav_" + id);
+    var tb = null;
+    TABS.forEach(function(t) {
+        if (t.id === id) tb = t;
+    });
+    if (tb && tb.group) {
+        var g = $("nv-" + tb.group);
+        if (g) g.classList.add("open");
+    }
     $("nav").classList.remove("open");
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     var hk = tabHooks[id];
     if (hk && hk.enter) hk.enter();
 }
 TABS.forEach(function(tb) {
-    $("navlist").appendChild(h("li", {
+    var li = h("li", {
         id: "nv-" + tb.id,
         onclick: function() {
             showTab(tb.id)
@@ -2658,7 +3036,12 @@ TABS.forEach(function(tb) {
         h("span", {
             text: t("nav_" + tb.id)
         }),
-    ]));
+    ]);
+    if (tb.group) {
+        navGroup(tb.group).appendChild(li);
+        return;
+    }
+    $("navlist").appendChild(li);
 });
 $("burger").addEventListener("click", function() {
     $("nav").classList.toggle("open")
@@ -3087,6 +3470,7 @@ function buildPorts() {
             type: "checkbox",
             id: "pen" + i
         }), h("i")]);
+        sw.firstChild.defaultChecked = p.enabled;
         sw.firstChild.checked = p.enabled;
         tr.insertCell().appendChild(sw);
         tr.insertCell().appendChild(h("input", {
@@ -3116,6 +3500,13 @@ function portsStatus() {
         var mc = $("pmac" + i);
         if (mc) mc.textContent = parseInt(p.macs, 16) & 0x1fff;
         if (el) el.innerHTML = linkBadge(p);
+        var enabled = $("pen" + i);
+        // Follow SFP hotplug unless the switch has an unapplied edit.
+        if (p.isSFP && enabled &&
+            (enabled.checked === enabled.defaultChecked || enabled.checked === p.enabled)) {
+            enabled.defaultChecked = p.enabled;
+            enabled.checked = p.enabled;
+        }
         var sel = $("pspd" + i),
             v = p.isSFP ? 0 : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
         if (sel && v && document.activeElement !== sel) sel.value = v;
@@ -3126,7 +3517,8 @@ function applyPort(i) {
     var p = S.ports[i],
         cmds = [];
     var name = $("pname" + i).value.trim();
-    var en = $("pen" + i).checked;
+    var enabled = $("pen" + i);
+    var en = enabled.checked;
     var spd = $("pspd" + i).value;
     var mtu = parseInt($("pmtu" + i).value, 10);
     var oldName = p.name || "";
@@ -3149,11 +3541,13 @@ function applyPort(i) {
         }
         cmds.push("mtu " + p.port + " " + mtu);
     }
-    postCmds(cmds).catch(function() {});
+    postCmds(cmds).then(function() {
+        if (p.isSFP && enabled.checked === en) enabled.defaultChecked = en;
+    }).catch(function() {});
 }
 tabHooks.ports = {
     enter: function() {
-        needPorts(buildPorts)
+        needPorts(portsStatus)
     },
     status: portsStatus,
 };
@@ -4025,7 +4419,7 @@ function VlanInit() {
     vlanLoad($("vtable").tBodies[0].firstChild.firstChild.firstChild.dataset.id)
 };
 var l2Rows = [],
-    l2SortCol = "pport",
+    l2SortCol = "ip",
     l2SortDir = 1,
     l2Gen = 0;
 
@@ -4063,6 +4457,13 @@ function l2Load() {
 }
 
 function l2Key(e) {
+    if (l2SortCol === "ip") {
+        // Keep rows without an IPv4 address last in either direction.
+        if (!e.ip) return Infinity * l2SortDir;
+        return e.ip.split(".").reduce(function(value, octet) {
+            return value * 256 + Number(octet);
+        }, 0);
+    }
     if (l2SortCol === "pport") {
         if (e.pport === "CPU") return 1e6;
         return e.lag ? 1000 + e.lag : Number(e.pport);
@@ -4074,19 +4475,184 @@ function l2Key(e) {
 
 function l2Fetch() {
     $("l2count").textContent = t("l2_loading");
-    return l2Load().then(function(all) {
-        l2Rows = all;
-        l2Render();
+    var loading = l2Load(),
+        gen = l2Gen;
+    return loading.then(function(all) {
+        return getJSON("/dhcp_bindings.json").catch(function() {
+            return [];
+        }).then(function(bindings) {
+            if (gen !== l2Gen) return;
+            var byClient = {};
+            bindings.forEach(function(binding) {
+                byClient[binding.vlan + "/" + binding.mac.toLowerCase()] = binding;
+            });
+            all.forEach(function(e) {
+                if (e.pport === "CPU") return;
+                var binding = byClient[e.vlan + "/" + e.mac.toLowerCase()];
+                if (binding) {
+                    e.ip = binding.ip;
+                    e.hostname = binding.hostname;
+                }
+            });
+            l2Rows = all;
+            l2Render();
+        });
     }).catch(function(e) {
-        if (e.message !== "stale") $("l2count").textContent = t("l2_failed")
+        if (gen === l2Gen && e.message !== "stale") $("l2count").textContent = t("l2_failed")
     });
+}
+
+var l2StaticRows = $("l2-static-table").tBodies[0];
+var l2StaticEntries = {};
+var l2StaticLimit = 16;
+var l2StaticLoaded = false;
+var l2StaticBusy = false;
+
+function l2StaticFreeSlot() {
+    var used = new Set(Array.from(l2StaticRows.rows, function(row) { return +row.dataset.slot; }));
+    for (var slot = 1; slot <= l2StaticLimit; slot++)
+        if (!used.has(slot)) return slot;
+    return 0;
+}
+
+function l2StaticSyncButtons() {
+    $("l2-static-add").disabled = !l2StaticLoaded || l2StaticBusy || !l2StaticFreeSlot();
+}
+
+function l2StaticCommand(command, update) {
+    if (l2StaticBusy) return;
+    l2StaticBusy = true;
+    l2StaticSyncButtons();
+    return postCmd(command).then(function() {
+        update();
+        if (curTab === "l2") return l2Fetch();
+    }).catch(function(err) {
+        toast(err.message, "err");
+    }).finally(function() {
+        l2StaticBusy = false;
+        l2StaticSyncButtons();
+    });
+}
+
+function l2StaticSave(slot, entry, update) {
+    var command = "l2 static " + slot + " " + entry.vlan + " " + entry.mac + " " + entry.port;
+    var bytes = new TextEncoder().encode(entry.hostname);
+    if (bytes.length) {
+        var hex = Array.from(bytes, function(byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+        command += " name=" + hex;
+    }
+    return l2StaticCommand(command, function() {
+        l2StaticEntries[slot] = entry;
+        update();
+    });
+}
+
+function l2StaticAddRow(slot, entry) {
+    var row = l2StaticRows.insertRow();
+    row.dataset.slot = slot;
+    var mac = h("input", {class: "in mono", maxlength: "17", spellcheck: "false", "aria-label": "MAC"});
+    var hostname = h("input", {class: "in", maxlength: "40", spellcheck: "false", "aria-label": t("l2_static_name")});
+    var vlan = h("input", {class: "in sm", type: "number", min: "1", max: "4094", "aria-label": "VLAN"});
+    var port = h("select", {class: "in", "aria-label": t("c_port")});
+    S.ports.forEach(function(p) {
+        port.appendChild(h("option", {value: String(p.port), text: portLabel(p)}));
+    });
+    [mac, hostname, vlan, port].forEach(function(input) { row.insertCell().appendChild(input); });
+    if (entry) {
+        mac.value = entry.mac;
+        hostname.value = entry.hostname;
+        vlan.value = entry.vlan;
+        port.value = entry.port;
+    } else {
+        vlan.value = 1;
+    }
+    mac.readOnly = vlan.readOnly = Boolean(entry);
+    var apply = h("button", {class: "ctl", text: t("c_apply"), onclick: function() {
+        var address = mac.value.trim().toLowerCase().replace(/-/g, ":");
+        var note = hostname.value.trim();
+        if (!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(address) ||
+            (parseInt(address.slice(0, 2), 16) & 1) || address === "00:00:00:00:00:00" ||
+            !vlan.value || !vlan.reportValidity() || !port.value) {
+            toast(t("l2_static_invalid"), "err");
+            return;
+        }
+        if (new TextEncoder().encode(note).length > 40) {
+            toast(t("l2_static_name_limit"), "err");
+            return;
+        }
+        l2StaticSave(slot, {mac: address, vlan: +vlan.value, port: +port.value, hostname: note}, function() {
+            mac.value = address;
+            mac.readOnly = vlan.readOnly = true;
+        });
+    }});
+    var remove = h("button", {class: "ctl", text: t("c_delete"), onclick: function() {
+        if (l2StaticBusy) return;
+        if (!l2StaticEntries[slot]) {
+            row.remove();
+            l2StaticSyncButtons();
+            return;
+        }
+        l2StaticCommand("l2 static " + slot + " delete", function() {
+            delete l2StaticEntries[slot];
+            row.remove();
+        });
+    }});
+    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove]));
+    l2StaticSyncButtons();
+    if (!entry) mac.focus();
+}
+
+function l2StaticLoad() {
+    if (l2StaticBusy || l2StaticLoaded) return;
+    l2StaticBusy = true;
+    return postCmd("l2 static", true).then(function(response) {
+        if (!/^Static MAC entries$/m.test(response.body)) throw new Error(t("l2_failed"));
+        response.body.split("\n").forEach(function(line) {
+            var m = line.match(/^l2 static (\d+) (\d+) ([\da-f:]+) (\d+)(?: name=([\da-f]+))?$/i);
+            if (!m) return;
+            var bytes = m[5] ? Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); }) : new Uint8Array(0);
+            var entry = {vlan: +m[2], mac: m[3].toLowerCase(), port: +m[4], hostname: new TextDecoder().decode(bytes)};
+            l2StaticEntries[+m[1]] = entry;
+            l2StaticAddRow(+m[1], entry);
+        });
+        l2StaticLoaded = true;
+        $("l2-static-status").hidden = true;
+        l2Render();
+    }).catch(function(error) {
+        var status = $("l2-static-status");
+        status.textContent = error.message;
+        status.hidden = false;
+    }).finally(function() {
+        l2StaticBusy = false;
+        l2StaticSyncButtons();
+    });
+}
+
+$("l2-static-add").addEventListener("click", function() {
+    var slot = l2StaticFreeSlot();
+    if (slot && !l2StaticBusy) l2StaticAddRow(slot);
+});
+
+function l2Promote(entry) {
+    var slot = l2StaticFreeSlot();
+    if (!slot) {
+        toast(t("l2_static_full"), "err");
+        return;
+    }
+    var saved = {mac: entry.mac.toLowerCase(), vlan: entry.vlan, port: entry.pport, hostname: (entry.hostname || "").slice(0, 40)};
+    l2StaticSave(slot, saved, function() { l2StaticAddRow(slot, saved); });
 }
 
 function l2Render() {
     var f = $("l2filter").value.toLowerCase();
     var tb = $("l2table").tBodies[0];
     tb.innerHTML = "";
-    var rows = l2Rows.slice().sort(function(a, b) {
+    var configured = new Set(Object.values(l2StaticEntries).map(function(entry) {
+        return entry.vlan + "/" + entry.mac;
+    }));
+    var rows = l2Rows.filter(function(entry) {
+        return !entry.stat || !configured.has(entry.vlan + "/" + entry.mac.toLowerCase());
+    }).sort(function(a, b) {
         var x = l2Key(a),
             y = l2Key(b);
         return ((x > y) - (x < y)) * l2SortDir || ((a.mac > b.mac) - (a.mac < b.mac));
@@ -4097,17 +4663,21 @@ function l2Render() {
     var shown = 0;
     rows.forEach(function(e) {
         var ty = t(e.stat ? "l2_static" : "l2_learned");
-        var hay = (e.mac + " " + e.vlan + " " + e.where + " " + ty).toLowerCase();
+        var hay = (e.mac + " " + (e.ip || "") + " " + (e.hostname || "") + " " + e.vlan + " " + e.where + " " + ty).toLowerCase();
         if (f && hay.indexOf(f) < 0) return;
         shown++;
         var tr = tb.insertRow();
         tr.insertCell().textContent = e.where;
         tr.insertCell().className = "mono";
         tr.cells[1].textContent = e.mac;
+        var ip = tr.insertCell();
+        ip.className = "mono";
+        ip.textContent = e.ip || "\u2014";
+        tr.insertCell().textContent = e.hostname || "\u2014";
         tr.insertCell().textContent = e.vlan;
         tr.insertCell().textContent = ty;
         var dc = tr.insertCell();
-        if (e.pport !== "CPU") dc.appendChild(h("button", {
+        if (!e.stat && typeof e.pport === "number" && e.pport > 0) dc.appendChild(h("button", {
             class: "ctl",
             text: "\u2715",
             title: t("l2_del_t"),
@@ -4120,8 +4690,15 @@ function l2Render() {
                 }).catch(function() {});
             }
         }));
+        if (l2StaticLoaded && !e.stat && typeof e.pport === "number" && e.pport > 0)
+            dc.appendChild(h("button", {
+                class: "ctl",
+                style: "margin-left:8px",
+                text: t("l2_static_pin"),
+                onclick: function() { l2Promote(e); }
+            }));
     });
-    $("l2count").textContent = shown + " / " + l2Rows.length + " " + t("l2_entries");
+    $("l2count").textContent = shown + " / " + rows.length + " " + t("l2_entries");
 }
 $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
     th.addEventListener("click", function() {
@@ -4131,9 +4708,32 @@ $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
         l2Render();
     });
 });
+function l2Aging(cmd) {
+    var input = $("l2aging"), apply = $("l2aging-apply");
+    apply.disabled = true;
+    input.disabled = true;
+    return postCmd(cmd, true).then(function(r) {
+        var value = r.body.match(/^MAC aging time: (\d+) s/m);
+        if (!value) return;
+        input.value = value[1];
+        if (cmd !== "l2 aging") toast(t("t_applied", {c: t("l2_aging")}), "ok");
+    }).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        input.disabled = false;
+        apply.disabled = false;
+    });
+}
+
+$("l2aging-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var input = $("l2aging");
+    if (!input.disabled && input.reportValidity()) l2Aging("l2 aging " + input.valueAsNumber);
+});
 $("l2filter").addEventListener("input", l2Render);
 $("l2refresh").addEventListener("click", function() {
-    l2Fetch()
+    l2StaticLoad();
+    l2Fetch();
 });
 $("l2flush").addEventListener("click", function() {
     confirmModal(t("l2_flush_q"), "", function() {
@@ -4144,8 +4744,10 @@ $("l2flush").addEventListener("click", function() {
 });
 tabHooks.l2 = {
     enter: function() {
+        l2Aging("l2 aging");
         needPorts(function() {
-            l2Fetch()
+            l2StaticLoad();
+            l2Fetch();
         })
     },
     leave: function() {
@@ -4800,6 +5402,189 @@ function sysLoad() {
     dnsLoad();
 }
 
+var dhcpServerVlans = [];
+
+function dhcpBytes(text) {
+    return (text.match(/../g) || []).map(function(pair) { return parseInt(pair, 16); });
+}
+
+function dhcpHex(bytes) {
+    return bytes.map(function(value) { return value.toString(16).padStart(2, "0"); }).join("");
+}
+
+function dhcpServerFields() {
+    var running = S.info.dhcp_server;
+    var vlan = +$("dhcpd-vlan").value;
+    $("dhcpd-address-row").style.display = vlan && vlan !== +S.info.management_vlan ? "" : "none";
+    ["vlan", "address", "first", "last"].forEach(function(name) {
+        $("dhcpd-" + name).disabled = running;
+    });
+    var mode = +$("dhcpd-option-mode").value;
+    $("dhcpd-option-value").disabled = !mode;
+    $("dhcpd-option-value").maxLength = mode === 2 ? 32 : 64;
+}
+
+function dhcpServerRender() {
+    if (typeof S.info.dhcp_settings !== "string") return;
+    var bytes = dhcpBytes(S.info.dhcp_settings);
+    var vlan = bytes[0] * 256 + bytes[1];
+    var select = $("dhcpd-vlan");
+    var vlans = dhcpServerVlans.slice();
+    if (vlan && !vlans.includes(vlan)) vlans.push(vlan);
+    select.replaceChildren(h("option", {value: 0, text: t("dhcpd_management")}));
+    vlans.forEach(function(vid) {
+        select.appendChild(h("option", {value: vid, text: "VLAN " + vid}));
+    });
+    select.value = vlan;
+    var addresses = ["address", "gateway", "dns1", "dns2"].map(function(name, index) {
+        var ip = bytes.slice(4 + index * 4, 8 + index * 4);
+        $("dhcpd-" + name).value = ip.some(Boolean) ? ip.join(".") : "";
+        return $("dhcpd-" + name).value;
+    });
+    var prefix = (addresses[0] || S.info.ip_address).split(".").slice(0, 3).join(".") + ".";
+    $("dhcpd-first").value = prefix + bytes[20];
+    $("dhcpd-last").value = prefix + (bytes[20] + bytes[21] - 1);
+    $("dhcpd-lease").value = bytes[2] * 256 + bytes[3];
+    $("dhcpd-option-mode").value = bytes[22];
+    $("dhcpd-option-value").value = bytes[22] === 2
+        ? String.fromCharCode.apply(null, bytes.slice(23)) : dhcpHex(bytes.slice(23));
+    var dhcpClient = S.info.ip_source === "dhcp";
+    $("dhcpd-on").checked = S.info.dhcp_server;
+    $("dhcpd-on").disabled = dhcpClient;
+    $("dhcpd-client-note").hidden = !dhcpClient;
+    $("dhcpd-controls").disabled = false;
+    dhcpServerFields();
+}
+
+tabHooks["dhcp-server"] = {
+    enter: function() {
+        Promise.all([pollInfo(), getJSON("/vlanlist.json")]).then(function(results) {
+            var vlans = results[1];
+            dhcpServerVlans = (vlans.vlan || []).map(function(entry) { return Number(entry.id); });
+            S.info.management_vlan = vlans.mgmt;
+            dhcpServerRender();
+        }).catch(function(error) { toast(error.message, "err"); });
+    }
+};
+
+$("dhcpd-vlan").addEventListener("change", dhcpServerFields);
+$("dhcpd-option-mode").addEventListener("change", function() {
+    $("dhcpd-option-value").value = "";
+    dhcpServerFields();
+});
+
+$("dhcpd-apply").addEventListener("click", function() {
+    var enabled = $("dhcpd-on").checked;
+    var vlan = +$("dhcpd-vlan").value;
+    var management = S.info.management_vlan;
+    var first = $("dhcpd-first").value.trim(), last = $("dhcpd-last").value.trim();
+    var lease = $("dhcpd-lease").valueAsNumber;
+    var fields = ["address", "gateway", "dns1", "dns2"].map(function(name) {
+        return $("dhcpd-" + name).value.trim();
+    });
+    if (!vlan || vlan === +management) fields[0] = "";
+    var server = fields[0] || S.info.ip_address;
+    var prefix = server.split(".").slice(0, 3).join(".");
+    var start = +first.split(".")[3], end = +last.split(".")[3];
+    if (fields.some(function(ip) { return ip && !okIp(ip); }) || !okIp(first) || !okIp(last) ||
+            first.split(".").slice(0, 3).join(".") !== prefix ||
+            last.split(".").slice(0, 3).join(".") !== prefix ||
+            start < 1 || end > 254 || end < start ||
+            !Number.isInteger(lease) || lease < 1 || lease > 65535) {
+        toast(t("dhcpd_pool_error"), "err");
+        return;
+    }
+    var mode = +$("dhcpd-option-mode").value;
+    var value = $("dhcpd-option-value").value;
+    if (mode === 1) value = value.replace(/\s+/g, "");
+    if ((mode === 1 && !/^(?:[0-9a-f]{2}){1,32}$/i.test(value)) ||
+            (mode === 2 && !/^[ -~]{1,32}$/.test(value))) {
+        toast(t("dhcpd_option_error"), "err");
+        return;
+    }
+    var bytes = [vlan >> 8, vlan & 255, lease >> 8, lease & 255];
+    fields.forEach(function(ip) {
+        bytes = bytes.concat((ip || "0.0.0.0").split(".").map(Number));
+    });
+    bytes.push(start, end - start + 1, mode);
+    if (mode === 1) bytes = bytes.concat(dhcpBytes(value));
+    if (mode === 2) bytes = bytes.concat(Array.from(value, function(ch) { return ch.charCodeAt(0); }));
+    var config = dhcpHex(bytes);
+    var commands = [];
+    if (S.info.dhcp_server && !enabled) commands.push("dhcpd off");
+    if (config !== S.info.dhcp_settings.toLowerCase()) commands.push("dhcpd settings " + config);
+    if (!S.info.dhcp_server && enabled) commands.push("dhcpd on");
+    if (!commands.length) return;
+    $("dhcpd-controls").disabled = true;
+    postCmds(commands).catch(function(error) {
+        toast(error.message, "err");
+    }).then(pollInfo).then(function() {
+        S.info.management_vlan = management;
+        dhcpServerRender();
+    }).catch(function(error) {
+        toast(error.message, "err");
+        $("dhcpd-controls").disabled = false;
+    });
+});
+
+tabHooks["dhcp-snooping"] = {
+    enter: function() {
+        pollInfo().then(function() {
+            return S.n ? undefined : pollStatus();
+        }).then(dhcpSnoopRender).catch(function(error) {
+            toast(error.message, "err");
+        });
+    }
+};
+
+function dhcpSnoopRender() {
+    if (typeof S.info.dhcp_snoop !== "boolean") return;
+    var container = $("dhcp-snoop-trust-ports");
+    container.textContent = "";
+    S.ports.forEach(function(port) {
+        var checkbox = h("input", { type: "checkbox", value: port.port });
+        checkbox.checked = S.info.dhcp_trusted_ports.includes(port.port);
+        container.appendChild(h("label", null, [checkbox, document.createTextNode(String(port.port))]));
+    });
+    $("dhcp-snoop-on").checked = S.info.dhcp_snoop;
+    $("dhcp-snoop-apply").disabled = true;
+    $("dhcp-snoop").disabled = false;
+}
+
+$("dhcp-snoop").addEventListener("change", function() {
+    $("dhcp-snoop-apply").disabled = false;
+});
+$("dhcp-snoop-apply").addEventListener("click", function() {
+    var enabled = $("dhcp-snoop-on").checked;
+    var ports = Array.from($("dhcp-snoop-trust-ports").querySelectorAll("input:checked"), function(input) {
+        return Number(input.value);
+    }).sort(function(a, b) { return a - b; });
+    if (enabled && !ports.length) {
+        toast(t("sy_dhcp_trust_required"), "err");
+        return;
+    }
+    var trusted = new Set(S.info.dhcp_trusted_ports);
+    var commands = [];
+    if (!enabled && S.info.dhcp_snoop) commands.push("dhcp snooping off");
+    if (ports.length !== trusted.size || ports.some(function(port) { return !trusted.has(port); }))
+        commands.push("dhcp snooping trust " + (ports.join(" ") || "none"));
+    if (enabled && !S.info.dhcp_snoop) commands.push("dhcp snooping on");
+    if (!commands.length) {
+        this.disabled = true;
+        return;
+    }
+    var apply = this;
+    var controls = $("dhcp-snoop");
+    controls.disabled = true;
+    postCmds(commands).catch(function(error) {
+        toast(error.message, "err");
+    }).then(pollInfo).then(dhcpSnoopRender).catch(function(error) {
+        toast(error.message, "err");
+        apply.disabled = false;
+        controls.disabled = false;
+    });
+});
+
 function dnsLoad() {
     return api("/cmd", {
         method: "POST",
@@ -4820,16 +5605,12 @@ function dnsLoad() {
 }
 
 function cfgParseKnown(txt) {
-    var igmp = false,
-        syslog = false;
+    var syslog = false;
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
-        if (/^igmp on$/.test(l)) igmp = true;
-        if (/^igmp off$/.test(l)) igmp = false;
         if (/^syslog on$/.test(l)) syslog = true;
         if (/^syslog off$/.test(l)) syslog = false;
     });
-    $("sy-igmp").checked = igmp;
     $("sy-syslog").checked = syslog;
 }
 function syModeUi() {
@@ -4879,12 +5660,45 @@ $("sy-apply").addEventListener("click", function() {
         }).catch(function() {});
     });
 });
-$("sy-igmp").addEventListener("change", function() {
-    var el = this;
-    postCmd("igmp " + (el.checked ? "on" : "off")).catch(function() {
-        el.checked = !el.checked
+["igmp", "mld"].forEach(function(protocol) {
+    var input = $(protocol + "-enabled");
+    var apply = $(protocol + "-apply");
+    var busy = false;
+
+    function update(command) {
+        if (busy) return;
+        busy = input.disabled = apply.disabled = true;
+        var readable = false;
+        var status = protocol + " status";
+        var request = command ? postCmd(command) : Promise.resolve();
+        request.catch(function(error) {
+            toast(error.message, "err");
+        }).then(function() {
+            return postCmd(status, true);
+        }).then(function(response) {
+            var value = response.body.trim();
+            var name = protocol.toUpperCase();
+            if (value !== name + " on" && value !== name + " off")
+                throw new Error(t("t_failed", {c: status}));
+            input.checked = value === name + " on";
+            readable = true;
+        }).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            busy = false;
+            input.disabled = !readable;
+            apply.disabled = true;
+        });
+    }
+
+    input.addEventListener("change", function() { apply.disabled = false; });
+    apply.addEventListener("click", function() {
+        update(protocol + (input.checked ? " on" : " off"));
     });
+    $(protocol + "-refresh").addEventListener("click", function() { update(); });
+    tabHooks[protocol] = {enter: function() { update(); }};
 });
+
 $("sy-syslog").addEventListener("change", function() {
     var cmds = [],
         el = this;
@@ -5021,7 +5835,7 @@ function ntpTick() {
     function p(n) {
         return String(n).padStart(2, "0")
     }
-    $("sy-sync").textContent = t("sy_ago", {
+    $("sy-sync").textContent = t(ntpBase.manual ? "sy_manual_ago" : "sy_ago", {
         n: ntpBase.sync + Math.floor((Date.now() - ntpBase.at) / 60000)
     });
     $("sy-now").textContent = d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " +
@@ -5035,14 +5849,15 @@ function ntpLoad() {
     }).then(function(r) {
         var m = r.body.match(/NTP (on|off), server (\S*), address ([\d.]+), interval (\d+) min, timezone ([+-]\d\d:\d\d), dst (\w+)/);
         if (!m) return;
-        var x = r.body.match(/Time (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC([+-]\d\d:\d\d)( DST)?, synchronised (\d+) min ago/);
+        var x = r.body.match(/Time (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC([+-]\d\d:\d\d)( DST)?, synchronised (\d+) min ago(, manual)?/);
         $("sy-ntpaddr").textContent = m[3] === "0.0.0.0" ? "-" : m[3];
         if (x) {
             ntpBase = {
                 at: Date.now(),
                 ms: Date.UTC(+x[1], +x[2] - 1, +x[3], +x[4], +x[5], +x[6]),
                 tz: x[7] + (x[8] ? " DST" : ""),
-                sync: +x[9]
+                sync: +x[9],
+                manual: Boolean(x[10])
             };
             ntpTick();
         } else {
@@ -5088,6 +5903,18 @@ $("sy-ntpapply").addEventListener("click", function() {
     ]).then(ntpLoad).catch(function() {});
 });
 $("sy-ntprefresh").addEventListener("click", ntpLoad);
+$("sy-browser-sync").addEventListener("click", function() {
+    var button = this;
+    button.disabled = true;
+    postCmd("time set " + Math.floor(Date.now() / 1000), true).then(function() {
+        toast(t("sy_browser_synced"), "ok");
+        return ntpLoad();
+    }).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        button.disabled = false;
+    });
+});
 tabHooks.system = {
     enter: function() {
         sysLoad();
@@ -5101,6 +5928,7 @@ tabHooks.system = {
 };
 
 var CONF_OVERWRITE = [
+    /^dhcpd\s+pool\b/, /^dhcpd\s+settings\b/,
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
@@ -5111,9 +5939,10 @@ var CONF_OVERWRITE = [
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
     /^stp\s+(port\s+\d{1,2}|lag\s+[1-4])\s+(edge|cost|prio|guard|filter|p2p)\b/,
-    /^igmp\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
+    /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -5128,6 +5957,14 @@ function mergeConf(base, texts) {
             line = line.trim().replace(/\s+/g, " ");
             if (!line) return;
             var m;
+            if ((m = line.match(/^l2 static (\d{1,2}) delete$/))) {
+                drop(new RegExp("^l2 static " + m[1] + " "));
+                return;
+            }
+            if ((m = line.match(/^wol schedule ([1-8]) delete$/))) {
+                drop(new RegExp("^wol schedule " + m[1] + " "));
+                return;
+            }
             if ((m = line.match(/^vlan (?!1 )(\d{1,4}) d$/))) {
                 drop(new RegExp("^vlan " + m[1] + "( |$)"));
                 return;
@@ -5156,11 +5993,22 @@ function mergeConf(base, texts) {
                 return;
             }
             if (line === "ip dhcp") drop(/^(netmask|gw|dns server) /);
+            if ((m = line.match(/^acl (\d{1,2}) off$/))) {
+                var n = +m[1];
+                do {
+                    drop(new RegExp("^acl " + n + " "));
+                    n++
+                } while (conf.some(function(c) {
+                    return c.indexOf("acl " + n + " and ") === 0
+                }));
+                return;
+            }
             if (!isConfCmd(line)) return;
             if ((m = line.match(/^port (\d{1,2}) name$/))) {
                 drop(new RegExp("^port " + m[1] + " name( |$)"));
                 return;
             }
+            if ((m = line.match(/^acl counter (\d{1,2}) /))) line = "acl counter " + ((+m[1]) & ~1) + line.slice(m[0].length - 1);
             if ((m = line.match(/^ingress (.+)$/))) {
                 if (/^[tua]$/.test(m[1])) {
                     drop(/^ingress /);
@@ -5213,22 +6061,38 @@ function mergeConf(base, texts) {
                     break;
                 }
             }
+            var at = conf.length,
+                mg = /^vlan \d{1,4} mgmt$/.test(line);
             for (var j = 0; j < CONF_OVERWRITE.length; j++) {
                 var rx = CONF_OVERWRITE[j];
                 if (rx.test(line)) {
                     var key = line.match(rx)[0];
-                    conf = conf.filter(function(item) {
-                        return !(item === key || (item.indexOf(key + " ") === 0 &&
-                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0));
+                    conf = conf.filter(function(item, i) {
+                        var hit = item === key || (mg && /^vlan \d{1,4} mgmt$/.test(item)) || (item.indexOf(key + " ") === 0 &&
+                            !/\smgmt$/.test(item) && item.indexOf(key + " name ") !== 0 && item.indexOf(key + " lldp ") !== 0);
+                        if (hit && i < at) at = i;
+                        return !hit;
                     });
                     break;
                 }
             }
-            if (/^vlan \d{1,4} mgmt$/.test(line)) drop(/^vlan \d{1,4} mgmt$/);
-            conf.push(line);
+            conf.splice(at, 0, line);
         });
     });
-    return conf;
+    var rules = conf.filter(function(c) {
+            return /^acl \d{1,2} /.test(c)
+        }).sort(function(a, b) {
+            return a.split(" ")[1] - b.split(" ")[1]
+        }),
+        k = 0;
+    var dhcpd = conf.filter(function(c) { return /^dhcpd (pool|settings|on|off)\b/.test(c); });
+    dhcpd = dhcpd.filter(function(c) { return !/^dhcpd (on|off)$/.test(c); })
+        .concat(dhcpd.filter(function(c) { return /^dhcpd (on|off)$/.test(c); }));
+    return conf.filter(function(c) {
+        return !/^dhcpd (pool|settings|on|off)\b/.test(c);
+    }).map(function(c) {
+        return /^acl \d{1,2} /.test(c) ? rules[k++] : c
+    }).concat(dhcpd);
 }
 
 function writeConfig(txt, title, fromLog) {
@@ -5528,6 +6392,286 @@ tabHooks.fw = {
     enter: function() {
         pollInfo().then(fwCheck).catch(function() {});
     },
+};
+function wolTarget(macInput, vlanInput) {
+    var mac = macInput.value.trim().toLowerCase();
+    var vlan = vlanInput.value;
+    if (!/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/.test(mac)) {
+        toast(t("wol_mac_err"), "err");
+        return;
+    }
+    mac = mac.replace(/-/g, ":");
+    if ((parseInt(mac.slice(0, 2), 16) & 1) || mac === "00:00:00:00:00:00") {
+        toast(t("wol_unicast_err"), "err");
+        return;
+    }
+    if (vlanInput.validity.badInput || (vlan !== "" &&
+        (!/^\d{1,4}$/.test(vlan) || +vlan > 4094))) {
+        toast(t("wol_vlan_err"), "err");
+        return;
+    }
+    return {mac: mac, vlan: vlan === "" ? "auto" : String(+vlan)};
+}
+
+function wolSend(macInput, vlanInput) {
+    var target = wolTarget(macInput, vlanInput);
+    if (!target) return;
+    var cmd = "wol " + target.mac;
+    if (target.vlan !== "auto") cmd += " " + target.vlan;
+    return postCmd(cmd, true).then(function() {
+        toast(t("wol_sent"), "ok");
+    }).catch(function(error) {
+        toast(error.message, "err");
+    });
+}
+
+function wolSendManual() {
+    wolSend($("wolmac"), $("wolvlan"));
+}
+
+$("wolsend").addEventListener("click", wolSendManual);
+$("wolmac").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") wolSendManual();
+});
+$("wolvlan").addEventListener("keydown", function(e) {
+    if (e.key === "Enter") wolSendManual();
+});
+
+var wolRows = $("wol-hosts").tBodies[0];
+var wolHostLimit = 8;
+var wolHostsLoaded = false;
+var wolHostsLoading = false;
+
+function wolAddRow(slot, host) {
+    var row = wolRows.insertRow();
+    row.dataset.slot = slot;
+    var name = h("input", {class: "in", maxlength: "31", "aria-label": t("c_name")});
+    var mac = h("input", {class: "in mono", maxlength: "17", spellcheck: "false",
+        placeholder: "aa:bb:cc:dd:ee:ff", "aria-label": t("wol_mac")});
+    var time = h("input", {class: "in", type: "time", "aria-label": t("wol_daily")});
+    var vlan = h("input", {class: "in sm", type: "number", min: "0", max: "4094",
+        placeholder: t("wol_vlan_p"), "aria-label": t("wol_vlan")});
+    var saved = Boolean(host);
+    if (saved) {
+        name.value = host.name;
+        mac.value = host.mac;
+        time.value = host.time;
+        vlan.value = host.vlan;
+    }
+    [name, mac, time, vlan].forEach(function(input) {
+        row.insertCell().appendChild(input);
+    });
+    var apply = h("button", {class: "ctl", text: t("c_apply")});
+    var remove = h("button", {class: "ctl", text: t("c_delete")});
+    var wake = h("button", {class: "ctl pri", text: t("wol_wake")});
+    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove, wake]));
+    function change(cmd, done) {
+        apply.disabled = remove.disabled = true;
+        postCmd(cmd).then(done).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            apply.disabled = remove.disabled = false;
+        });
+    }
+    apply.addEventListener("click", function() {
+        var target = wolTarget(mac, vlan);
+        if (!target) return;
+        var bytes = new TextEncoder().encode(name.value.trim());
+        if (!bytes.length || bytes.length > 31) {
+            toast(t("wol_name_err"), "err");
+            return;
+        }
+        if (!time.reportValidity()) return;
+        var parts = time.value.split(":");
+        var minute = time.value ? +parts[0] * 60 + +parts[1] : "off";
+        var hex = Array.from(bytes, function(byte) { return byte.toString(16).padStart(2, "0"); }).join("");
+        change("wol schedule " + slot + " " + minute + " " + target.mac + " " + target.vlan + " " + hex, function() {
+            saved = true;
+        });
+    });
+    remove.addEventListener("click", function() {
+        function removeRow() {
+            row.remove();
+            $("wol-add").disabled = false;
+        }
+        if (saved) change("wol schedule " + slot + " delete", removeRow);
+        else removeRow();
+    });
+    wake.addEventListener("click", function() { wolSend(mac, vlan); });
+    $("wol-add").disabled = wolRows.rows.length >= wolHostLimit;
+    if (!host) name.focus();
+}
+
+$("wol-add").addEventListener("click", function() {
+    var slots = Array.from(wolRows.rows, function(row) { return +row.dataset.slot; });
+    for (var slot = 1; slot <= wolHostLimit; slot++) {
+        if (slots.indexOf(slot) < 0) {
+            wolAddRow(slot);
+            return;
+        }
+    }
+});
+
+tabHooks.wol = {
+    enter: function() {
+        if (wolHostsLoaded || wolHostsLoading) return;
+        wolHostsLoading = true;
+        postCmd("wol schedule", true).then(function(r) {
+            if (!/^Wake-on-LAN schedules$/m.test(r.body)) throw new Error(t("wol_load_err"));
+            $("wol-status").textContent = "";
+            $("wol-add").disabled = false;
+            r.body.split("\n").forEach(function(line) {
+                var m = line.match(/^wol schedule (\d+) (off|\d+) ([\da-f:]+) (auto|\d+) ([\da-f]+)$/i);
+                if (!m) return;
+                var bytes = Uint8Array.from(m[5].match(/../g), function(byte) { return parseInt(byte, 16); });
+                var time = m[2] === "off" ? "" :
+                    String(Math.floor(+m[2] / 60)).padStart(2, "0") + ":" + String(+m[2] % 60).padStart(2, "0");
+                wolAddRow(+m[1], {name: new TextDecoder().decode(bytes), time: time, mac: m[3], vlan: m[4] === "auto" ? "" : m[4]});
+            });
+            wolHostsLoaded = true;
+        }).catch(function() {
+            $("wol-status").textContent = t("wol_load_err");
+        }).finally(function() {
+            wolHostsLoading = false;
+        });
+    }
+};
+
+var pingTimer, pingGeneration = 0, pingActive = false, pingRequest = false;
+var pingLabels = ["ping_idle", "ping_resolving", "ping_running", "ping_done",
+    "ping_stopped", "ping_dns_failed", "ping_unreachable"];
+
+function pingButtons() {
+    $("ping-start").disabled = pingActive || pingRequest;
+    $("ping-stop").disabled = !pingActive || pingRequest;
+}
+
+function pingRefresh() {
+    clearTimeout(pingTimer);
+    var generation = ++pingGeneration;
+    getJSON("/ping.json").then(function(result) {
+        if (generation !== pingGeneration) return;
+        pingActive = result.status === 1 || result.status === 2;
+        $("ping-status").textContent = t(pingLabels[result.status]);
+        $("ping-sent").textContent = result.sent;
+        $("ping-received").textContent = result.received;
+        var settled = result.received + result.lost;
+        $("ping-loss").textContent = (settled ? Math.round(100 * result.lost / settled) : 0) + "%";
+        ["min", "max", "avg"].forEach(function(key) {
+            $("ping-" + key).textContent = result.received ? result[key] + " ms" : "—";
+        });
+        pingButtons();
+        if (pingActive) pingTimer = setTimeout(pingRefresh, 1000);
+    }).catch(function() {
+        if (generation !== pingGeneration) return;
+        $("ping-status").textContent = t("ping_read_failed");
+        pingTimer = setTimeout(pingRefresh, 2000);
+    });
+}
+
+function pingCommand(cmd) {
+    if (pingRequest) return;
+    clearTimeout(pingTimer);
+    ++pingGeneration;
+    pingRequest = true;
+    pingButtons();
+    postCmd(cmd, true).catch(function(error) {
+        toast(error.message, "err");
+    }).then(function() {
+        pingRequest = false;
+        pingButtons();
+        if (curTab === "ping") pingRefresh();
+    });
+}
+
+$("ping-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var target = $("ping-target").value.trim();
+    var type = $("ping-type").value;
+    var count = $("ping-count").valueAsNumber;
+    var valid = type === "ip" ?
+        /^\d{1,3}(?:\.\d{1,3}){3}$/.test(target) &&
+            target.split(".").every(function(part) { return Number(part) <= 255; }) :
+        /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.?$/i.test(target);
+    if (!valid || target.length > 47) {
+        toast(t("ping_invalid"), "err");
+        return;
+    }
+    if (!pingActive && Number.isInteger(count) && count >= 1 && count <= 65535)
+        pingCommand("ping " + type + " " + target + " " + count);
+});
+
+$("ping-stop").addEventListener("click", function() { pingCommand("ping stop"); });
+tabHooks.ping = {
+    enter: pingRefresh,
+    leave: function() {
+        clearTimeout(pingTimer);
+        ++pingGeneration;
+    }
+};
+
+var cableTimer, cableGeneration = 0, cableRequest = false;
+var cableLabels = ["cable_unknown", "cable_ok", "cable_open", "cable_short", "cable_cross", "cable_mismatch"];
+
+function cableRefresh() {
+    clearTimeout(cableTimer);
+    var generation = ++cableGeneration;
+    getJSON("/cabletest.json").then(function(result) {
+        if (generation !== cableGeneration) return;
+        var select = $("cable-port"), selected = Number(select.value);
+        var running = result.state === "running";
+        select.replaceChildren();
+        result.supported.slice().sort(function(a, b) { return a - b; }).forEach(function(port) {
+            select.appendChild(h("option", {value: port, text: String(port)}));
+        });
+        if (result.supported.includes(selected)) select.value = selected;
+        else if (result.supported.includes(result.port)) select.value = result.port;
+        select.disabled = $("cable-start").disabled = running || cableRequest || !result.supported.length;
+        $("cable-status").textContent = t(result.supported.length ? "cable_" + result.state : "cable_no_ports",
+            {port: result.port});
+        $("cable-results").hidden = result.state !== "done";
+        $("cable-pairs").replaceChildren();
+        result.pairs.forEach(function(pair, i) {
+            $("cable-pairs").appendChild(h("tr", null, [
+                h("th", {scope: "row", text: String.fromCharCode(65 + i)}),
+                h("td", {text: t(cableLabels[pair.status] || "cable_unknown")}),
+                h("td", {text: pair.distance_dm === null ? "—" : (pair.distance_dm / 10).toFixed(1) + " m"})
+            ]));
+        });
+        if (running) cableTimer = setTimeout(cableRefresh, 750);
+    }).catch(function() {
+        if (generation !== cableGeneration) return;
+        $("cable-status").textContent = t("cable_read_error");
+        $("cable-port").disabled = $("cable-start").disabled = true;
+        $("cable-results").hidden = true;
+        cableTimer = setTimeout(cableRefresh, 2000);
+    });
+}
+
+$("cable-start").addEventListener("click", function() {
+    var port = Number($("cable-port").value);
+    if (!Number.isInteger(port) || port < 1 || cableRequest) return;
+    confirmModal(t("nav_cabletest"), t("cable_confirm"), function() {
+        cableRequest = true;
+        clearTimeout(cableTimer);
+        ++cableGeneration;
+        $("cable-port").disabled = $("cable-start").disabled = true;
+        $("cable-results").hidden = true;
+        $("cable-status").textContent = t("cable_running", {port: port});
+        postCmd("port " + port + " cabletest", true).catch(function(error) {
+            toast(error.message, "err");
+        }).then(function() {
+            cableRequest = false;
+            if (curTab === "cabletest") cableRefresh();
+        });
+    });
+});
+tabHooks.cabletest = {
+    enter: cableRefresh,
+    leave: function() {
+        clearTimeout(cableTimer);
+        ++cableGeneration;
+    }
 };
 
 window.addEventListener("hashchange", function() {

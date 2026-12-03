@@ -7,6 +7,8 @@
 
 #include "8051.h"
 #include "cmd_parser.h"
+#include "ping.h"
+#include "wol.h"
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "rtl837x_flash.h"
@@ -15,6 +17,8 @@
 #include "rtl837x_sfr.h"
 #include "rtl837x_stp.h"
 #include "rtl837x_lacp.h"
+#include "rtl837x_acl.h"
+#include "rtl837x_dhcp_snoop.h"
 #include "rtl837x_igmp.h"
 #include "rtl837x_bandwidth.h"
 #include "rtl837x_lldp.h"
@@ -497,6 +501,196 @@ void parse_mac_cmd(void)
 }
 
 
+static void parse_ping(void)
+{
+	if (cmd_words_len == 2 && cmd_compare(1, "stop")) {
+		ping_stop();
+		return;
+	}
+	if (cmd_words_len == 4) {
+		uint8_t idx = cmd_words_b[3];
+		uint8_t digits = atoi_short(idx);
+		if (digits && atoi_results_short && (!cmd_buffer[idx + digits] || cmd_buffer[idx + digits] == ' ')) {
+			uint16_t count = atoi_results_short;
+			if (cmd_compare(1, "ip") && parse_ip(cmd_words_b[2])) {
+				if (ping_start(ip, count, 0))
+					return;
+			} else if (cmd_compare(1, "host")) {
+				if (ping_start(cmd_buffer + cmd_words_b[2], count, 1))
+					return;
+			}
+		}
+	}
+	cmd_error("Ping: busy or invalid target/count (ping ip|host <target> <count> or ping stop)\n");
+}
+
+static uint8_t parsed_mac_is_unicast(void)
+{
+	return !(mac_parse_result[0] & 1) &&
+	       (mac_parse_result[0] | mac_parse_result[1] | mac_parse_result[2] |
+	        mac_parse_result[3] | mac_parse_result[4] | mac_parse_result[5]);
+}
+
+static uint8_t cmd_word_number(uint8_t word, uint16_t max) __reentrant
+{
+	uint8_t idx = cmd_words_b[word];
+	uint8_t len = atoi_short(idx);
+	return len && atoi_results_short <= max && cmd_is_space_or_nul(idx + len);
+}
+
+static void wol_schedule_show(void) __reentrant
+{
+	print_string("Wake-on-LAN schedules\n");
+	for (uint8_t i = 0; i < WOL_HOST_MAX; i++) {
+		__xdata struct wol_host *host = &wol_hosts[i];
+		if (!host->name_hex[0])
+			continue;
+		print_string("wol schedule ");
+		itoa_short(i + 1);
+		write_char(' ');
+		if (host->minute == WOL_NO_TIME)
+			print_string("off");
+		else
+			itoa_short(host->minute);
+		write_char(' ');
+		print_mac(host->mac);
+		write_char(' ');
+		if (host->vlan == WOL_MANAGEMENT_VLAN)
+			print_string("auto");
+		else
+			itoa_short(host->vlan);
+		write_char(' ');
+		print_string_x(host->name_hex);
+		write_char('\n');
+	}
+}
+
+static uint8_t hex_word_length(const __xdata uint8_t *word, uint8_t max) __reentrant
+{
+	uint8_t len = 0;
+	while (word[len] && word[len] != ' ') {
+		uint8_t c = word[len];
+		if (len == max ||
+		    !((c >= '0' && c <= '9') || ((c | 0x20) >= 'a' && (c | 0x20) <= 'f')))
+			return 0;
+		len++;
+	}
+	return (len & 1) ? 0 : len;
+}
+
+static void parse_wol_schedule(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		wol_schedule_show();
+		return;
+	}
+	if (!cmd_word_number(2, WOL_HOST_MAX) || !atoi_results_short)
+		goto invalid;
+
+	__xdata struct wol_host *host = &wol_hosts[atoi_results_short - 1];
+	if (cmd_words_len == 4 && cmd_compare(3, "delete")) {
+		host->name_hex[0] = 0;
+		host->last_day = 0;
+		return;
+	}
+	if (cmd_words_len != 7)
+		goto invalid;
+	if (!parse_mac(cmd_words_b[4])) {
+		cmd_error("Invalid MAC address\n");
+		return;
+	}
+	if (!parsed_mac_is_unicast()) {
+		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
+		return;
+	}
+
+	uint16_t minute = WOL_NO_TIME;
+	if (!cmd_compare(3, "off")) {
+		if (!cmd_word_number(3, 1439))
+			goto invalid;
+		minute = atoi_results_short;
+	}
+	uint16_t vlan = WOL_MANAGEMENT_VLAN;
+	if (!cmd_compare(5, "auto")) {
+		if (!cmd_word_number(5, 4094))
+			goto invalid;
+		vlan = atoi_results_short;
+	}
+	__xdata uint8_t *name = cmd_buffer + cmd_words_b[6];
+	uint8_t len = hex_word_length(name, WOL_NAME_HEX_MAX);
+	if (!len)
+		goto invalid;
+
+	if (host->minute != minute || memcmp(host->mac, mac_parse_result, 6))
+		host->last_day = 0;
+	host->minute = minute;
+	host->vlan = vlan;
+	memcpy(host->mac, mac_parse_result, 6);
+	memcpy(host->name_hex, name, len);
+	host->name_hex[len] = 0;
+	return;
+
+invalid:
+	cmd_error("wol schedule [slot <minute|off> <mac> <vlan|auto> <hex-name> | slot delete]\n");
+}
+
+void parse_wol(void)
+{
+	__xdata uint16_t vlan;
+
+	if (cmd_compare(1, "schedule")) {
+		parse_wol_schedule();
+		return;
+	}
+	if (cmd_words_len < 2 || cmd_words_len > 3) {
+		cmd_error("wol <aa:bb:cc:dd:ee:ff> [vlan]\n");
+		return;
+	}
+	if (!parse_mac(cmd_words_b[1])) {
+		cmd_error("Invalid MAC address\n");
+		return;
+	}
+	if (!parsed_mac_is_unicast()) {
+		cmd_error("Wake-on-LAN needs a unicast MAC address\n");
+		return;
+	}
+
+	vlan = management_vlan;
+	if (cmd_words_len == 3) {
+		uint8_t digits = atoi_short(cmd_words_b[2]);
+
+		if (!digits || atoi_results_short > 4094 ||
+		    !cmd_is_space_or_nul(cmd_words_b[2] + digits)) {
+			cmd_error("VLAN must be 0..4094\n");
+			return;
+		}
+		vlan = atoi_results_short;
+		if (vlan) {
+			vlan_get(vlan);
+			if (!(sfr_data[0] & 0x02)) {
+				cmd_error("VLAN ");
+				print_short(vlan);
+				print_string(" does not exist\n");
+				return;
+			}
+		}
+	}
+
+	print_string("Wake-on-LAN to ");
+	print_mac(mac_parse_result);
+	if (vlan) {
+		print_string(" on VLAN ");
+		print_short(vlan);
+	} else {
+		print_string(" untagged");
+	}
+	write_char('\n');
+
+	wol_send(mac_parse_result, vlan);
+	print_string("Magic packet sent\n");
+}
+
+
 void parse_lag(void)
 {
 	__xdata uint8_t group;
@@ -615,6 +809,81 @@ err:
 }
 
 
+void parse_acl(void)
+{
+	acl_cmd();
+}
+
+
+static __code const char dhcpd_network_error[] = "Disable the DHCP server before changing network settings\n";
+
+static void parse_dhcpd(void)
+{
+	static __xdata uint8_t first;
+
+	if (cmd_words_len == 1) {
+		dhcpd_show();
+	} else if (cmd_words_len == 2 && cmd_compare(1, "on")) {
+		if (!dhcpd_start())
+			cmd_error("DHCP server needs a static /24, a VLAN and a valid address pool\n");
+	} else if (cmd_words_len == 2 && cmd_compare(1, "off")) {
+		dhcpd_stop();
+	} else if (cmd_words_len == 4 && cmd_compare(1, "pool") && cmd_word_number(2, 254)) {
+		first = atoi_results_short;
+		if (!cmd_word_number(3, DHCPD_POOL_MAX) || !dhcpd_set_pool(first, atoi_results_short))
+			cmd_error("Invalid DHCP pool or server is running\n");
+	} else if (cmd_words_len == 3 && cmd_compare(1, "settings")) {
+		if (!dhcpd_configure(cmd_buffer + cmd_words_b[2]))
+			cmd_error("Invalid DHCP settings or server is running\n");
+	} else {
+		cmd_error("Usage: dhcpd [on|off|pool <first host octet> <count>]\n");
+	}
+}
+
+void parse_dhcp_snooping(void)
+{
+	if (cmd_words_len < 2 || !cmd_compare(1, "snooping"))
+		goto err;
+	if (cmd_words_len == 2) {
+		print_string(dhcp_snoop_on ? "DHCP snooping on, trusted ports:" : "DHCP snooping off, trusted ports:");
+		for (uint8_t p = MACHINE_MIN_PORT; p <= MACHINE_MAX_PORT; p++) {
+			if (dhcp_snoop_trust & ((uint16_t)1 << p)) {
+				write_char(' ');
+				write_char('0' + machine.log_to_phys_port[p]);
+			}
+		}
+		write_char('\n');
+		return;
+	}
+	if (cmd_words_len == 3 && cmd_compare(2, "on")) {
+		dhcp_snoop_on = 1;
+		if (save_cmd && !dhcp_snoop_trust)
+			print_string("DHCP snooping: no trusted port, replies are not filtered until one is set\n");
+	} else if (cmd_words_len == 3 && cmd_compare(2, "off")) {
+		dhcp_snoop_on = 0;
+	} else if (cmd_words_len == 3 && cmd_compare(2, "binding")) {
+		dhcp_snoop_show();
+		return;
+	} else if (cmd_words_len == 4 && cmd_compare(2, "trust") && cmd_compare(3, "none")) {
+		dhcp_snoop_trust = 0;
+	} else if (cmd_words_len >= 4 && cmd_compare(2, "trust")) {
+		uint16_t trust = 0;
+		for (uint8_t w = 3; w < cmd_words_len; w++) {
+			if (!cmd_parse_port_separator(cmd_words_b[w]))
+				goto err;
+			trust |= (uint16_t)1 << atoi_results_u8;
+		}
+		dhcp_snoop_trust = trust;
+	} else {
+		goto err;
+	}
+	dhcp_snoop_apply();
+	return;
+err:
+	cmd_error("dhcp snooping [on | off | binding | trust (none | <port>...)]\n");
+}
+
+
 void parse_vlan(void)
 {
 	vlan_settings.vlan = 0;
@@ -633,6 +902,10 @@ void parse_vlan(void)
 		if (cmd_compare(2, "mgmt")) {
 			if (management_vlan == vlan_settings.vlan) {
 				print_string("Management VLAN unchanged\n");
+				return;
+			}
+			if (dhcpd_conn) {
+				cmd_error(dhcpd_network_error);
 				return;
 			}
 			port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
@@ -1026,6 +1299,131 @@ void parse_port(void)
 	} else {
 		cmd_error("Unknown port command\n");
 	}
+}
+
+
+#define STATIC_L2_MAX 16
+#define STATIC_L2_NAME_HEX_MAX 80
+
+static __xdata struct static_l2_entry {
+	uint16_t vlan;
+	uint8_t mac[6];
+	uint8_t port;
+	char name_hex[STATIC_L2_NAME_HEX_MAX + 1];
+} static_l2_entries[STATIC_L2_MAX];
+
+static void show_static_l2(void) __reentrant
+{
+	print_string("Static MAC entries\n");
+	for (uint8_t i = 0; i < STATIC_L2_MAX; i++) {
+		__xdata struct static_l2_entry *entry = &static_l2_entries[i];
+		if (!entry->vlan)
+			continue;
+		print_string("l2 static ");
+		itoa_short(i + 1); write_char(' ');
+		itoa_short(entry->vlan); write_char(' ');
+		print_mac(entry->mac); write_char(' ');
+		itoa_short(machine.log_to_phys_port[entry->port]);
+		if (entry->name_hex[0]) {
+			print_string(" name=");
+			print_string_x(entry->name_hex);
+		}
+		write_char('\n');
+	}
+}
+
+static void parse_static_l2(void) __reentrant
+{
+	if (cmd_words_len == 2) {
+		show_static_l2();
+		return;
+	}
+	if (!cmd_word_number(2, STATIC_L2_MAX) || !atoi_results_short)
+		goto invalid;
+
+	__xdata struct static_l2_entry *entry = &static_l2_entries[atoi_results_short - 1];
+	if (cmd_words_len == 4 && cmd_compare(3, "delete")) {
+		if (entry->vlan && !port_l2_static(entry->mac, entry->vlan, entry->port, true))
+			goto hardware_error;
+		entry->vlan = 0;
+		return;
+	}
+	if ((cmd_words_len != 6 && cmd_words_len != 7) || !cmd_word_number(3, 4094) || !atoi_results_short)
+		goto invalid;
+	uint16_t vid = atoi_results_short;
+	if (!parse_mac(cmd_words_b[4]) || !parsed_mac_is_unicast() ||
+	    !memcmp(mac_parse_result, uip_ethaddr.addr, 6) || !cmd_parse_port_separator(cmd_words_b[5]))
+		goto invalid;
+	uint8_t port = atoi_results_u8;
+	__xdata uint8_t *name = 0;
+	uint8_t len = 0;
+	if (cmd_words_len == 7) {
+		__xdata uint8_t *arg = cmd_buffer + cmd_words_b[6];
+		if (arg[0] == 'n' && arg[1] == 'a' && arg[2] == 'm' && arg[3] == 'e' && arg[4] == '=') {
+			name = arg + 5;
+			len = hex_word_length(name, STATIC_L2_NAME_HEX_MAX);
+			if (!len)
+				goto invalid;
+		} else if (!parse_ip(cmd_words_b[6])) {
+			goto invalid;
+		}
+		/* Older startup configs may include an IPv4 display value. */
+	}
+	if (entry->vlan && (entry->vlan != vid || memcmp(entry->mac, mac_parse_result, 6)))
+		goto duplicate;
+	for (uint8_t i = 0; i < STATIC_L2_MAX; i++) {
+		__xdata struct static_l2_entry *other = &static_l2_entries[i];
+		if (other != entry && other->vlan == vid && !memcmp(other->mac, mac_parse_result, 6))
+			goto duplicate;
+	}
+
+	if (!port_l2_static(mac_parse_result, vid, port, false))
+		goto hardware_error;
+	entry->vlan = vid;
+	entry->port = port;
+	memcpy(entry->mac, mac_parse_result, 6);
+	if (len)
+		memcpy(entry->name_hex, name, len);
+	entry->name_hex[len] = 0;
+	return;
+
+duplicate:
+	cmd_error("Use one static entry per MAC and VLAN. Delete the entry before changing its key.\n");
+	return;
+hardware_error:
+	cmd_error("Could not update the ASIC static MAC table\n");
+	return;
+invalid:
+	cmd_error("l2 static [slot <vlan> <unicast-mac> <port> [name=<hex>] | slot delete]\n");
+}
+
+static void parse_l2_aging(void) __reentrant
+{
+	if (cmd_words_len == 3) {
+		uint8_t idx = cmd_words_b[2];
+		uint8_t digits = atoi_short(idx);
+		if (!digits || (cmd_buffer[idx + digits] && cmd_buffer[idx + digits] != ' ') ||
+		    !atoi_results_short || atoi_results_short > 13107)
+			goto invalid;
+
+		/* The low 16 bits use 200 ms units. */
+		uint16_t ticks = atoi_results_short * 5;
+		reg_read_m(RTL837X_L2_AGE_CTRL);
+		sfr_data[2] = ticks >> 8;
+		sfr_data[3] = ticks;
+		reg_write_m(RTL837X_L2_AGE_CTRL);
+	} else if (cmd_words_len != 2) {
+		goto invalid;
+	}
+
+	reg_read_m(RTL837X_L2_AGE_CTRL);
+	print_string("MAC aging time: ");
+	itoa_short(SFR_DATA_U16 / 5);
+	print_string(" s\n");
+	return;
+
+invalid:
+	cmd_error("l2 aging [1-13107 seconds]\n");
 }
 
 
@@ -1949,7 +2347,10 @@ void cmd_parser(void) __banked
 			ntp_parse();
 		} else if (cmd_compare(0, "ip")) {
 			if (cmd_compare(1, "dhcp")) {
-				dhcp_start();
+				if (dhcpd_conn)
+					cmd_error(dhcpd_network_error);
+				else
+					dhcp_start();
 			} else if (cmd_words_len == 1) {
 				print_string("Current IP: ");
 				print_ip(uip_hostaddr);
@@ -1963,6 +2364,10 @@ void cmd_parser(void) __banked
 				write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_hostaddr, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					if (dhcp_state.state)
 						dhcp_stop();
 					uip_ipaddr(&uip_hostaddr, ip[0], ip[1], ip[2], ip[3]);
@@ -1981,6 +2386,10 @@ void cmd_parser(void) __banked
 				print_ip(uip_draddr); write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_draddr, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					uip_ipaddr(&uip_draddr, ip[0], ip[1], ip[2], ip[3]);
 					print_string("Setting gw: ");
 					print_ip(ip); write_char('\n');
@@ -1995,6 +2404,10 @@ void cmd_parser(void) __banked
 				print_ip(uip_netmask); write_char('\n');
 			} else {
 				if (parse_ip(cmd_words_b[1]) != 0) {
+					if (dhcpd_conn && memcmp(ip, uip_netmask, 4)) {
+						cmd_error(dhcpd_network_error);
+						return;
+					}
 					uip_ipaddr(&uip_netmask, ip[0], ip[1], ip[2], ip[3]);
 					print_string("Setting netmask: ");
 					print_ip(ip); write_char('\n');
@@ -2006,6 +2419,10 @@ void cmd_parser(void) __banked
 		} else if (cmd_compare(0, "l2")) {
 			if (cmd_compare(1, "forget"))
 				port_l2_forget();
+			else if (cmd_compare(1, "aging"))
+				parse_l2_aging();
+			else if (cmd_compare(1, "static"))
+				parse_static_l2();
 			else
 				port_l2_learned();
 		} else if (cmd_compare(0, "igmp")) {
@@ -2015,11 +2432,26 @@ void cmd_parser(void) __banked
 				igmp_setup();
 			else if (cmd_compare(1, "show"))
 				igmp_show();
+			else if (cmd_compare(1, "status"))
+				print_string(igmpEnabled ? "IGMP on\n" : "IGMP off\n");
 			else {
-				cmd_error("igmp on|off|show\n");
+				cmd_error("igmp on|off|show|status\n");
 			}
+		} else if (cmd_compare(0, "mld")) {
+			if (cmd_words_len == 2 && cmd_compare(1, "on"))
+				mld_set(1);
+			else if (cmd_words_len == 2 && cmd_compare(1, "off"))
+				mld_set(0);
+			else if (cmd_words_len == 2 && cmd_compare(1, "status"))
+				print_string(mld_enabled ? "MLD on\n" : "MLD off\n");
+			else
+				cmd_error("mld on|off|status\n");
 		} else if (cmd_compare(0, "mac")) {
 			parse_mac_cmd();
+		} else if (cmd_compare(0, "wol")) {
+			parse_wol();
+		} else if (cmd_compare(0, "ping")) {
+			parse_ping();
 		} else if (cmd_compare(0, "hostname")) {
 			/* "hostname" alone reports the current name; "hostname <text>"
 			 * sets it, sanitized to JSON-safe printable ASCII. A name with
@@ -2071,6 +2503,12 @@ void cmd_parser(void) __banked
 			parse_lag();
 		} else if (cmd_compare(0, "laghash")) {
 			parse_lag_hash();
+		} else if (cmd_compare(0, "acl")) {
+			parse_acl();
+		} else if (cmd_compare(0, "dhcp")) {
+			parse_dhcp_snooping();
+		} else if (cmd_compare(0, "dhcpd")) {
+			parse_dhcpd();
 		} else if (cmd_compare(0, "sds")) {
 			print_reg(RTL837X_REG_SDS_MODES);
 			write_char('\n');
@@ -2183,6 +2621,7 @@ void execute_config(void) __banked
 
 	// Set default password, it can be overwritten in the configuration file
 	strtox(passwd, PASSWORD);
+	memset(static_l2_entries, 0, sizeof(static_l2_entries));
 	save_cmd = 0;
 
 	uint8_t cmd_idx = 0;

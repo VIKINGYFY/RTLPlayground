@@ -10,6 +10,7 @@
 #include "uip/uip.h"
 #include "dns.h"
 #include "ntp.h"
+#include "ping.h"
 
 #pragma codeseg BANK3
 #pragma constseg BANK3
@@ -21,7 +22,6 @@
 #define NTP_UNIX_EPOCH	2208988800UL
 
 #define NTP_IDLE	0
-#define NTP_RESOLVE	1
 #define NTP_SEND	2
 #define NTP_WAIT	3
 
@@ -233,27 +233,47 @@ void ntp_stop(void) __banked
 }
 
 
-void ntp_show_time(void) __banked __reentrant
+void ntp_set_time(uint32_t utc) __banked __reentrant
+{
+	ntp_state.utc = utc;
+	ntp_state.at = ntp_uptime();
+	ntp_state.stratum = 0;
+	ntp_state.synced = 1;
+}
+
+
+static int16_t ntp_local_offset(uint32_t utc) __reentrant
 {
 	int16_t off = ntp_state.offset;
 	uint8_t dst = 0;
-	uint32_t t;
 
+	if (ntp_state.dst == NTP_DST_EU) {
+		ntp_split(utc);
+		dst = ntp_in_dst(3, 0, 1, 10, 0, 1);
+	} else if (ntp_state.dst == NTP_DST_US) {
+		ntp_split(utc + (int32_t)off * 60);
+		dst = ntp_in_dst(3, 2, 2, 11, 1, 1);
+	}
+	return dst ? off + 60 : off;
+}
+
+
+uint32_t ntp_local_time(void) __banked __reentrant
+{
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	return utc + (int32_t)ntp_local_offset(utc) * 60;
+}
+
+
+void ntp_show_time(void) __banked __reentrant
+{
 	if (!ntp_state.synced) {
 		print_string("Time not synchronised\n");
 		return;
 	}
-	t = ntp_state.utc + (ntp_uptime() - ntp_state.at);
-	if (ntp_state.dst == NTP_DST_EU) {
-		ntp_split(t);
-		dst = ntp_in_dst(3, 0, 1, 10, 0, 1);
-	} else if (ntp_state.dst == NTP_DST_US) {
-		ntp_split(t + (int32_t)off * 60);
-		dst = ntp_in_dst(3, 2, 2, 11, 1, 1);
-	}
-	if (dst)
-		off += 60;
-	ntp_split(t + (int32_t)off * 60);
+	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
+	int16_t off = ntp_local_offset(utc);
+	ntp_split(utc + (int32_t)off * 60);
 	print_string("Time ");
 	itoa_short(ntp_year);
 	write_char('-');
@@ -268,13 +288,17 @@ void ntp_show_time(void) __banked __reentrant
 	ntp_print2(ntp_sec);
 	print_string(" UTC");
 	ntp_print_offset(off);
-	print_string(dst ? " DST, synchronised " : ", synchronised ");
+	print_string(off != ntp_state.offset ? " DST, synchronised " : ", synchronised ");
 	ntp_t = ntp_uptime() - ntp_state.at;
 	ntp_divmod(60);
 	itoa_short(ntp_t);
-	print_string(" min ago, stratum ");
-	itoa_short(ntp_state.stratum);
-	write_char('\n');
+	if (ntp_state.stratum) {
+		print_string(" min ago, stratum ");
+		itoa_short(ntp_state.stratum);
+		write_char('\n');
+	} else {
+		print_string(" min ago, manual\n");
+	}
 }
 
 
@@ -305,7 +329,8 @@ void ntp_callback(uint16_t lport) __banked __reentrant
 	}
 	switch (ntp_state.phase) {
 	case NTP_IDLE:
-		if (ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING)
+		if (ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING
+		    || ping_result.status == PING_RESOLVING)
 			return;
 		memcpy(dns_state.name, ntp_state.server, DNS_NAME_LEN);
 		dns_state.verbose = 0;

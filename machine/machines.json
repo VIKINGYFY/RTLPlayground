@@ -15,6 +15,12 @@
     "pcb": "PCB_K0501W_V2_0"
   },
   {
+    "machine": "DOTX_DX_1006N",
+    "friendly_name": "DOTX DX-1006N",
+    "pcb": "DOTX_DX_1006N",
+    "profile_header": "machine/DOTX_DX_1006N.h"
+  },
+  {
     "machine": "DOTX_DX_1009N",
     "friendly_name": "DOTX DX-1009N",
     "pcb": "PCB_SWTG118AS_V1_0_11430"
@@ -43,6 +49,12 @@
     "machine": "GOODTOP_GT_ST024M",
     "friendly_name": "GoodTop GT-ST024M",
     "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
+  },
+  {
+    "machine": "GRJ_4GT_2SX",
+    "friendly_name": "GRJ-4GT-2SX",
+    "pcb": "GRJ_4GT_2SX",
+    "profile_header": "machine/GRJ_4GT_2SX.h"
   },
   {
     "machine": "GUANGNIANWEI_7018_2_5G",
@@ -135,6 +147,11 @@
     "pcb": "PCB_SWTG118AS_V2_1_17462"
   },
   {
+    "machine": "IKUAI_IK_S3009MT",
+    "friendly_name": "iKuai IK-S3009MT",
+    "pcb": "IK_S3009MT"
+  },
+  {
     "machine": "KEEPLINK_KP_9000_6XHML_X2_V1_1",
     "friendly_name": "keepLiNK KP-9000-6XHML-X2",
     "pcb": "2M_PCB43_V1_1"
@@ -200,14 +217,40 @@
     "pcb": "2M_PCB23_V2_0"
   },
   {
+    "machine": "LIANGUO_2G5F4_10G2_V1_01",
+    "friendly_name": "Lianguo 2G5F4_10G2 V1.01",
+    "pcb": "LIANGUO_2G5F4_10G2_V1_01",
+    "profile_header": "machine/LIANGUO_2G5F4_10G2_V1_01.h"
+  },
+  {
     "machine": "LIANGUO_HYWS_SGT0108S",
     "friendly_name": "Lianguo HYWS-SGT0108S",
     "pcb": "2G5F_20G_V1_01"
   },
   {
+    "machine": "LIANGUO_LG_SG4T2",
+    "friendly_name": "Lianguo LG-SG4T2",
+    "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
+  },
+  {
     "machine": "LIANGUO_ZX_SWTGW215AS",
     "friendly_name": "Lianguo ZX-SWTGW215AS",
     "pcb": "PCB_SWTG115AS_V2_0_16030"
+  },
+  {
+    "machine": "MERCURY_SE106",
+    "friendly_name": "Mercury SE106",
+    "pcb": "MERCURY_SE106"
+  },
+  {
+    "machine": "MERCURY_SE106_PRO_V1_0",
+    "friendly_name": "Mercury SE106 Pro V1.0",
+    "pcb": "2088501190"
+  },
+  {
+    "machine": "MIMC_D4S2TX",
+    "friendly_name": "MIMC D4S2TX(P)",
+    "pcb": "PCB_K0402W_V3_0"
   },
   {
     "machine": "MOKERLINK_2G040210GSM",
@@ -270,6 +313,11 @@
     "pcb": "S25G2206FP_V1_1"
   },
   {
+    "machine": "SIRIVISION_SR_S25G1006_N",
+    "friendly_name": "Sirivision SR-S25G1006-N",
+    "pcb": "S25G2006P_N_V1_1"
+  },
+  {
     "machine": "SIRIVISION_SR_S25G2206F",
     "friendly_name": "Sirivision SR-S25G2206F",
     "pcb": "SR_S25G2206F_N_V1_2"
@@ -278,6 +326,12 @@
     "machine": "SIRIVISION_SR_S25G2109F",
     "friendly_name": "Sirivision SR-S25G2109F",
     "pcb": "S25G1109FP_V1_3"
+  },
+  {
+    "machine": "SEEKER_RTL_4GT_2S_PLUS_V1_03",
+    "friendly_name": "SEEKER RTL-4GT-2S+ V1.03",
+    "pcb": "SEEKER_RTL_4GT_2S_PLUS_V1_03",
+    "profile_header": "machine/SEEKER_RTL_4GT_2S_PLUS_V1_03.h"
   },
   {
     "machine": "SODOLA_SL902_SWTGW124AS",
@@ -348,6 +402,11 @@
     "machine": "XIKESTOR_SKS3200_8E1X",
     "friendly_name": "XikeStor SKS3200-8E1X",
     "pcb": "PCB_SWTG018AS_V2_1_0_19030"
+  },
+  {
+    "machine": "XIKESTOR_SKS3210_4E2X",
+    "friendly_name": "XikeStor SKS3210-4E2X",
+    "pcb": "PCB_SWTG024AS_V2_0_17452"
   },
   {
     "machine": "YUANLEY_YS25_0402",

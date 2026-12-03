@@ -15,6 +15,8 @@
 #include "rtl837x_flash.h"
 #include "syslog.h"
 #include "dhcp.h"
+#include "rtl837x_dhcp_snoop.h"
+#include "ping.h"
 #include "rtl837x_phy.h"
 #include "test/support.h"
 #include "rtl837x_lacp.h"
@@ -68,6 +70,10 @@ const struct machine machine = {
 struct machine_runtime machine_detected = { .isRTL8373 = RTLP_TEST_IS8373 };
 
 /* ---- firmware state the modules read or write ---- */
+struct ping_result ping_result;
+uint8_t ct_state, ct_port, ct_have, ct_valid, ct_result[4];
+uint16_t ct_len[4];
+bool cabletest_supported(uint8_t port) { return port >= 4 && port <= 7; }
 uint8_t  outbuf[TCP_OUTBUF_SIZE];
 uint16_t slen;
 uint16_t management_vlan = 1;
@@ -85,6 +91,15 @@ char     port_names[9][PORT_NAME_SIZE];
 struct flash_region_t flash_region;
 struct syslog_state syslog_state;
 struct dhcp_state dhcp_state;
+struct uip_udp_conn *dhcpd_conn;
+struct dhcpd_config dhcpd_config;
+uint8_t dhcpd_option43_len;
+uint8_t dhcpd_pool_first = 100, dhcpd_pool_count = DHCPD_POOL_DEFAULT;
+#ifndef RTLP_TEST_REAL_DHCP_SNOOP
+uint8_t dhcp_snoop_on;
+uint16_t dhcp_snoop_trust;
+struct dhcp_binding dhcp_bind[DHCP_BIND_MAX];
+#endif
 bool     stp_enabled;
 bool lldp_enabled;
 uint16_t lldp_logical_port_status;

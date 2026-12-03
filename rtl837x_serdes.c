@@ -523,6 +523,17 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
     serdes_an_patch(sds, interface);
     serdes_mac_patch(sds);
 
+	// The IK-S3009MT needs its SDS1 calibration reapplied after a mode change.
+	if (sds == 1 && machine.sfp_sds1_recalibrate && machine_detected.isRTL8373) {
+		sds_write_v(sds, 0x21, 0x00, 0x4906);
+		sds_write_v(sds, 0x36, 0x05, 0x4000);
+		sds_write_v(sds, 0x1f, 0x02, 0x001f);
+		if (machine_detected.isN && interface == SDS_10GBASER)
+			sds_modify(sds, 0x06, 0x02, 0x2000, 0x2000);
+		else if (machine_detected.isN && interface == SDS_1000BASEX)
+			sds_modify(sds, 0x00, 0x00, 0x0200, 0x0200);
+	}
+
 	// delay 250mS
 	delay(50);
 
@@ -553,6 +564,11 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 		case SDS_1000BASEX:
 		case SDS_2500BASEX:
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG02, SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN, en_inband ? SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN | SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN_EN : SDS_CTRL00_REG02_XSG_SP_SDS_FRC_AN);
+#ifdef BOARD_DX_1006N_SDS0_RTL8221B
+			// SDS0 is the copper PHY. SDS1 serves the SFP+ cage.
+			if (sds == 0 && (interface == SDS_SGMII || interface == SDS_2G5_SGMII))
+				break;
+#endif
 			sds_modify(sds, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG04, BITU16(2), BITU16(2));
 			break;
 		case SDS_10G_QXGMII:

@@ -40,8 +40,8 @@ extern __xdata uint8_t sbuf[SBUF_SIZE];
 // Define the command buffer size, Must be 2^x and <= 128
 #define CMD_BUF_SIZE 128
 
-// Size of the TCP Output buffer
-#define TCP_OUTBUF_SIZE 2500
+// Fit all 32 DHCP bindings with 63-character hostnames in a JSON response.
+#define TCP_OUTBUF_SIZE 4600
 
 // Appended when a captured command wrote more than the output buffer holds,
 // so a clipped listing is visibly clipped instead of silently short.
@@ -200,6 +200,7 @@ uint16_t strtox(__xdata uint8_t *dst, __code const char *s);
 bool strstart(__xdata const uint8_t *a, __code const uint8_t *b);
 bool strstart_x(__xdata const uint8_t *a, __xdata const uint8_t *b);
 void tcpip_output(void);
+void tcpip_output_vlan(__xdata uint8_t *buffer, uint16_t len, uint16_t vlan);
 uint8_t read_flash(uint8_t bank, __code const uint8_t *addr);
 void get_random_32(void);
 void read_reg_timer(__xdata uint32_t * tmr);
