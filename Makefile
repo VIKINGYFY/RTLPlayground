@@ -145,15 +145,14 @@ TOOLS_BUILDDIR := $(if $(filter /%,$(BUILDDIR)),$(BUILDDIR)/tools,$(abspath tool
 OUTPUT_DIR ?= $(BUILDDIR)
 OUTPUT_PREFIX ?= rtlplayground-
 
-# Deterministic build date: honor SOURCE_DATE_EPOCH, else the HEAD commit date,
-# else wall-clock for source archives. This timestamp is separate from the
-# Shanghai release date in VERSION_SW.
+# Show the reproducible build timestamp in Shanghai time. Use the current
+# time only when an epoch and Git metadata are both unavailable.
 SOURCE_DATE_EPOCH ?= $(shell git show -s --format=%ct HEAD 2>/dev/null)
 ifeq ($(SOURCE_DATE_EPOCH),)
-BUILD_DATE := $(shell date +"%Y-%m-%d %H:%M:%S")
+BUILD_DATE := $(shell TZ=Asia/Shanghai date +"%Y-%m-%d %H:%M:%S")
 else
-BUILD_DATE := $(shell date -u -d @$(SOURCE_DATE_EPOCH) +"%Y-%m-%d %H:%M:%S" 2>/dev/null \
-	|| date -u -r $(SOURCE_DATE_EPOCH) +"%Y-%m-%d %H:%M:%S")
+BUILD_DATE := $(shell TZ=Asia/Shanghai date -d "@$(SOURCE_DATE_EPOCH)" +"%Y-%m-%d %H:%M:%S" 2>/dev/null \
+	|| TZ=Asia/Shanghai date -r "$(SOURCE_DATE_EPOCH)" +"%Y-%m-%d %H:%M:%S")
 endif
 
 # $(MACHINE_DESCRIPTOR), $(MACHINE_SRC) and $(CONFIG) are listed here so an
