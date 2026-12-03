@@ -15,6 +15,10 @@ jobs:
       image: debian:trixie
 
     steps:
+      - name: Install dependencies
+        run: |
+          apt update
+          DEBIAN_FRONTEND=noninteractive apt install -y git tzdata make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev
       - uses: actions/checkout@v6
         with:
           path: branch
@@ -24,10 +28,6 @@ jobs:
           path: main
           ref: main
 
-      - name: Install dependencies
-        run: |
-          apt update
-          apt install make gcc g++ pkg-config bison flex libboost-dev patch bzip2 curl ca-certificates xxd jq python-is-python3 libjson-c-dev zlib1g-dev -y
       - name: Cache the patched SDCC
         uses: actions/cache@v4
         with:
