@@ -31,8 +31,8 @@ jobs:
           matrix=$(jq -ce '
             map(.machine) | sort
             | if length == 0 or length != (unique | length)
-                 or any(.[]; test("^[A-Z0-9_]+$") | not)
-              then error("machine registry must contain unique machine names")
+                 or any(.[]; test("^[A-Za-z0-9_][A-Za-z0-9_-]*$") | not)
+              then error("machine registry must contain unique, filename-safe machine names")
               else . end
             | to_entries | group_by(.key % 8)
             | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}
