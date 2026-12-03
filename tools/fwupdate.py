@@ -69,7 +69,7 @@ class FirmwareUpdater:
         self._session_cookie = None
 
     def status(self, *, image=None, timeout=None):
-        """Return switch information and check the model if firmware bytes are supplied."""
+        """Return switch information and check its PCB if firmware bytes are supplied."""
         status, _, body = self._request("GET", "/information.json", timeout=timeout)
         if status != 200:
             raise Failure(f"/information.json returned HTTP {status}")
@@ -79,12 +79,12 @@ class FirmwareUpdater:
             raise Failure("/information.json did not return switch information")
 
         if image is not None:
-            model = info.get("hw_ver")
+            board = info.get("pcb_ver") or info.get("hw_ver")
             hint = "use --force only if you know the target board"
-            if not isinstance(model, str) or not model.strip() or not (model.isascii() and model.isprintable()):
-                raise Failure(f"cannot read the switch model from /information.json; {hint}")
-            if model.encode("ascii") + b"\0" not in image:
-                raise Failure(f"image does not match {model!r}; {hint}")
+            if not isinstance(board, str) or not board.strip() or not (board.isascii() and board.isprintable()):
+                raise Failure(f"cannot read the switch board from /information.json; {hint}")
+            if board.encode("ascii") + b"\0" not in image:
+                raise Failure(f"image does not match {board!r}; {hint}")
 
         return info
 
@@ -317,7 +317,7 @@ def main(argv=None):
     parser.add_argument("image", metavar="IMAGE", nargs="?", type=Path,
                         help="RTLPlayground firmware image (.bin). Omit for status.")
 
-    parser.add_argument("--force", action="store_true", help="skip the board-model check")
+    parser.add_argument("--force", action="store_true", help="skip the board compatibility check")
     parser.add_argument("--no-wait", action="store_true", help="return once the switch accepts the upload")
     parser.add_argument("-p", "--password", default=os.getenv("RTLP_PASSWORD"), help="uses RTLP_PASSWORD or prompts")
 
