@@ -133,7 +133,7 @@ __xdata uint8_t tx_seq;
 __xdata bool stp_enabled;
 __xdata uint8_t igmpEnabled;
 __xdata bool lldp_enabled;
-__xdata char hostname[24];	/* device hostname, default set at boot, see rtl837x_common.h */
+__xdata char hostname[24] = "RTLPlayground";
 __xdata uint8_t lacpEnabled;
 
 __code const uint16_t bit_mask[16] = {
@@ -1808,8 +1808,6 @@ void main(void)
 	execute_config();
 	// After the config so the entry lands in the final management VLAN
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
-	/* After the config: a name from it wins, otherwise derive one. */
-	set_hostname_default();
 	print_cmd_prompt();
 	timer_set(&second, SYS_TICK_HZ);
 	timer_set(&sfp_poll, SFP_TICK_STEP);
