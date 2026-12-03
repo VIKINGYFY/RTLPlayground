@@ -77,7 +77,7 @@ var LANG = {
         wol_mac: "MAC address",
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (optional)",
-        wol_vlan_p: "management VLAN",
+        wol_vlan_p: "Auto",
         wol_send: "Send magic packet",
         wol_schedule: "Scheduled wake-up",
         wol_schedule_note: "Uses the switch’s local time after clock synchronization. Leave the time blank for manual wake-up only.",
@@ -557,7 +557,7 @@ var LANG = {
         wol_mac: "MAC 地址",
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (可选)",
-        wol_vlan_p: "管理 VLAN",
+        wol_vlan_p: "自动",
         wol_send: "发送魔术包",
         wol_schedule: "定时唤醒",
         wol_schedule_note: "交换机校时后，按本地时间执行。留空时仅手动唤醒。",
@@ -2410,7 +2410,8 @@ var ctrPoll = null;
 function showCounters(i) {
     var body = h("div");
     var bar = h("div", {
-        style: "display:flex;gap:12px;align-items:center;margin-bottom:10px"
+        class: "actions",
+        style: "margin-bottom:10px"
     });
     var nz = h("input", {
         type: "checkbox",
@@ -2573,7 +2574,9 @@ function vlanRefresh() {
                 act.onclick = function(e) {
                     e.stopPropagation()
                 };
-                act.appendChild(h("button", {
+                var actions = h("span", { class: "actions" });
+                act.appendChild(actions);
+                actions.appendChild(h("button", {
                     class: "ctl",
                     text: t("v_rename"),
                     title: t("v_rename_t"),
@@ -2611,18 +2614,16 @@ function vlanRefresh() {
                     },
                 }));
                 if (v.id == $("vmgmtcur").dataset.id) {
-                    act.appendChild(h("span", {
-                        class: "ctl",
+                    actions.appendChild(h("span", {
                         title: t("v_mgmt_tt"),
-                        class: "hint",
-                        style: "color: var(--fg2); font-size: 150%; padding-left: 10px;"
+                        class: "row-info"
                     }, [document.createTextNode("\u{1F6C8}")]));
                 } else {
-                    act.appendChild(h("button", {
-                        class: "ctl",
+                    actions.appendChild(h("button", {
+                        class: "ctl icon",
                         text: "\u2715",
                         title: t("v_del_t"),
-                        style: "margin-left: 5px;",
+                        "aria-label": t("v_del_t"),
                         onclick: function() {
                             confirmModal(t("v_del_q", {
                                 n: v.id
@@ -3069,7 +3070,7 @@ function l2StaticAddRow(slot, entry) {
             row.remove();
         });
     }});
-    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove]));
+    row.insertCell().appendChild(h("span", {class: "actions"}, [apply, remove]));
     l2StaticSyncButtons();
     if (!entry) mac.focus();
 }
@@ -3149,10 +3150,14 @@ function l2Render() {
         tr.insertCell().textContent = e.vlan;
         tr.insertCell().textContent = ty;
         var dc = tr.insertCell();
-        if (!e.stat && typeof e.pport === "number" && e.pport > 0) dc.appendChild(h("button", {
-            class: "ctl",
+        if (e.stat || typeof e.pport !== "number" || e.pport <= 0) return;
+        var actions = h("span", {class: "actions"});
+        dc.appendChild(actions);
+        actions.appendChild(h("button", {
+            class: "ctl icon",
             text: "\u2715",
             title: t("l2_del_t"),
+            "aria-label": t("l2_del_t"),
             onclick: function() {
                 getJSON("/l2_del.json?idx=" + e.idx).then(function() {
                     l2Rows = l2Rows.filter(function(x) {
@@ -3162,10 +3167,9 @@ function l2Render() {
                 }).catch(function() {});
             }
         }));
-        if (l2StaticLoaded && !e.stat && typeof e.pport === "number" && e.pport > 0)
-            dc.appendChild(h("button", {
+        if (l2StaticLoaded)
+            actions.appendChild(h("button", {
                 class: "ctl",
-                style: "margin-left:8px",
                 text: t("l2_static_pin"),
                 onclick: function() { l2Promote(e); }
             }));
@@ -3468,7 +3472,7 @@ function buildLag() {
     for (var g = 1; g <= 4; g++)(function(g) {
         var card = h("div", { class: "card" });
         card.appendChild(h("h2", { text: "LAG " + g }));
-        var mr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px", class: "small" });
+        var mr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
         var ms = h("select", { class: "in", id: "lgm" + g });
         ms.appendChild(h("option", { value: "static", text: t("lag_static") }));
@@ -3477,9 +3481,9 @@ function buildLag() {
             $("lgs" + g).textContent = ms.value === "lacp" ? t("lacp_hint") : ""
         });
         mr.appendChild(ms);
-        mr.appendChild(h("span", { class: "small mono", id: "lgs" + g, style: "display:inline-blocck;margin-left:10px"}));
+        mr.appendChild(h("span", { class: "mono", id: "lgs" + g }));
         card.appendChild(mr);
-        var pr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px", class: "small"});
+        var pr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         pr.appendChild(h("span", { class: "mut", text: t("c_port") + ":" }));
         for (var p = 1; p <= S.n; p++) {
             pr.appendChild(h("label", null, [
@@ -3489,7 +3493,7 @@ function buildLag() {
         };
         card.appendChild(pr);
         
-        var hr = h("div", { style: "display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px", class: "small" });
+        var hr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         hr.appendChild(h("span", { class: "mut", text: t("lag_hash") }));
         HASHF.forEach(function(f) {
             hr.appendChild(h("label", null, [h("input", {
@@ -3778,7 +3782,7 @@ function scLoad() {
                 tr.addEventListener("change", function() { tr.dataset.dirty = "1" });
                 tr.insertCell().textContent = n;
                 SC_TYPES.forEach(function(ty) {
-                    tr.insertCell().appendChild(h("span", { style: "display:flex;gap:4px" }, [
+                    tr.insertCell().appendChild(h("span", { class: "rate-field" }, [
                         h("input", { class: "in sm", id: "scv" + ty + n, type: "number", min: "1", step: "1" }),
                         h("select", { class: "in", id: "scu" + ty + n }, [
                             h("option", { value: "pps", text: "pps" }),
@@ -4934,7 +4938,7 @@ function wolAddRow(slot, host) {
     var apply = h("button", {class: "ctl", text: t("c_apply")});
     var remove = h("button", {class: "ctl", text: t("c_delete")});
     var wake = h("button", {class: "ctl pri", text: t("wol_wake")});
-    row.insertCell().appendChild(h("div", {style: "display:flex;gap:8px"}, [apply, remove, wake]));
+    row.insertCell().appendChild(h("span", {class: "actions"}, [apply, remove, wake]));
     function change(cmd, done) {
         apply.disabled = remove.disabled = true;
         postCmd(cmd).then(done).catch(function(error) {
