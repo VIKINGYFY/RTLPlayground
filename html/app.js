@@ -1455,8 +1455,10 @@ function byPort(a) {
     })
 }
 
+var statusRequest;
 function pollStatus() {
-    return Promise.all([
+    if (statusRequest) return statusRequest;
+    statusRequest = Promise.all([
         getJSON("/ports.json"),
         getJSON("/traffic.json")
     ]).then(function([s,t]) {
@@ -1491,7 +1493,8 @@ function pollStatus() {
         updateStrip();
         var hk = tabHooks[curTab];
         if (hk && hk.status) hk.status();
-    });
+    }).finally(function() { statusRequest = null; });
+    return statusRequest;
 }
 var statusPoller = new Poller(pollStatus, 2500);
 statusPoller.start();
@@ -1726,11 +1729,14 @@ function renderInfo() {
     if (S.info.sw_ver) $("fver").textContent = "RTLPlayground " + S.info.sw_ver;
 }
 
+var infoRequest;
 function pollInfo() {
-    return getJSON("/information.json").then(function(j) {
+    if (infoRequest) return infoRequest;
+    infoRequest = getJSON("/information.json").then(function(j) {
         S.info = j;
         renderInfo()
-    });
+    }).finally(function() { infoRequest = null; });
+    return infoRequest;
 }
 
 var dashVlans = [];
@@ -1781,8 +1787,10 @@ function dashStatus() {
 }
 tabHooks.dash = {
     enter: function() {
-        pollInfo().catch(function() {});
-        dashLoadVlans().catch(function() {});
+        dashStatus();
+        Promise.allSettled([pollInfo(), pollStatus()]).then(function() {
+            if (curTab === "dash") return dashLoadVlans();
+        }).catch(function() {});
     },
     leave: function() {
         if (ctrPoll) closeModal();
@@ -5020,11 +5028,11 @@ window.addEventListener("hashchange", function() {
 });
 (function() {
     pollInfo().catch(function() {});
+    showTab(tabFromHash());
     getText("/cmd_log").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "").trim();
         if (x && x.split(/\r?\n/).some(function(l) {
                 return isConfCmd(l.trim())
             })) setDirty(true);
     }).catch(function() {});
-    showTab(tabFromHash());
 })();
