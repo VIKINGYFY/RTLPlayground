@@ -62,8 +62,9 @@ to pending. An ACK without an address, the reply to a DHCPINFORM, leaves the
 entry as it is.
 
 The built-in copy rules apply on ports with an ACL default permit policy.
-With `acl default drop`, a user rule can explicitly allow and copy DHCP
-traffic to the CPU if binding collection is needed on that port.
+With `acl default drop`, DHCP requires an explicit permit rule to pass.
+That permit can take precedence over the built-in copy, so binding
+collection on that port depends on the user rules.
 
 ## Hardware notes
 
