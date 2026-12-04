@@ -110,6 +110,8 @@ section.tab.act.grid2{display:grid}
 #sy-cmd{flex:1;min-width:0}
 .actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
 .actions>span:empty{display:none}
+.scrollx+.actions{margin-top:12px}
+.scrollx+.actions+.small:not(:empty){margin-top:6px}
 .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:10px;align-items:end}
 .options label{display:grid;gap:4px}
 .options .in{width:100%}
@@ -119,9 +121,6 @@ section.tab.act.grid2{display:grid}
 .mirror-port .seg button{padding:4px 2px;overflow-wrap:anywhere}
 @media (min-width:1440px){
   .system-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-}
-@media (min-width:1640px){
-  section.tab.act.wide-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 }
 @media (max-width:1000px){
   .mirror-ports{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -380,16 +379,18 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="scrollx"><table class="t with-actions" id="vtable">
           <thead><tr><th data-i18n="v_vid">VID</th><th data-i18n="c_name">Name</th><th data-i18n="v_members">Members</th><th data-i18n="v_tagged">Tagged</th><th data-i18n="v_untagged">Untagged</th><th data-i18n="v_pvid_on">PVID on</th><th></th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" id="vempty" style="display:none;margin-top:6px" data-i18n="v_empty">No VLANs configured.</p>
-        <button class="ctl pri" id="vlan_add" data-i18n="v_add">Add a new VLAN</button>
+        <div class="actions">
+          <button class="ctl pri" id="vlan_add" data-i18n="v_add">Add a new VLAN</button>
+        </div>
+        <p class="small mut" id="vempty" style="display:none" data-i18n="v_empty">No VLANs configured.</p>
       </div>
       <div class="card"><h2><span data-i18n="v_editor">VLAN editor</span> <span class="hint" id="vtitle"></span></h2>
         <div><label class="row"><span class="lb" style="width:150px;" data-i18n="v_setmgmt_t"></span>
           <span class="switch"><input type="checkbox" id="vmgmtpromote"><i></i></span>
         </label></div>
         <div class="scrollx"><table class="t" id="vedit"><tbody></tbody></table></div>
-        <div style="margin-top:10px"><button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button></div>
-        <p class="small mut" style="margin-top:6px" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
+        <div class="actions"><button class="ctl pri" id="vapply" data-i18n="c_apply">Apply</button></div>
+        <p class="small mut" data-i18n="v_legend">U = untagged member, T = tagged member, - = not a member. PVID assigns this VLAN to untagged ingress traffic.</p>
       </div>
     </section>
 
@@ -409,14 +410,16 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <thead><tr><th>MAC</th><th data-i18n="l2_static_name">Hostname (optional)</th><th>VLAN</th><th data-i18n="c_port">Port</th><th></th></tr></thead>
           <tbody></tbody>
         </table></div>
+        <div class="actions">
+          <button class="ctl pri" id="l2-static-add" data-i18n="l2_static_add" disabled>Add entry</button>
+        </div>
         <p class="small mut" id="l2-static-status" role="status" hidden></p>
-        <button class="ctl" id="l2-static-add" data-i18n="l2_static_add" disabled>Add entry</button>
       </div>
       <div class="card"><h2><span data-i18n="l2_title">IP/MAC table</span>
         <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
         <div class="actions" style="margin-bottom:10px">
           <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
-          <button class="ctl" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
+          <button class="ctl danger" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
           <span class="small mut" id="l2count" style="align-self:center"></span>
         </div>
         <div class="scrollx"><table class="t with-actions" id="l2table">
@@ -453,11 +456,11 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       <div class="card"><h2 data-i18n="iso_title">Port isolation</h2>
         <p class="small mut" style="margin-bottom:10px" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
         <div class="scrollx"><table class="t" id="isotbl"><thead></thead><tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:6px" data-i18n="iso_legend">The cell of the port itself is always allowed.</p>
-        <div class="actions" style="margin-top:10px">
+        <div class="actions">
           <button class="ctl pri" id="isoapply" data-i18n="c_apply">Apply</button>
           <button class="ctl" id="isoall" data-i18n="iso_all">Allow all</button>
         </div>
+        <p class="small mut" data-i18n="iso_legend">The cell of the port itself is always allowed.</p>
       </div>
     </section>
 
@@ -480,7 +483,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
       </div>
     </section>
 
-    <section class="tab wide-pair" id="tab-bw">
+    <section class="tab" id="tab-bw">
       <div class="card"><h2><span data-i18n="bw_title">Bandwidth limits</span> <span class="hint" data-i18n="bw_h">Mbit/s, 0.016-10000</span></h2>
         <div class="scrollx"><table class="t with-actions" id="btable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="bw_in">Ingress limit</th><th>Mbit/s</th><th data-i18n="bw_exceed">When exceeded</th><th data-i18n="bw_out">Egress limit</th><th>Mbit/s</th><th></th></tr></thead>
@@ -665,8 +668,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <thead><tr><th data-i18n="c_name">Name</th><th data-i18n="wol_mac">MAC address</th><th data-i18n="wol_daily">Daily time</th><th>VLAN</th><th></th></tr></thead>
           <tbody></tbody>
         </table></div>
+        <div class="actions">
+          <button class="ctl pri" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
+        </div>
         <p class="small mut" id="wol-status" role="status"></p>
-        <button class="ctl" id="wol-add" data-i18n="wol_add" disabled>Add host</button>
       </div>
       <div class="grid2" style="margin-bottom:16px">
       <div class="card"><h2 data-i18n="ping_settings">Settings</h2>
