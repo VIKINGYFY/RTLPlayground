@@ -104,6 +104,10 @@ static void lldp_send_ports(uint16_t ttl, uint16_t ports) __reentrant
     __xdata uint8_t *tail;
     uint8_t port_position;
 
+    ports &= lldp_links();
+    if (!ports)
+        return;
+
     lldp_set_addresses();
     lldp_set_rtl_wrapper();
 
@@ -163,7 +167,7 @@ static void lldp_send_ports(uint16_t ttl, uint16_t ports) __reentrant
 
     for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
 
-        if ((1 << port) & ports) {
+        if (machine.log_to_phys_port[port] != NOP && (PORT_BIT(port) & ports)) {
             LLDP_O->payload[port_position] = '0' + machine.log_to_phys_port[port];
             LLDP_O->rtl_tag.pmask = HTONS((uint16_t)1 << port);
 

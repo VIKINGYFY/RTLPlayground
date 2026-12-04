@@ -2569,7 +2569,8 @@ void cmd_parser(void) __banked
 			if (cmd_compare(1, "on")) {
 				print_string("LLDP enabled\n");
 				lldp_enabled = 1;
-				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_TRAP);
+				/* LLDP advertises locally and has no receive state machine. */
+				trap_rma_set(RTL837X_RMA0E_CONF, RTL837X_RMA_ACT_DROP);
 			} else if (cmd_compare(1, "off")) {
 				print_string("LLDP disabled\n");
 				if (lldp_enabled)
