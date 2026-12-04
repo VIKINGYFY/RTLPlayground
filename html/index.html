@@ -338,7 +338,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         <div class="scrollx"><table class="t with-actions" id="ptable">
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th data-i18n="pt_conn">Devices learned</th><th data-i18n="pt_speed">Speed</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="pt_mtu">MTU</th><th></th></tr></thead>
           <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">SFP speed is set per slot and is not saved in the startup config.</p>
+        <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
       </div>
     </section>
 
@@ -591,19 +591,21 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <p class="small mut" data-i18n="sy_display_note">Stored in this browser only.</p>
         </div>
       </div>
-      <div class="card" style="margin-top:16px"><h2><span data-i18n="sy_startup">Startup configuration</span>
-        <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
-        <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
-        <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
-          <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
-          <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
-          <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+      <div class="grid2" style="margin:16px 0">
+        <div class="card"><h2><span data-i18n="sy_startup">Startup configuration</span>
+          <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
+          <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
+          <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
+            <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
+            <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
+            <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+          </div>
         </div>
-      </div>
-      <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
-        <div class="actions">
-          <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
-          <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
+        <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
+          <div class="actions">
+            <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+            <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
+          </div>
         </div>
       </div>
       <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
