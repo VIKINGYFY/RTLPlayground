@@ -811,7 +811,10 @@ err:
 
 void parse_acl(void)
 {
+	uint16_t previous = acl_unmatch_drop;
 	acl_cmd();
+	if (dhcp_snoop_on && previous != acl_unmatch_drop)
+		dhcp_snoop_apply();
 }
 
 

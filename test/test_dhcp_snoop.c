@@ -1,7 +1,7 @@
 /*
  * test_dhcp_snoop.c - rtl837x_dhcp_snoop.c against the simulated table engine.
  *
- * The three ACL rules are compared with words built from the measured encoding,
+ * The DHCP ACL rules are compared with words built from the measured encoding,
  * and DHCP frames laid out as the NIC delivers them (MACs, RTL tag, inserted
  * 802.1Q tag, IPv4, UDP, BOOTP) are fed to dhcp_snoop_in() to follow a binding
  * from request to ACK to release.
@@ -124,6 +124,11 @@ static void t_rules(void)
 
 	CHECK(hw_acl_rule(0x80 | DHCP_SNOOP_RULE_DROP, 2) == 0x0043ffff && hw_acl_rule(DHCP_SNOOP_RULE_DROP, 2) == 0xffbcffff,
 	      "rule 65 matches source port 67 in template 1");
+	CHECK(hw_acl_rule(0x80 | DHCP_SNOOP_RULE_DROP, 3) == 0xffff0044 &&
+	      hw_acl_rule(DHCP_SNOOP_RULE_DROP, 3) == 0xffffffbb, "rule 65 matches destination port 68");
+	CHECK(hw_acl_rule(0x80 | DHCP_SNOOP_RULE_RELAY_DROP, 2) == 0x0043ffff &&
+	      hw_acl_rule(0x80 | DHCP_SNOOP_RULE_RELAY_DROP, 3) == 0xffff0043 &&
+	      in_ports(DHCP_SNOOP_RULE_RELAY_DROP) == 0x0ff, "untrusted server-to-relay traffic blocked");
 	CHECK((hw_acl_rule(0x80 | DHCP_SNOOP_RULE_DROP, 4) & 0x7ff) == (0x400 | 0x080 | 0x038 | 1)
 	      && (hw_acl_rule(DHCP_SNOOP_RULE_DROP, 4) & 0x7ff) == (0x300 | 0x040 | 0x038 | 6),
 	      "rule 65 is IPv4 UDP, template 1");
@@ -141,11 +146,17 @@ static void t_rules(void)
 	CHECK(hw_acl_act(DHCP_SNOOP_RULE_CLIENT, 1) == 0x40000000, "rule 67 copies to the CPU port");
 	CHECK(hw_reg_get(RTL837X_ACL_PORT_EN) == 0x1ff, "ACL on every front port");
 
+	acl_unmatch_drop = 0x100 | (1 << PORT_CLIENT);
+	dhcp_snoop_apply();
+	CHECK(!ACL_IS_USED(DHCP_SNOOP_RULE_SERVER), "copy never bypasses a trusted port's default drop");
+	CHECK(in_ports(DHCP_SNOOP_RULE_CLIENT) == (0x0ff & ~(1 << PORT_CLIENT)), "default-drop clients excluded");
+	CHECK(in_ports(DHCP_SNOOP_RULE_DROP) == 0x0ff, "untrusted server protection still active");
+	acl_unmatch_drop = 0;
 	dhcp_snoop_on = 0;
 	dhcp_snoop_apply();
 	CHECK(hw_acl_rule(0x80 | DHCP_SNOOP_RULE_DROP, 4) == 0 && hw_acl_act(DHCP_SNOOP_RULE_SERVER, 1) == 0
 	      && hw_reg_get(RTL837X_ACL_ACT_CTRL + 4 * DHCP_SNOOP_RULE_CLIENT) == 0xff,
-	      "off clears the three rules");
+	      "off clears the DHCP rules");
 
 	dhcp_snoop_on = 1;
 	dhcp_snoop_trust = 0;

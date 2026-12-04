@@ -41,7 +41,6 @@ static __xdata uint8_t  ds_j;
 static __xdata uint8_t  ds_c;
 static __xdata uint8_t  ds_l;
 static __xdata uint8_t  ds_alloc;
-static __xdata uint8_t  ds_idx;
 static __xdata uint16_t ds_e;
 static __xdata uint8_t  ds_active;
 static __xdata const uint8_t * __xdata ds_hostname;
@@ -88,18 +87,25 @@ static void ds_save_hostname(void)
 	}
 }
 
-static void ds_rule(void)
+static void ds_rule(uint8_t index, __xdata uint16_t destination)
 {
+	if (!ds_in) {
+		if (ACL_IS_USED(index))
+			acl_rule_clear(index);
+		return;
+	}
 	acl_match_begin();
 	acl_info_v = ACL_L3_IPV4 | ACL_L4_UDP;
 	acl_info_m = ACL_INFO_L3 | ACL_INFO_L4;
 	acl_vk = ds_sport;
 	acl_mk = 0xffff;
 	acl_match_key(ACL_FT_L4SPORT);
+	acl_vk = destination;
+	acl_match_key(ACL_FT_L4DPORT);
 	acl_in_pmask = ds_in;
 	acl_act.fwd_qos = ds_fwd;
 	acl_ctrl = ACL_ACT_FWD;
-	acl_rule_set(ds_idx);
+	acl_rule_set(index);
 }
 
 void dhcp_snoop_apply(void) __banked
@@ -112,6 +118,7 @@ void dhcp_snoop_apply(void) __banked
 		acl_rule_clear(DHCP_SNOOP_RULE_DROP);
 		acl_rule_clear(DHCP_SNOOP_RULE_SERVER);
 		acl_rule_clear(DHCP_SNOOP_RULE_CLIENT);
+		acl_rule_clear(DHCP_SNOOP_RULE_RELAY_DROP);
 		for (ds_j = 0; ds_j < DHCP_BIND_MAX; ds_j++)
 			dhcp_bind[ds_j].state = DHCP_BIND_FREE;
 		return;
@@ -119,18 +126,17 @@ void dhcp_snoop_apply(void) __banked
 	ds_sport = DHCP_SERVER_PORT;
 	ds_in = ds_untrusted;
 	ds_fwd = DS_FWD_DROP;
-	ds_idx = DHCP_SNOOP_RULE_DROP;
-	ds_rule();
+	ds_rule(DHCP_SNOOP_RULE_DROP, DHCP_CLIENT_PORT);
+	ds_rule(DHCP_SNOOP_RULE_RELAY_DROP, DHCP_SERVER_PORT);
 
-	ds_in = ds_trusted;
+	/* A copy is also an ACL match. Keep the user's default drop on these ports. */
+	ds_in = ds_trusted & ~acl_unmatch_drop;
 	ds_fwd = DS_FWD_COPY_CPU;
-	ds_idx = DHCP_SNOOP_RULE_SERVER;
-	ds_rule();
+	ds_rule(DHCP_SNOOP_RULE_SERVER, DHCP_CLIENT_PORT);
 
 	ds_sport = DHCP_CLIENT_PORT;
-	ds_in = ds_untrusted;
-	ds_idx = DHCP_SNOOP_RULE_CLIENT;
-	ds_rule();
+	ds_in = ds_untrusted & ~acl_unmatch_drop;
+	ds_rule(DHCP_SNOOP_RULE_CLIENT, DHCP_SERVER_PORT);
 }
 
 static uint8_t ds_parse(void)

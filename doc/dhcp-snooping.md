@@ -1,9 +1,7 @@
 # DHCP snooping
 
 DHCP snooping stops a DHCP server that is plugged into the wrong port from
-handing out addresses. Ports are either trusted or untrusted; replies from a
-DHCP server (UDP from source port 67) that arrive on an untrusted port are
-dropped by the switch hardware, so the 8051 is not involved.
+handing out addresses. The switch hardware drops DHCP server replies on untrusted ports.
 
 Open **DHCP Services → DHCP Snooping** to enable snooping and select trusted ports.
 
@@ -31,8 +29,8 @@ says so: every port would be untrusted, including the one the real server is
 on. Both commands are kept in the saved configuration, and the order in which
 they are replayed at boot does not matter.
 
-Only frames from UDP port 67 are dropped, and only on untrusted ports, so
-clients are not affected. A DHCP relay agent also sends from port 67 and has
+UDP packets from port 67 to ports 68 (clients) and 67 (relays) are dropped
+on untrusted ports. A DHCP relay agent also sends from port 67 and has
 to sit on a trusted port. The switch's own DHCP client (`ip dhcp`) is behind
 the same filter: the port towards its DHCP server must be trusted, or the
 lease will not be renewed. DHCPv6 is not covered.
@@ -63,26 +61,27 @@ is ignored; a DISCOVER from another port moves the entry there and sets it back
 to pending. An ACK without an address, the reply to a DHCPINFORM, leaves the
 entry as it is.
 
-The copy rules count as a match, so on a port with `acl default drop` a UDP
-frame from source port 68 (or 67 on a trusted port) is forwarded while
-snooping is on.
+The built-in copy rules apply on ports with an ACL default permit policy.
+With `acl default drop`, a user rule can explicitly allow and copy DHCP
+traffic to the CPU if binding collection is needed on that port.
 
 ## Hardware notes
 
-Snooping uses three rules of the ACL rule table, numbers 65 to 67, just past
+Snooping uses four rules of the ACL rule table, numbers 65 to 68, just past
 the 64 rules the `acl` command uses (see acl.md). A user rule that matches the
-same frames and has a forwarding action therefore takes precedence. All three
-match IPv4 UDP frames by their source port:
+same frames and has a forwarding action therefore takes precedence. The
+rules match IPv4 UDP frames by source and destination port.
 
-| rule | ingress | source port | action |
+| rule | ingress | UDP ports | action |
 |---|---|---|---|
-| 65 | untrusted | 67 | drop |
-| 66 | trusted | 67 | copy to the CPU |
-| 67 | untrusted | 68 | copy to the CPU |
+| 65 | untrusted | 67 → 68 | drop |
+| 66 | trusted, default permit | 67 → 68 | copy to the CPU |
+| 67 | untrusted, default permit | 68 → 67 | copy to the CPU |
+| 68 | untrusted | 67 → 67 | drop |
 
 A copy leaves the normal forwarding of the frame alone. It is needed because a
-server usually answers a client with a unicast frame the CPU would not see, and
-because the CPU is not a member of every VLAN. Copies of frames addressed to
+server usually answers a client with a unicast frame the CPU would not see.
+Replies to a relay on a trusted port follow normal forwarding. Copies of frames addressed to
 another MAC address do not reach the switch's own IP stack; broadcast DHCP
 replies do, and its DHCP client ignores those with a transaction ID that is not
 its own.
