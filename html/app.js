@@ -447,6 +447,7 @@ var LANG = {
         cw_failed: "config write failed: HTTP {n}",
         cw_verify_fail: "Verification failed: flash content differs from what was sent. Command log NOT cleared.",
         cw_saved: "Startup configuration saved and verified",
+        cw_log_pending: "Startup configuration saved. Running changes are still in the command log.",
         cw_collect: "Collecting running changes...",
         t_applied: "Applied: {c}",
         t_cmds: "{n} command(s) applied",
@@ -924,6 +925,7 @@ var LANG = {
         cw_failed: "配置写入失败: HTTP {n}",
         cw_verify_fail: "校验失败: Flash 内容与发送内容不一致。命令日志未清除。",
         cw_saved: "启动配置已保存并校验",
+        cw_log_pending: "启动配置已写入，运行更改仍保留在命令日志中。",
         cw_collect: "正在收集运行中的更改...",
         t_applied: "已应用: {c}",
         t_cmds: "已应用 {n} 条命令",
@@ -1197,6 +1199,12 @@ function isConfCmd(line) {
     return false;
 }
 
+function configLog(text) {
+    return text.replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(line) {
+        return line.trim();
+    }).filter(isConfCmd).join("\n");
+}
+
 function setDirty(d) {
     S.dirty = d;
     $("dirty").classList.toggle("show", d);
@@ -1211,7 +1219,7 @@ function postCmd(cmd, quiet) {
         if (!r.ok) throw new Error(((r.body || "").split("\n")[0]) || t("t_rejected", {
             c: cmd
         }));
-        if (isConfCmd(cmd.trim())) setDirty(true);
+        if (configLog(cmd)) setDirty(true);
         if (!quiet) toast(t("t_applied", {
             c: cmd
         }), "ok");
@@ -4173,7 +4181,7 @@ function sysConsole() {
         else out.textContent += (r.ok ? "OK" : "ERROR " + r.status) + "\n";
         if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
         out.scrollTop = out.scrollHeight;
-        if (r.ok && isConfCmd(c)) setDirty(true);
+        if (r.ok && configLog(c)) setDirty(true);
     }).catch(function(e) {
         out.textContent += "> " + c + "\n" + e + "\n"
     });
@@ -4475,7 +4483,7 @@ function mergeConf(base, texts) {
     }).concat(dhcpd);
 }
 
-function writeConfig(txt, title, fromLog) {
+function writeConfig(txt, title, savedLog) {
     var info = h("p", {
             class: "small mut"
         }),
@@ -4494,7 +4502,7 @@ function writeConfig(txt, title, fromLog) {
         text: t("sy_write"),
         onclick: function() {
             closeModal();
-            doWriteConfig(cfgText(ed.value), fromLog)
+            doWriteConfig(cfgText(ed.value), savedLog)
         }
     });
 
@@ -4526,7 +4534,7 @@ function cfgText(txt) {
     return txt && txt.slice(-1) !== "\n" ? txt + "\n" : txt;
 }
 
-function doWriteConfig(txt, fromLog) {
+function doWriteConfig(txt, savedLog) {
     var form = new FormData();
     form.append("configuration", new Blob([txt], {
         type: "application/octet-stream"
@@ -4541,20 +4549,23 @@ function doWriteConfig(txt, fromLog) {
         }));
         return getText("/config");
     }).then(function(back) {
-        back = back.replace(/\0[\s\S]*$/, "").replace(/\r\n/g, "\n").trim();
-        if (back !== txt.trim()) throw new Error(t("cw_verify_fail"));
-        if (!fromLog) return false;
-        return api("/cmd_log_clear").then(function() {
-            return true
-        }, function() {
-            return true
+        back = back.replace(/\0[\s\S]*$/, "").replace(/\r\n/g, "\n");
+        if (back !== txt) throw new Error(t("cw_verify_fail"));
+        if (savedLog === undefined) return true;
+        return getText("/cmd_log").then(function(log) {
+            if (configLog(log) !== savedLog) return false;
+            return api("/cmd_log_clear").then(function(response) {
+                return response.ok;
+            });
+        }).catch(function() {
+            return false;
         });
     }).then(function(cleared) {
-        if (cleared) setDirty(false);
+        if (savedLog !== undefined) setDirty(!cleared);
         $("cfgedit").value = txt;
         cfgBytes();
         cfgParseKnown(txt);
-        toast(t("cw_saved"), "ok");
+        toast(t(cleared ? "cw_saved" : "cw_log_pending"), cleared ? "ok" : "warn");
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
@@ -4568,8 +4579,9 @@ $("saveBtn").addEventListener("click", function() {
         var cur = r[0].replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(l) {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
-        var merged = mergeConf(cur, [r[1].replace(/\0[\s\S]*$/, "")]);
-        writeConfig(merged.join("\n"), t("cw_save_title"), true);
+        var savedLog = configLog(r[1]);
+        var merged = mergeConf(cur, [savedLog]);
+        writeConfig(merged.join("\n"), t("cw_save_title"), savedLog);
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
@@ -5053,9 +5065,6 @@ window.addEventListener("hashchange", function() {
     pollInfo().catch(function() {});
     showTab(tabFromHash());
     getText("/cmd_log").then(function(x) {
-        x = x.replace(/\0[\s\S]*$/, "").trim();
-        if (x && x.split(/\r?\n/).some(function(l) {
-                return isConfCmd(l.trim())
-            })) setDirty(true);
+        if (configLog(x)) setDirty(true);
     }).catch(function() {});
 })();
