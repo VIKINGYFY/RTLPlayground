@@ -305,10 +305,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 </nav>
 
 <button id="nav-overlay" type="button"
-        aria-label="Close navigation menu">
+        aria-label="Close menu" data-i18n-a="nav_menu_close">
 </button>
 
-<button id="burger" title="Menu">
+<button id="burger" title="Open menu" aria-label="Open menu" data-i18n-t="nav_menu_open" data-i18n-a="nav_menu_open">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--fg)" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
 </button>
   
@@ -317,7 +317,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
     <span id="ttitle"></span>
     <div id="strip"></div>
-    <button type="button" id="dirty" aria-haspopup="dialog" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">unsaved changes</button>
+    <button type="button" id="dirty" aria-haspopup="dialog" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">Unsaved changes</button>
     <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
   </header>
 
@@ -528,8 +528,8 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <label class="row"><span class="lb" data-i18n="i_ip">IP address</span><input class="in" id="sy-ip" size="15"></label>
           <label class="row"><span class="lb" data-i18n="i_mask">Netmask</span><input class="in" id="sy-mask" size="15"></label>
           <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span><input class="in" id="sy-gw" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="sy_dns1">DNS server</span><input class="in" id="sy-dns1" size="15"></label>
-          <label class="row"><span class="lb" data-i18n="sy_dns2">Second DNS</span><input class="in" id="sy-dns2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns1">Primary DNS</span><input class="in" id="sy-dns1" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns2">Secondary DNS</span><input class="in" id="sy-dns2" size="15"></label>
           <p class="small mut" id="sy-dnsdhcp"></p>
           <div style="display:flex;gap:10px;margin-top:12px">
             <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
@@ -637,8 +637,8 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
             <input class="in" id="dhcpd-last" size="15"></label>
           <label class="row"><span class="lb" data-i18n="i_gw">Gateway</span>
             <input class="in" id="dhcpd-gateway" size="15"></label>
-          <label class="row"><span class="lb">DNS 1</span><input class="in" id="dhcpd-dns1" size="15"></label>
-          <label class="row"><span class="lb">DNS 2</span><input class="in" id="dhcpd-dns2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns1">Primary DNS</span><input class="in" id="dhcpd-dns1" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_dns2">Secondary DNS</span><input class="in" id="dhcpd-dns2" size="15"></label>
           <label class="row"><span class="lb" data-i18n="dhcpd_lease">Lease (seconds)</span>
             <input class="in" id="dhcpd-lease" type="number" min="1" max="65535"></label>
           <label class="row"><span class="lb" data-i18n="dhcpd_option_mode">Option 43 mode</span>
