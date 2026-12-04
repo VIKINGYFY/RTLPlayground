@@ -104,7 +104,7 @@ section.tab.act.grid2{display:grid}
   .sysinfo>div:nth-child(odd):last-child::after{content:"";position:absolute;inset:0 auto 0 100%;width:100%}
   .sysinfo>div:nth-child(odd):last-child:hover::after{background:var(--sel)}
 }
-.system-grid>.card{display:flex;flex-direction:column}
+.system-grid>.card,#sy-console{display:flex;flex-direction:column}
 .system-grid label.row>.lb+.in{max-width:100%}
 #sy-cout{flex:1;height:70px;min-height:70px;overflow:auto;margin-top:10px}
 #sy-cmd{flex:1;min-width:0}
@@ -566,12 +566,11 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
           <button class="ctl pri" id="sy-pwapply" style="margin-top:8px" data-i18n="sy_pwapply">Change password</button>
           <p class="small mut" style="margin-top:8px" data-i18n="sy_pw_note">Takes effect immediately; save to flash to keep it after reboot.</p>
         </div>
-        <div class="card"><h2 data-i18n="sy_console">Console</h2>
-          <div style="display:flex;gap:8px">
-            <input class="in" id="sy-cmd" data-i18n-p="sy_cmd" spellcheck="false">
-            <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
+        <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
+          <div class="actions">
+            <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+            <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
           </div>
-          <pre class="cfg" id="sy-cout"></pre>
         </div>
         <div class="card"><h2 data-i18n="sy_display">Display</h2>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
@@ -601,11 +600,12 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
             <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
           </div>
         </div>
-        <div class="card dangerzone"><h2 data-i18n="sy_maint">Maintenance</h2>
-          <div class="actions">
-            <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
-            <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
+        <div class="card" id="sy-console"><h2 data-i18n="sy_console">Console</h2>
+          <div style="display:flex;gap:8px">
+            <input class="in" id="sy-cmd" data-i18n-p="sy_cmd" spellcheck="false">
+            <button class="ctl pri" id="sy-send" data-i18n="sy_send">Send</button>
           </div>
+          <pre class="cfg" id="sy-cout"></pre>
         </div>
       </div>
       <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
