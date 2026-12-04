@@ -136,7 +136,11 @@ and never goes back into the group it came from.
 `burst` bytes, `pps` to `rate` packets per second with a bucket of `burst`
 packets; `ifg` also counts the preamble and inter-frame gap of each frame. A
 bucket of 0 passes nothing, and a bucket should hold a few frames.
-Several rules may share a meter. `acl show` lists which meters have been
+Several rules may share a meter. Meters 0 to 23 are available alongside
+[storm control](storm_control.md). An ACL definition or policing reference
+to meters 24 to 63 reserves the meter against its storm class. Removing
+all references releases an undefined meter. Explicit definitions stay
+reserved for the running configuration. `acl show` lists which meters have been
 exceeded since the previous `acl show` and clears the list.
 
 Counters count packets unless their pair (0-1, 2-3, ...) is switched to bytes,

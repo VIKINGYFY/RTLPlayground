@@ -121,6 +121,8 @@ extern __xdata uint16_t acl_info_m;
 extern __xdata uint16_t acl_in_pmask;
 extern __xdata struct acl_act_entry acl_act;
 extern __xdata uint16_t acl_ctrl;
+/* Meter IDs plus one, zero for unused. Count actions use a separate pool. */
+extern __xdata uint8_t acl_action_meters[3];
 extern __xdata uint16_t acl_unmatch_drop;
 extern __xdata uint8_t  acl_used[ACL_HW_RULES / 8];
 #define ACL_IS_USED(i)	(acl_used[(i) >> 3] & (1 << ((i) & 7)))
@@ -143,6 +145,8 @@ uint8_t acl_rule_set(uint8_t idx) __banked __reentrant;
 void acl_rule_clear(uint8_t idx) __banked __reentrant;
 uint8_t acl_rule_is_and(uint8_t idx) __banked;
 void acl_unmatch_set(void) __banked;
+void acl_meter_define(uint8_t meter) __banked;
+uint8_t acl_meter_in_use(uint8_t meter) __banked;
 void acl_counter_reset(void) __banked;
 void acl_poll(void) __banked;
 void acl_cmd(void) __banked;

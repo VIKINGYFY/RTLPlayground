@@ -5,6 +5,7 @@
 #include "machine.h"
 #include "cmd_parser.h"
 #include "rtl837x_acl.h"
+#include "rtl837x_storm.h"
 
 #pragma codeseg BANK4
 #pragma constseg BANK4
@@ -616,7 +617,12 @@ static uint8_t acl_action(void)
 				break;
 			if (!acl_dec() || acl_num >= ACL_METERS)
 				return ACL_BAD;
+			if (storm_meter_in_use(acl_num)) {
+				print_string("acl: meter is in use by storm control\n");
+				return ACL_BAD;
+			}
 			acl_pol[acl_c] = acl_num;
+			acl_action_meters[acl_c] = acl_num + 1;
 		}
 		if (!acl_end())
 			return ACL_BAD;
@@ -888,6 +894,11 @@ static uint8_t acl_global_cmd(void)
 		acl_max = 0xfffffff;
 		if (!acl_val())
 			return 0;
+		if (storm_meter_in_use(acl_r)) {
+			print_string("acl: meter is in use by storm control\n");
+			return 0;
+		}
+		acl_meter_define(acl_r);
 		acl_ra = RTL837X_METER_BURST + ((uint16_t)acl_r << 2);
 		acl_rv = acl_num;
 		acl_reg();

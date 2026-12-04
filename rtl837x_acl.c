@@ -33,6 +33,9 @@ __xdata struct acl_act_entry acl_act;
 __xdata uint16_t acl_ctrl;
 __xdata uint16_t acl_unmatch_drop;
 __xdata uint8_t  acl_rule_tmpl[ACL_HW_RULES];
+__xdata uint8_t acl_action_meters[3];
+static __xdata uint8_t acl_rule_meters[ACL_RULES][3];
+static __xdata uint8_t acl_defined_meters[ACL_METERS / 8];
 __xdata uint8_t  acl_used[ACL_HW_RULES / 8];
 __xdata uint16_t acl_ra;
 __xdata uint32_t acl_rv;
@@ -344,6 +347,7 @@ void acl_match_begin(void) __banked
 	acl_in_pmask = 0;
 	acl_act.vlan = acl_act.fwd_qos = acl_act.misc = 0;
 	acl_ctrl = 0;
+	memset(acl_action_meters, 0, sizeof(acl_action_meters));
 }
 
 void acl_match_key(uint8_t ft) __banked __reentrant
@@ -401,6 +405,8 @@ found:
 
 	ACL_SET_USED(idx);
 	acl_rule_tmpl[idx] = tmpl;
+	if (idx < ACL_RULES)
+		memcpy(acl_rule_meters[idx], acl_action_meters, sizeof(acl_action_meters));
 	acl_ports_update();
 	return 0;
 }
@@ -419,6 +425,26 @@ void acl_unmatch_set(void) __banked
 {
 	acl_unmatch_drop &= ACL_PORTS;
 	acl_ports_update();
+}
+
+void acl_meter_define(uint8_t meter) __banked
+{
+	acl_defined_meters[meter >> 3] |= 1 << (meter & 7);
+}
+
+uint8_t acl_meter_in_use(uint8_t meter) __banked
+{
+	if (acl_defined_meters[meter >> 3] & (1 << (meter & 7)))
+		return 1;
+
+	for (uint8_t idx = 0; idx < ACL_RULES; idx++) {
+		if (!ACL_IS_USED(idx))
+			continue;
+		for (uint8_t pos = 0; pos < sizeof(acl_action_meters); pos++)
+			if (acl_rule_meters[idx][pos] == meter + 1)
+				return 1;
+	}
+	return 0;
 }
 
 void acl_poll(void) __banked

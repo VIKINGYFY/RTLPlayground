@@ -25,8 +25,13 @@ page of the web interface has a Storm control card to set them.
 Each port and type has an enable bit and a meter index, and each limit uses
 one of the 64 shared meters of the switch. RTLPlayground gives every port and
 type its own meter, index `24 + port * 4 + type`, so one port's storm does not
-eat into the limit of another. Storm control uses meters 24 to 63 and leaves
-0 to 23 to the ACL. The limit of a meter is in `RTL837X_METER_RATE + 4 *
+eat into the limit of another. Storm control uses meters 24 to 63. Use meters
+0 to 23 for ACL rules when running both features. Older ACL configurations
+can keep a higher meter number while its storm class is disabled. A command
+that would give both features the same meter reports an error and keeps the
+existing owner. To migrate a conflicting startup configuration, move the
+`acl meter` definition and its `police` references to a free ACL meter below
+24. The limit of a meter is in `RTL837X_METER_RATE + 4 *
 meter`, and bit `meter % 32` of `RTL837X_METER_MODE + 4 * (meter / 32)`
 selects pps instead of kbit/s.
 ```

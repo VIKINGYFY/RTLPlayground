@@ -3,6 +3,7 @@
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_storm.h"
+#include "rtl837x_acl.h"
 #include "machine.h"
 
 #pragma codeseg BANK3
@@ -22,11 +23,22 @@ static const __code uint8_t storm_midx[8][4] = {
 
 __code const char * __code const storm_names[STORM_TYPES] = { " bcast ", " mcast ", " ucast ", " umcast " };
 
-void storm_set(uint8_t port, __xdata uint8_t type, __xdata uint32_t rate, __xdata uint8_t pps) __banked
+uint8_t storm_meter_in_use(uint8_t meter) __banked
+{
+	if (meter < STORM_METER_BASE)
+		return 0;
+	meter -= STORM_METER_BASE;
+	return reg_bit_test(RTL837X_STORM_CTRL + ((meter & 3) << 2), meter >> 2);
+}
+
+uint8_t storm_set(uint8_t port, __xdata uint8_t type, __xdata uint32_t rate, __xdata uint8_t pps) __banked
 {
 	__xdata uint8_t idx = STORM_METER(port, type);
 	__xdata uint8_t row = (type << 1) | (port >= 5 ? 1 : 0);
 	__xdata uint8_t * __xdata r = (uint8_t *)&rate;
+
+	if (acl_meter_in_use(idx))
+		return 0;
 
 	sfr_data[0] = 0;
 	sfr_data[1] = r[2];
@@ -45,6 +57,7 @@ void storm_set(uint8_t port, __xdata uint8_t type, __xdata uint32_t rate, __xdat
 		reg_bit_set(RTL837X_METER_MODE + ((idx >> 5) << 2), idx & 0x1f);
 	else
 		reg_bit_clear(RTL837X_METER_MODE + ((idx >> 5) << 2), idx & 0x1f);
+	reg_bit_clear(RTL837X_METER_IFG + ((idx >> 5) << 2), idx & 0x1f);
 
 	sfr_data[0] = storm_midx[row][0];
 	sfr_data[1] = storm_midx[row][1];
@@ -53,6 +66,7 @@ void storm_set(uint8_t port, __xdata uint8_t type, __xdata uint32_t rate, __xdat
 	reg_write_m(RTL837X_STORM_MIDX + (row << 2));
 
 	reg_bit_set(RTL837X_STORM_CTRL + (type << 2), port);
+	return 1;
 }
 
 
