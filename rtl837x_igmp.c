@@ -168,7 +168,9 @@ static void router_changed(uint16_t vid)
 
 void igmp_tick(void) __banked
 {
-	__xdata uint16_t active = active_ports();
+	static __xdata uint16_t active;
+
+	active = active_ports();
 	for (__xdata uint8_t i = 0; i < IGMP_ROUTER_VLANS; i++) {
 		if (routers[i].vid) {
 			routers[i].ports = age_ports(routers[i].lifetime, active);
@@ -411,7 +413,8 @@ uint8_t igmp_packet_handler(void) __banked __reentrant
 {
 	static __xdata uint8_t port, ihl;
 	static __xdata uint16_t vid, length, header, active;
-	static __xdata uint8_t *ip, *body;
+	static __xdata uint8_t * __xdata ip;
+	static __xdata uint8_t * __xdata body;
 
 	if (uip_len < TRAP_RX_HDR_SIZE + 2)
 		goto drop;
