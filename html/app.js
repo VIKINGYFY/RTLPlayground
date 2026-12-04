@@ -2099,7 +2099,6 @@ function stpBuild(ports) {
             type: "number",
             min: "0",
             max: "200000000",
-            style: "width:9em",
             onchange: stpTouch
         }));
         var pr = [];

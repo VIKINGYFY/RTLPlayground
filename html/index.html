@@ -111,7 +111,8 @@ section.tab.act.grid2{display:grid}
 .scrollx+.actions+.small:not(:empty){margin-top:6px}
 .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:10px;align-items:end}
 .options label{display:grid;gap:4px}
-.options .in{width:100%}
+.options input.in{width:100%}
+.options select.in{justify-self:start}
 .mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
 .mirror-port .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -144,9 +145,7 @@ table.t tr:hover{background:var(--sel)}
 table.with-actions tr>:last-child{width:1%;text-align:right;white-space:nowrap}
 table.with-actions:not(:has(tbody td:last-child>*)) tr>:last-child{display:none}
 table.with-actions .actions{display:inline-flex;flex-wrap:nowrap;gap:6px}
-table.t select.in{width:100%;min-width:max-content}
 .rate-field{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
-table.t .rate-field select.in{width:auto}
 .row-info{display:inline-grid;place-items:center;width:var(--control-height);height:var(--control-height);color:var(--fg2)}
 button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
@@ -161,9 +160,14 @@ input.in,select.in,textarea.in{
 }
 input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--ac)}
 input.in.sm{width:7em}
+#ptable,#btable{--field-width:7.5rem}
+#l2-static-table,#wol-hosts{--field-width:10rem}
+#sctable{--field-width:5.75rem}
+table.t .in{width:var(--field-width,7rem);min-width:var(--field-width,7rem)}
+table.t select.in{width:max-content}
 label.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
 label.row span.lb{width:8em;flex:none;color:var(--fg2);font-size:13px}
-label.row>.lb+.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
+label.row>.lb+input.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
 .switch{position:relative;display:inline-block;width:34px;height:19px;flex:none}
 .switch input{opacity:0;width:0;height:0}
 .switch i{
