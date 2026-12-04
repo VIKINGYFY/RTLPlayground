@@ -475,6 +475,7 @@ var LANG = {
         fw_done_t: "Firmware updated",
         fw_done: "The switch verified the image and rebooted into it. The session was reset, so you will be asked to log in again.",
         fw_login: "Go to login",
+        fw_busy: "A firmware update is in progress.",
         fw_rebooting: "switch is rebooting...",
         fw_timeout: "switch has not come back after 150 s: check power / serial console",
         fw_toosmall: "Updates via HTTP are not supported on flash sizes < 1MB"
@@ -954,6 +955,7 @@ var LANG = {
         fw_done_t: "固件已升级",
         fw_done: "交换机已校验镜像并以新镜像重启。会话已重置，需要重新登录。",
         fw_login: "前往登录",
+        fw_busy: "正在更新固件。",
         fw_rebooting: "交换机正在重启...",
         fw_timeout: "150 秒后交换机仍未恢复: 请检查电源 / 串口控制台",
         fw_toosmall: "闪存容量小于 1MB 时，不支持通过 HTTP 更新"
@@ -1087,10 +1089,15 @@ i18nApply();
  * responses by closing, so the next request must wait for the previous
  * BODY, not just its headers. */
 var _q = Promise.resolve();
+var fwUpdating = false;
 
 function api(path, opts) {
     return new Promise(function(resolve, reject) {
         _q = _q.then(function() {
+            if (fwUpdating) {
+                reject(new Error(t("fw_busy")));
+                return;
+            }
             opts = opts || {};
             var ctl = ("AbortController" in window) ? new AbortController() : null;
             if (ctl) opts.signal = ctl.signal;
@@ -1100,7 +1107,7 @@ function api(path, opts) {
             return fetch(path, opts).then(function(r) {
                 if (r.status === 401) {
                     clearTimeout(to);
-                    location.href = "/login.html";
+                    if (!fwUpdating) location.href = "/login.html";
                     throw new Error("auth");
                 }
                 return r.text().then(function(body) {
@@ -4663,7 +4670,7 @@ $("fwfile").addEventListener("change", function() {
     });
 });
 $("fwup").addEventListener("click", function() {
-    if (!fwBuf) return;
+    if (!fwBuf || fwUpdating) return;
     confirmModal(t("fw_q"), (fwOther ? t("fw_other", {
         m: fwBoardName()
     }) + " " : "") + t("fw_d"), function() {
@@ -4678,6 +4685,8 @@ $("fwup").addEventListener("click", function() {
             pct = 0;
         prog.style.display = "";
         prog.value = 0;
+        fwUpdating = true;
+        $("fwfile").disabled = true;
         $("fwup").disabled = true;
 
         function settle(fn) {
@@ -4718,7 +4727,7 @@ $("fwup").addEventListener("click", function() {
                 } else {
                     var why = (xhr.responseText || "").trim().split("\n")[0];
                     st.textContent = "\u2715 " + t("fw_rejected") + " (HTTP " + xhr.status + (why ? ": " + why : "") + ")";
-                    $("fwup").disabled = false;
+                    fwRetry();
                 }
             })
         };
@@ -4726,16 +4735,23 @@ $("fwup").addEventListener("click", function() {
             settle(function() {
                 if (!sent) {
                     st.textContent = t("fw_lost");
-                    $("fwup").disabled = false;
+                    fwRetry();
                     return;
                 }
                 fwSettle(st, false);
             })
         };
         xhr.open("POST", "/upload");
-        xhr.send(form);
+        _q.then(function() { xhr.send(form); });
     });
 });
+
+function fwRetry() {
+    fwUpdating = false;
+    fwCheck();
+    $("fwup").disabled = !fwBuf || $("fwfile").disabled;
+}
+
 /* knownGood: the firmware answered 200, so an early reply only means the
  * reset is still pending. Without a verdict an early reply means no reboot
  * happened, i.e. the image was rejected. Raw fetch: a 401 from the fresh
@@ -4757,14 +4773,15 @@ function fwSettle(st, knownGood) {
             if (!down && waited <= 9000) {
                 if (!knownGood) {
                     st.textContent = "\u2715 " + t("fw_noreboot");
-                    $("fwup").disabled = false;
+                    fwRetry();
                     return;
                 }
                 waited += AUTO_REFRESH_MS;
                 setTimeout(probe, AUTO_REFRESH_MS);
                 return;
             }
-            st.textContent = t("fw_applied") + " \u2713";
+            st.replaceChildren(document.createTextNode(t("fw_applied") + " \u2713 "),
+                h("a", { href: "/login.html", text: t("fw_login") }));
             modal(t("fw_done_t"), h("p", {
                     text: t("fw_done")
                 }),
@@ -4782,7 +4799,7 @@ function fwSettle(st, knownGood) {
             st.textContent = t("fw_rebooting");
             if (waited > 150000) {
                 st.textContent = t("fw_timeout");
-                $("fwup").disabled = false;
+                fwRetry();
                 return;
             }
             setTimeout(probe, AUTO_REFRESH_MS);
@@ -4792,7 +4809,7 @@ function fwSettle(st, knownGood) {
 }
 function fwCheck() {
     var supported = /^\d+\s*MB$/i.test((S.info.flash_size || "").trim());
-    $("fwfile").disabled = !supported;
+    $("fwfile").disabled = fwUpdating || !supported;
     if (!supported) {
         $("fwinfo").innerHTML = '<span style="color:var(--bad)">\u2715 ' + t("fw_toosmall") + "</span>";
         $("fwup").disabled = true;
