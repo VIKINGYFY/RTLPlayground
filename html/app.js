@@ -1423,7 +1423,8 @@ $("nav-overlay").addEventListener("click", function() {
     $("burger").focus();
 });
 
-var IDLE_STOP_MS = 600000,
+var AUTO_REFRESH_MS = 3000,
+    IDLE_STOP_MS = 600000,
     lastInput = Date.now();
 ["mousemove", "mousedown", "keydown", "touchstart", "wheel"].forEach(function(ev) {
     addEventListener(ev, function() {
@@ -1433,9 +1434,8 @@ var IDLE_STOP_MS = 600000,
     });
 });
 
-function Poller(fn, ms) {
+function Poller(fn) {
     this.fn = fn;
-    this.ms = ms;
     this.on = false;
     this.t = null
 }
@@ -1457,7 +1457,7 @@ Poller.prototype.tick = function(gen) {
     run.then(function() {
         if (self.on && gen === self.gen) self.t = setTimeout(function() {
             self.tick(gen)
-        }, self.ms);
+        }, AUTO_REFRESH_MS);
     });
 };
 
@@ -1508,7 +1508,7 @@ function pollStatus() {
     }).finally(function() { statusRequest = null; });
     return statusRequest;
 }
-var statusPoller = new Poller(pollStatus, 2500);
+var statusPoller = new Poller(pollStatus);
 statusPoller.start();
 
 function needPorts(fn) {
@@ -1776,7 +1776,7 @@ function pollInfo() {
     return infoRequest;
 }
 
-var clockPoller = new Poller(pollInfo, 10000),
+var clockPoller = new Poller(pollInfo),
     clockTimer;
 function startClock() {
     clockPoller.start();
@@ -2164,8 +2164,10 @@ function stpCnt(c) {
     });
 }
 
+var stpRequest;
 function stpLoad() {
-    return getJSON("/stp.json").then(function(s) {
+    if (stpRequest) return stpRequest;
+    stpRequest = getJSON("/stp.json").then(function(s) {
         s.ports.forEach(stpEnt);
         s.ports.sort(function(a, b) {
             return (a.lag - b.lag) || (a.p - b.p)
@@ -2231,7 +2233,8 @@ function stpLoad() {
             $("stpp" + p).value = v.p2p;
         });
         if ($("stpcntd").open) return getJSON("/stpcnt.json").then(stpCnt);
-    }).catch(function() {});
+    }).catch(function() {}).finally(function() { stpRequest = null; });
+    return stpRequest;
 }
 
 function stpApplyPort(p) {
@@ -2310,7 +2313,7 @@ $("stpen").addEventListener("change", function() {
 $("stpcntd").addEventListener("toggle", function() {
     if (this.open) stpLoad()
 });
-var stpPoller = new Poller(stpLoad, 3000);
+var stpPoller = new Poller(stpLoad);
 tabHooks.stp = {
     enter: function() {
         stpPoller.start()
@@ -2432,10 +2435,12 @@ function showCounters(port) {
     }
     nz.addEventListener("change", load);
     if (ctrPoll) ctrPoll.stop();
-    ctrPoll = new Poller(function() {
-        return auto.checked ? load() : Promise.resolve()
-    }, 2500);
-    ctrPoll.start();
+    var poller = new Poller(load);
+    ctrPoll = poller;
+    auto.addEventListener("change", function() {
+        if (auto.checked) poller.start();
+        else poller.stop();
+    });
     load();
     modal(t("c_port") + " " + port + ": " + t("st_counters"), body,
         [h("button", {
@@ -3521,12 +3526,11 @@ function lagApply(g) {
     if (nh) cmds.push(hcmd);
     postCmds(cmds).then(lagLoad).catch(function() {});
 }
-var lagPoller = new Poller(function() {
-    return lagLoad().catch(function() {})
-}, 3000);
+var lagPoller = new Poller(lagLoad);
 tabHooks.lag = {
     enter: function() {
         needPorts(function() {
+            if (curTab !== "lag") return;
             buildLag();
             lagPoller.start()
         })
@@ -3606,9 +3610,7 @@ function eeeLoad() {
         });
     });
 }
-var eeePoller = new Poller(function() {
-    return eeeLoad()
-}, 4000);
+var eeePoller = new Poller(eeeLoad);
 tabHooks.eee = {
     enter: function() {
         eeePoller.start()
@@ -4717,7 +4719,7 @@ $("fwup").addEventListener("click", function() {
  * happened, i.e. the image was rejected. Raw fetch: a 401 from the fresh
  * boot still counts as "the switch is back". */
 function fwSettle(st, knownGood) {
-    var waited = 3,
+    var waited = AUTO_REFRESH_MS,
         down = false;
 
     function probe() {
@@ -4730,14 +4732,14 @@ function fwSettle(st, knownGood) {
             cache: "no-store"
         }).then(function() {
             clearTimeout(to);
-            if (!down && waited <= 9) {
+            if (!down && waited <= 9000) {
                 if (!knownGood) {
                     st.textContent = "\u2715 " + t("fw_noreboot");
                     $("fwup").disabled = false;
                     return;
                 }
-                waited += 3;
-                setTimeout(probe, 3000);
+                waited += AUTO_REFRESH_MS;
+                setTimeout(probe, AUTO_REFRESH_MS);
                 return;
             }
             st.textContent = t("fw_applied") + " \u2713";
@@ -4754,17 +4756,17 @@ function fwSettle(st, knownGood) {
         }, function() {
             clearTimeout(to);
             down = true;
-            waited += 3;
+            waited += AUTO_REFRESH_MS;
             st.textContent = t("fw_rebooting");
-            if (waited > 150) {
+            if (waited > 150000) {
                 st.textContent = t("fw_timeout");
                 $("fwup").disabled = false;
                 return;
             }
-            setTimeout(probe, 3000);
+            setTimeout(probe, AUTO_REFRESH_MS);
         });
     }
-    setTimeout(probe, 3000);
+    setTimeout(probe, AUTO_REFRESH_MS);
 }
 function fwCheck() {
     var supported = /^\d+\s*MB$/i.test((S.info.flash_size || "").trim());
@@ -4916,7 +4918,8 @@ function wolLoad() {
     });
 }
 
-var pingTimer, pingGeneration = 0, pingActive = false, pingRequest = false;
+var pingPoller = new Poller(pingRefresh),
+    pingGeneration = 0, pingActive = false, pingRequest = false;
 var pingLabels = ["ping_idle", "ping_resolving", "ping_running", "ping_done",
     "ping_stopped", "ping_dns_failed", "ping_unreachable"];
 
@@ -4926,9 +4929,8 @@ function pingButtons() {
 }
 
 function pingRefresh() {
-    clearTimeout(pingTimer);
     var generation = ++pingGeneration;
-    getJSON("/ping.json").then(function(result) {
+    return getJSON("/ping.json").then(function(result) {
         if (generation !== pingGeneration) return;
         pingActive = result.status === 1 || result.status === 2;
         $("ping-status").textContent = t(pingLabels[result.status]);
@@ -4940,17 +4942,16 @@ function pingRefresh() {
             $("ping-" + key).textContent = result.received ? result[key] + " ms" : "—";
         });
         pingButtons();
-        if (pingActive) pingTimer = setTimeout(pingRefresh, 1000);
+        if (!pingActive) pingPoller.stop();
     }).catch(function() {
         if (generation !== pingGeneration) return;
         $("ping-status").textContent = t("ping_read_failed");
-        pingTimer = setTimeout(pingRefresh, 2000);
     });
 }
 
 function pingCommand(cmd) {
     if (pingRequest) return;
-    clearTimeout(pingTimer);
+    pingPoller.stop();
     ++pingGeneration;
     pingRequest = true;
     pingButtons();
@@ -4959,7 +4960,7 @@ function pingCommand(cmd) {
     }).then(function() {
         pingRequest = false;
         pingButtons();
-        if (curTab === "tools") pingRefresh();
+        if (curTab === "tools") pingPoller.start();
     });
 }
 
@@ -4981,13 +4982,13 @@ $("ping-form").addEventListener("submit", function(event) {
 });
 
 $("ping-stop").addEventListener("click", function() { pingCommand("ping stop"); });
-var cableTimer, cableGeneration = 0, cableRequest = false;
+var cablePoller = new Poller(cableRefresh),
+    cableGeneration = 0, cableRequest = false;
 var cableLabels = ["cable_unknown", "cable_ok", "cable_open", "cable_short", "cable_cross", "cable_mismatch"];
 
 function cableRefresh() {
-    clearTimeout(cableTimer);
     var generation = ++cableGeneration;
-    getJSON("/cabletest.json").then(function(result) {
+    return getJSON("/cabletest.json").then(function(result) {
         if (generation !== cableGeneration) return;
         var select = $("cable-port"), selected = Number(select.value);
         var running = result.state === "running";
@@ -5009,13 +5010,12 @@ function cableRefresh() {
                 h("td", {text: pair.distance_dm === null ? "—" : (pair.distance_dm / 10).toFixed(1) + " m"})
             ]));
         });
-        if (running) cableTimer = setTimeout(cableRefresh, 750);
+        if (!running) cablePoller.stop();
     }).catch(function() {
         if (generation !== cableGeneration) return;
         $("cable-status").textContent = t("cable_read_error");
         $("cable-port").disabled = $("cable-start").disabled = true;
         $("cable-results").hidden = true;
-        cableTimer = setTimeout(cableRefresh, 2000);
     });
 }
 
@@ -5024,7 +5024,7 @@ $("cable-start").addEventListener("click", function() {
     if (!Number.isInteger(port) || port < 1 || cableRequest) return;
     confirmModal(t("nav_cabletest"), t("cable_confirm"), function() {
         cableRequest = true;
-        clearTimeout(cableTimer);
+        cablePoller.stop();
         ++cableGeneration;
         $("cable-port").disabled = $("cable-start").disabled = true;
         $("cable-results").hidden = true;
@@ -5033,19 +5033,19 @@ $("cable-start").addEventListener("click", function() {
             toast(error.message, "err");
         }).then(function() {
             cableRequest = false;
-            if (curTab === "tools") cableRefresh();
+            if (curTab === "tools") cablePoller.start();
         });
     });
 });
 tabHooks.tools = {
     enter: function() {
         wolLoad();
-        pingRefresh();
-        cableRefresh();
+        pingPoller.start();
+        cablePoller.start();
     },
     leave: function() {
-        clearTimeout(pingTimer);
-        clearTimeout(cableTimer);
+        pingPoller.stop();
+        cablePoller.stop();
         ++pingGeneration;
         ++cableGeneration;
     }
