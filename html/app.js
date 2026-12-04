@@ -337,7 +337,6 @@ var LANG = {
         e_enable: "Enable",
         e_note: "Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.",
         e_idle: "idle",
-        e_na: "n/a",
         bw_title: "Bandwidth limits",
         bw_h: "Mbit/s, 0.016-10000",
         bw_in: "Ingress limit",
@@ -817,7 +816,6 @@ var LANG = {
         e_enable: "启用",
         e_note: "按速率显示本端/链路伙伴的通告标志: 100M、1G、2.5G。SFP 端口不支持 EEE。",
         e_idle: "空闲",
-        e_na: "n/a",
         bw_title: "带宽限制",
         bw_h: "Mbit/s，0.016-10000",
         bw_in: "入方向限速",
@@ -3287,29 +3285,29 @@ function isoTh(row, txt, attrs) {
 function buildIso() {
     var tb = $("isotbl");
     if (tb.tBodies[0].rows.length) return;
+    var destinations = S.n + 1;
+    tb.insertBefore(h("colgroup"), tb.tHead);
+    tb.insertBefore(h("colgroup", { span: destinations }), tb.tHead);
     var h1 = tb.tHead.insertRow(),
         h2 = tb.tHead.insertRow();
     isoTh(h1, t("iso_from"), {
+        scope: "col",
         rowspan: "2"
     });
     isoTh(h1, t("iso_to"), {
-        colspan: String(S.n),
-        style: "text-align:center"
+        scope: "colgroup",
+        colspan: destinations
     });
-    isoTh(h1, "CPU", {
-        rowspan: "2"
-    });
-    for (var c = 1; c <= S.n; c++) isoTh(h2, String(c), {
-        style: "text-align:center"
-    });
+    for (var c = 1; c <= destinations; c++)
+        isoTh(h2, c === destinations ? "CPU" : String(c), { scope: "col" });
     for (var r = 1; r <= S.n; r++) {
         var tr = tb.tBodies[0].insertRow();
         isoTh(tr, String(r), {
-            id: "isoh" + r
+            id: "isoh" + r,
+            scope: "row"
         });
-        for (c = 1; c <= S.n + 1; c++) {
+        for (c = 1; c <= destinations; c++) {
             var td = tr.insertCell();
-            td.style.textAlign = "center";
             if (r === c) {
                 td.className = "mut";
                 td.textContent = "\u2022";
@@ -3587,8 +3585,7 @@ function eeeLoad() {
             var tr = tb.insertRow();
             tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
             if (p.isSFP) {
-                for (var c = 0; c < 3; c++) tr.insertCell().textContent = "-";
-                tr.insertCell().textContent = t("e_na");
+                for (var c = 0; c < 4; c++) tr.insertCell().textContent = "-";
                 return;
             }
             tr.insertCell().textContent = p.advertised.join(", ");
