@@ -160,6 +160,7 @@ input.in,select.in,textarea.in{
 }
 :is(input.in,select.in,textarea.in,textarea.cfg):focus{border-color:var(--ac);outline:none}
 input.in.sm{width:7em}
+.match-select-width select.in{width:var(--select-width,auto)}
 #ptable,#btable{--field-width:7.5rem}
 #l2-static-table,#wol-hosts{--field-width:10rem}
 #sctable{--field-width:5.75rem}
@@ -365,7 +366,7 @@ applyTheme();
     </section>
 
     <section class="tab" id="tab-stp">
-      <div class="card"><h2><span data-i18n="stp_title">Spanning tree</span> <span class="hint" data-i18n="stp_h">RSTP, 802.1w</span></h2>
+      <div class="card match-select-width"><h2><span data-i18n="stp_title">Spanning tree</span> <span class="hint" data-i18n="stp_h">RSTP, 802.1w</span></h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
@@ -565,7 +566,7 @@ applyTheme();
             <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
         </div>
-        <div class="card" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
+        <div class="card match-select-width" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
             <span class="switch"><input type="checkbox" id="sy-ntp"><i></i></span></label>
           <label class="row"><span class="lb" data-i18n="sy_ntpsrv">NTP server</span><input class="in" id="sy-ntpsrv" maxlength="47" data-i18n-p="sy_ntpsrv_p"></label>
@@ -594,7 +595,7 @@ applyTheme();
             <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
           </div>
         </div>
-        <div class="card"><h2 data-i18n="sy_display">Display</h2>
+        <div class="card match-select-width"><h2 data-i18n="sy_display">Display</h2>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
             <select class="in" id="langSel">
               <option value="en">English</option>
@@ -639,7 +640,7 @@ applyTheme();
       </div>
     </section>
     <section class="tab grid2" id="tab-dhcp">
-      <div class="card"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
+      <div class="card match-select-width"><h2 data-i18n="nav_dhcp-server">DHCP Server</h2>
         <fieldset id="dhcpd-controls" disabled style="border:0;padding:0;min-width:0">
           <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
             <span class="switch"><input type="checkbox" id="dhcpd-on"><i></i></span></label>

@@ -1088,6 +1088,27 @@ $("langSel").addEventListener("change", function() {
 });
 i18nApply();
 
+document.querySelectorAll(".match-select-width").forEach(function(card) {
+    var selects = Array.from(card.querySelectorAll("select.in"));
+    function resizeSelects() {
+        if (!card.clientWidth) return;
+        card.style.removeProperty("--select-width");
+        var width = Math.ceil(Math.max(...selects.map(function(select) {
+            return select.getBoundingClientRect().width;
+        })));
+        card.style.setProperty("--select-width", width + "px");
+    }
+    new ResizeObserver(function() {
+        requestAnimationFrame(resizeSelects);
+    }).observe(card);
+    var optionChanges = new MutationObserver(resizeSelects);
+    selects.forEach(function(select) {
+        optionChanges.observe(select, {
+            childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["label"]
+        });
+    });
+});
+
 /* The firmware shares one output buffer across connections and delimits
  * responses by closing, so the next request must wait for the previous
  * BODY, not just its headers. */
