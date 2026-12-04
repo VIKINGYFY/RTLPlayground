@@ -89,6 +89,10 @@ var LANG = {
         nav_lldp: "LLDP",
         hdr_dirty: "unsaved changes",
         hdr_dirty_t: "Running config differs from startup config",
+        changes_reboot: "Discard and reboot",
+        changes_note: "Discarding these changes reboots the switch and reloads the startup configuration. The connection will be interrupted briefly.",
+        changes_empty: "No pending configuration commands were found.",
+        changes_updated: "The pending changes were updated. Review them before discarding.",
         hdr_save: "Save to flash",
         hdr_save_t: "Persist running configuration to flash",
         th_auto: "System",
@@ -431,6 +435,7 @@ var LANG = {
         sy_reboot_q: "Reboot the switch?",
         sy_reboot_d: "There are UNSAVED changes and they will be lost. Save to flash first if you want to keep them.",
         sy_rebooting: "Rebooting, reconnect in about 20 s",
+        sy_reboot_failed: "The reboot request failed (HTTP {n}).",
         sy_factory_q: "Restore factory settings?",
         sy_factory_d: "This replaces the startup configuration with the firmware defaults and reboots the switch. Its management address and password may change.",
         sy_factory_resetting: "Restoring factory settings and rebooting",
@@ -568,6 +573,10 @@ var LANG = {
         nav_lldp: "LLDP",
         hdr_dirty: "未保存的更改",
         hdr_dirty_t: "运行配置与启动配置不同",
+        changes_reboot: "丢弃并重启",
+        changes_note: "丢弃更改会重启交换机并重新加载启动配置，连接将短暂中断。",
+        changes_empty: "未找到待保存的配置命令。",
+        changes_updated: "待保存的更改已更新，请核对后再丢弃。",
         hdr_save: "保存到 Flash",
         hdr_save_t: "将运行配置写入 Flash",
         th_auto: "跟随系统",
@@ -910,6 +919,7 @@ var LANG = {
         sy_reboot_q: "重启交换机?",
         sy_reboot_d: "存在未保存的更改，重启后将丢失。如需保留请先保存到 Flash。",
         sy_rebooting: "正在重启，约 20 秒后重新连接",
+        sy_reboot_failed: "重启请求失败（HTTP {n}）。",
         sy_factory_q: "恢复出厂设置？",
         sy_factory_d: "交换机将用固件内置的出厂设置覆盖启动配置并重启，管理地址和密码可能变化。",
         sy_factory_resetting: "正在恢复出厂设置并重启",
@@ -4200,10 +4210,16 @@ function sysConsole() {
     });
     $("sy-cmd").value = "";
 }
+function rebootSwitch() {
+    return api("/reset").then(function(response) {
+        if (!response.ok) throw new Error(t("sy_reboot_failed", { n: response.status }));
+        toast(t("sy_rebooting"), "ok");
+    });
+}
+
 $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
-        api("/reset").catch(function() {});
-        toast(t("sy_rebooting"), "ok");
+        rebootSwitch().catch(function(error) { toast(error.message, "err"); });
     });
 });
 
@@ -4563,6 +4579,58 @@ function cfgText(txt) {
     return txt && txt.slice(-1) !== "\n" ? txt + "\n" : txt;
 }
 
+function readPendingChanges() {
+    return getText("/cmd_log").then(configLog);
+}
+
+function showPendingChanges(log) {
+    var body = h("div", null, [h("p", {
+        class: "small mut",
+        text: t(log ? "changes_note" : "changes_empty")
+    })]);
+    if (log) body.appendChild(h("pre", {
+        class: "cfg",
+        style: "margin-top:10px",
+        text: log.replace(/^passwd\s+.*$/gm, "passwd ••••")
+    }));
+    var discard = h("button", {
+        class: "ctl danger",
+        text: t("changes_reboot"),
+        onclick: function() {
+            discard.disabled = true;
+            readPendingChanges().then(function(latest) {
+                if (!discard.isConnected || !$("mback").classList.contains("show")) return;
+                if (latest !== log) {
+                    showPendingChanges(latest);
+                    toast(t("changes_updated"), "warn");
+                    return;
+                }
+                return rebootSwitch().then(closeModal);
+            }).catch(function(error) {
+                toast(error.message, "err");
+            }).finally(function() {
+                discard.disabled = !log;
+            });
+        }
+    });
+    discard.disabled = !log;
+    modal(t("hdr_dirty"), body, [h("button", {
+        class: "ctl",
+        text: t("c_close"),
+        onclick: closeModal
+    }), discard]);
+}
+
+$("dirty").addEventListener("click", function() {
+    var button = this;
+    button.disabled = true;
+    readPendingChanges().then(showPendingChanges).catch(function(error) {
+        toast(error.message, "err");
+    }).finally(function() {
+        button.disabled = false;
+    });
+});
+
 function doWriteConfig(txt, savedLog) {
     var form = new FormData();
     form.append("configuration", new Blob([txt], {
@@ -4581,8 +4649,8 @@ function doWriteConfig(txt, savedLog) {
         back = back.replace(/\0[\s\S]*$/, "").replace(/\r\n/g, "\n");
         if (back !== txt) throw new Error(t("cw_verify_fail"));
         if (savedLog === undefined) return true;
-        return getText("/cmd_log").then(function(log) {
-            if (configLog(log) !== savedLog) return false;
+        return readPendingChanges().then(function(log) {
+            if (log !== savedLog) return false;
             return api("/cmd_log_clear").then(function(response) {
                 return response.ok;
             });
@@ -4603,12 +4671,12 @@ $("saveBtn").addEventListener("click", function() {
     toast(t("cw_collect"));
     Promise.all([
         getText("/config"),
-        getText("/cmd_log"),
+        readPendingChanges(),
     ]).then(function(r) {
         var cur = r[0].replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(l) {
             return l.trim().replace(/\s+/g, " ")
         }).filter(Boolean);
-        var savedLog = configLog(r[1]);
+        var savedLog = r[1];
         var merged = mergeConf(cur, [savedLog]);
         writeConfig(merged.join("\n"), t("cw_save_title"), savedLog);
     }).catch(function(e) {
@@ -5103,7 +5171,7 @@ window.addEventListener("hashchange", function() {
 (function() {
     pollInfo().catch(function() {});
     showTab(tabFromHash());
-    getText("/cmd_log").then(function(x) {
-        if (configLog(x)) setDirty(true);
+    readPendingChanges().then(function(log) {
+        if (log) setDirty(true);
     }).catch(function() {});
 })();

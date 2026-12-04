@@ -66,9 +66,11 @@ a{color:var(--ac);text-decoration:none}
 #ttitle{font-size:16px;font-weight:650;min-width:120px}
 #dirty{
   display:none;font-size:12px;font-weight:600;color:var(--warn);
-  border:1px solid var(--warn);border-radius:20px;padding:2px 10px;
+  background:transparent;border:1px solid var(--warn);border-radius:20px;padding:2px 10px;
 }
 #dirty.show{display:inline-block}
+#dirty:not(:disabled){cursor:pointer}
+#dirty:hover:not(:disabled){background:var(--sel);text-decoration:underline}
 select.ctl,button.ctl{
   background:var(--panel2);border:1px solid var(--bd);border-radius:7px;
   padding:5px 9px;min-height:var(--control-height);cursor:pointer;font-size:13px;white-space:nowrap;
@@ -315,7 +317,7 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
 
     <span id="ttitle"></span>
     <div id="strip"></div>
-    <span id="dirty" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">unsaved changes</span>
+    <button type="button" id="dirty" aria-haspopup="dialog" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">unsaved changes</button>
     <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
   </header>
 
