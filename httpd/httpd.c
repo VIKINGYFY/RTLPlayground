@@ -74,6 +74,8 @@ __xdata uint16_t short_parsed;
 __xdata uint8_t postbody_endpoint;
 static __xdata struct timer postbody_timer;
 
+enum reset_action { RESET_REBOOT = 1, RESET_FACTORY };
+
 __xdata char passwd[21];
 // Up to four logins at once, see sessions.c
 __xdata uint8_t authenticated;
@@ -461,7 +463,7 @@ uint8_t stream_upload(void)
 						"Content-Type: text/plain\r\n\r\n"
 						"OK: checksum verified, rebooting\n");
 					// Reset once the response is fully ACKed
-					s->fw_reset_pending = 1;
+					s->reset_pending = RESET_REBOOT;
 				} else {
 					print_string("Checksum incorrect! Aborting.\n");
 					slen = strtox(outbuf, "HTTP/1.1 400 Bad Request\r\nContent-Length: 33\r\n"
@@ -759,8 +761,23 @@ void handle_post(uint16_t body_off)
 		boundary[0] =NUL;
 		p = scan_header(p);
 		dbg_string("Boundary: >"); dbg_string_x(boundary); dbg_string("<\n");
-		if (!*p || !content_type) {
+		if (!*p) {
 			dbg_string("Bad Request!\n");
+			send_bad_request();
+			return;
+		}
+		if (!strcmp(request_path, "factory-reset")) {
+			if (!authenticated) {
+				send_unauthorized();
+			} else if (content_length || body_off != uip_len) {
+				send_bad_request();
+			} else {
+				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+				s->reset_pending = RESET_FACTORY;
+			}
+			return;
+		}
+		if (!content_type) {
 			send_bad_request();
 			return;
 		}
@@ -855,6 +872,14 @@ static void tx_send(uint16_t len)
 	uip_send(outbuf + o_idx, len);
 }
 
+static void complete_reset(__xdata struct httpd_state *s)
+{
+	uint8_t action = s->reset_pending;
+	s->reset_pending = 0;
+	if (action == RESET_FACTORY)
+		flash_default_config();
+	reset_chip();
+}
 
 void httpd_appcall(void)
 {
@@ -870,14 +895,14 @@ void httpd_appcall(void)
 	if(uip_connected()) {
 		dbg_string("Connected...\n");
 		s->tstate = TSTATE_NONE;
-		s->fw_reset_pending = 0; // explicitly initialize reused XDATA appstate
+		s->reset_pending = 0; // explicitly initialize reused XDATA appstate
 		if (uip_newdata())
 			goto newdata;
 	} else if (uip_closed()) {
 		dbg_string("Connection closed\n");
 		s->tstate = TSTATE_CLOSED;
-		if (s->fw_reset_pending && uip_acked())
-			reset_chip();
+		if (s->reset_pending && uip_acked() && slen == sent_len)
+			complete_reset(s);
 	} else if (uip_aborted() || uip_timedout()) {
 		dbg_string("Connection aborted\n");
 		uip_close();
@@ -926,11 +951,9 @@ void httpd_appcall(void)
 			cont_len -= slen;
 			cont_addr += slen;
 			s->tstate = TSTATE_TX;
-		} else if (s->fw_reset_pending) {
-			// The upload verdict has been fully ACKed by the client;
-			// now it is safe to reset and apply the staged image
-			print_string("Resetting to apply update\n");
-			reset_chip();
+		} else if (s->reset_pending) {
+			// The client has acknowledged the complete response.
+			complete_reset(s);
 		}
 	} else if (uip_newdata() && s->tstate == TSTATE_POST) {
 		if (config_upload || uip_len <= max_upload) {
@@ -1068,7 +1091,7 @@ newdata:
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
 			} else if (is_word(q, "/reset")) {
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n");
-				s->fw_reset_pending = 1;
+				s->reset_pending = RESET_REBOOT;
 			} else {
 				send_not_found();
 			}

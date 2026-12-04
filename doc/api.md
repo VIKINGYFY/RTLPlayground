@@ -24,6 +24,13 @@ The following endpoints are supported:
 
 
 
+## Factory reset
+
+Send an authenticated `POST /factory-reset` with an empty body. The switch
+replies with `200 OK` and an empty body. After the client acknowledges the
+response, the switch restores the firmware's default startup configuration
+and reboots.
+
 ## bandwidth
 ```json
 [

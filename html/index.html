@@ -294,7 +294,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
     <span id="brandname">Switch</span>
   </div>
   <ul id="navlist"></ul>
-  <div id="navfoot"><span id="fver"></span></div>
+  <div id="navfoot">
+    <div>RTLPlayground</div>
+    <div id="fver"></div>
+  </div>
 </nav>
 
 <button id="nav-overlay" type="button"
@@ -597,7 +600,10 @@ button.danger{background:var(--bad);color:#fff;border-color:transparent}
         </div>
       </div>
       <div class="card dangerzone" style="margin-top:16px"><h2 data-i18n="sy_maint">Maintenance</h2>
-        <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+        <div class="actions">
+          <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
+          <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>
+        </div>
       </div>
       <div class="card" id="firmware-update"><h2 data-i18n="fw_title">Firmware update</h2>
         <p class="small mut" style="margin-bottom:12px" data-i18n="fw_intro">Upload an RTLPlayground image (512 KiB .bin). The image is staged to flash and CRC-checked; on success the switch reboots itself, re-verifies the image and applies it. The startup configuration is preserved.</p>

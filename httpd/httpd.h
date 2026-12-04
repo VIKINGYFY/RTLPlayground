@@ -12,7 +12,7 @@
    for each TCP connection. */
 typedef struct httpd_state {
    uint8_t tstate;
-   uint8_t fw_reset_pending;
+   uint8_t reset_pending;
 } uip_tcp_appstate_t;
 
 /* Finally we define the application function to be called by uIP. */

@@ -386,6 +386,7 @@ var LANG = {
         sy_unknown_note: "Unknown lines are highlighted before writing.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
+        sy_factory_reset: "Restore factory settings",
         sy_lang: "Language",
         sy_ip_err: "Invalid IP / netmask / gateway",
         sy_host_err: "Hostname: 1-23 printable characters, no spaces or quotes",
@@ -429,6 +430,10 @@ var LANG = {
         sy_reboot_q: "Reboot the switch?",
         sy_reboot_d: "There are UNSAVED changes and they will be lost. Save to flash first if you want to keep them.",
         sy_rebooting: "Rebooting, reconnect in about 20 s",
+        sy_factory_q: "Restore factory settings?",
+        sy_factory_d: "This replaces the startup configuration with the firmware defaults and reboots the switch. Its management address and password may change.",
+        sy_factory_resetting: "Restoring factory settings and rebooting",
+        sy_factory_failed: "The switch did not confirm the factory reset",
         sy_bytes: "bytes",
         cw_title: "Write this startup configuration?",
         cw_save_title: "Save running configuration to flash?",
@@ -857,6 +862,7 @@ var LANG = {
         sy_unknown_note: "未知行会在写入前高亮显示。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
+        sy_factory_reset: "恢复出厂设置",
         sy_lang: "语言",
         sy_ip_err: "IP / 子网掩码 / 网关无效",
         sy_host_err: "主机名: 1-23 个可打印字符，不能包含空格或引号",
@@ -900,6 +906,10 @@ var LANG = {
         sy_reboot_q: "重启交换机?",
         sy_reboot_d: "存在未保存的更改，重启后将丢失。如需保留请先保存到 Flash。",
         sy_rebooting: "正在重启，约 20 秒后重新连接",
+        sy_factory_q: "恢复出厂设置？",
+        sy_factory_d: "交换机将用固件内置的出厂设置覆盖启动配置并重启，管理地址和密码可能变化。",
+        sy_factory_resetting: "正在恢复出厂设置并重启",
+        sy_factory_failed: "未收到交换机的恢复出厂确认",
         sy_bytes: "字节",
         cw_title: "写入此启动配置?",
         cw_save_title: "将运行配置保存到 Flash?",
@@ -1504,13 +1514,6 @@ function needPorts(fn) {
     pollStatus().then(fn).catch(function() {});
 }
 
-function fmtPps(v) {
-    if (v == null) return "-";
-    if (v >= 1e6) return (v / 1e6).toFixed(1) + " M";
-    if (v >= 1e3) return (v / 1e3).toFixed(1) + " k";
-    return Math.round(v);
-}
-
 function portLabel(p) {
     return p.name ? p.port + " " + p.name : String(p.port)
 }
@@ -1726,7 +1729,7 @@ function renderInfo() {
             localStorage.setItem("rtl_host", S.info.hostname);
         } catch (e) {}
     }
-    if (S.info.sw_ver) $("fver").textContent = "RTLPlayground " + S.info.sw_ver;
+    if (S.info.sw_ver) $("fver").textContent = S.info.sw_ver;
 }
 
 var infoRequest;
@@ -1777,10 +1780,10 @@ function dashStatus() {
         r.cells[0].textContent = portLabel(p);
         r.cells[1].innerHTML = linkBadge(p);
         r.cells[2].textContent = rangeStr(dashVlans[p.port] || []);
-        r.cells[3].textContent = rt ? fmtPps(rt.tx) : "-";
+        r.cells[3].textContent = rt ? Math.round(rt.tx) : "-";
         r.cells[4].textContent = BigInt(p.txG).toString();
         r.cells[5].textContent = BigInt(p.txB).toString();
-        r.cells[6].textContent = rt ? fmtPps(rt.rx) : "-";
+        r.cells[6].textContent = rt ? Math.round(rt.rx) : "-";
         r.cells[7].textContent = BigInt(p.rxG).toString();
         r.cells[8].textContent = BigInt(p.rxB).toString();
     });
@@ -4138,6 +4141,20 @@ $("sy-reboot").addEventListener("click", function() {
     confirmModal(t("sy_reboot_q"), S.dirty ? t("sy_reboot_d") : "", function() {
         api("/reset").catch(function() {});
         toast(t("sy_rebooting"), "ok");
+    });
+});
+
+$("sy-factory-reset").addEventListener("click", function() {
+    var button = this;
+    confirmModal(t("sy_factory_q"), t("sy_factory_d"), function() {
+        button.disabled = true;
+        api("/factory-reset", {method: "POST"}).then(function(r) {
+            if (!r.ok) throw new Error(t("sy_factory_failed"));
+            toast(t("sy_factory_resetting"), "ok");
+        }).catch(function() {
+            button.disabled = false;
+            toast(t("sy_factory_failed"), "err");
+        });
     });
 });
 

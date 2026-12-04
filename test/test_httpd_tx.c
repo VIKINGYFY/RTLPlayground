@@ -137,7 +137,9 @@ void flash_write_bytes(uint8_t *ptr)
 const char *get_flash_size_str(void) { return "512 kB"; }
 void crc16_bank1(uint8_t *v) { (void)v; }
 static unsigned reset_calls;
+static unsigned factory_reset_calls;
 void reset_chip(void) { reset_calls++; }
+void flash_default_config(void) { factory_reset_calls++; }
 void delay(uint16_t t) { (void)t; }
 void write_char(char c) { (void)c; }
 void write_char_no_syslog(char c) { (void)c; }
@@ -805,11 +807,11 @@ static void scenario_upload_reset_owner(void)
 	reset_calls = 0;
 	for (unsigned state = 0; state <= 0xff; state++) {
 		uip_conn->appstate.tstate = state;
-		uip_conn->appstate.fw_reset_pending = 0xaa;
+		uip_conn->appstate.reset_pending = 0xaa;
 		uip_flags = UIP_CONNECTED;
 		httpd_appcall();
 		if (uip_conn->appstate.tstate != TSTATE_NONE
-		    || uip_conn->appstate.fw_reset_pending != 0)
+		    || uip_conn->appstate.reset_pending != 0)
 			initialized = 0;
 	}
 	CHECK(initialized, "connect initializes both fields for every stale state");
@@ -825,7 +827,7 @@ static void scenario_upload_reset_owner(void)
 	upload_settings.bptr = 0;
 	upload_settings.plen = 1;
 	stream_upload();
-	CHECK(uip_conn->appstate.fw_reset_pending == 1,
+	CHECK(uip_conn->appstate.reset_pending == 1,
 	      "verified upload records reset intent in its slot");
 
 	uip_conn->appstate.tstate = TSTATE_TX;
@@ -845,11 +847,11 @@ static void scenario_upload_reset_owner(void)
 	/* No verdict ACK: a later connection reuses the same slot. */
 	reset_calls = 0;
 	uip_conn->appstate.tstate = TSTATE_TX;
-	uip_conn->appstate.fw_reset_pending = 1;
+	uip_conn->appstate.reset_pending = 1;
 	uip_flags = UIP_CONNECTED;
 	httpd_appcall();
 	CHECK(uip_conn->appstate.tstate == TSTATE_NONE
-	      && uip_conn->appstate.fw_reset_pending == 0,
+	      && uip_conn->appstate.reset_pending == 0,
 	      "slot reuse clears an unacknowledged upload's reset intent");
 	uip_appdata = get;
 	uip_len = strlen((char *)get);
@@ -866,7 +868,7 @@ static void scenario_upload_reset_owner(void)
 
 	for (unsigned i = 0; i < 2; i++) {
 		uip_conn->appstate.tstate = TSTATE_TX;
-		uip_conn->appstate.fw_reset_pending = 1;
+		uip_conn->appstate.reset_pending = 1;
 		reset_calls = 0;
 		uip_flags = i ? UIP_TIMEDOUT : UIP_ABORT;
 		httpd_appcall();
@@ -874,7 +876,7 @@ static void scenario_upload_reset_owner(void)
 		uip_flags = UIP_CONNECTED;
 		httpd_appcall();
 		CHECK(uip_conn->appstate.tstate == TSTATE_NONE
-		      && uip_conn->appstate.fw_reset_pending == 0,
+		      && uip_conn->appstate.reset_pending == 0,
 		      "connect after abort/timeout clears old upload intent");
 		uip_conn->appstate.tstate = TSTATE_TX;
 		slen = 0;
@@ -888,7 +890,7 @@ static void scenario_upload_reset_owner(void)
 	crc_final = 0;
 	bindex = 0;
 	stream_upload();
-	CHECK(uip_conn->appstate.fw_reset_pending == 0,
+	CHECK(uip_conn->appstate.reset_pending == 0,
 	      "failed CRC does not request reset");
 	CHECK(strstr((char *)outbuf, "HTTP/1.1 400 Bad Request") != NULL,
 	      "failed CRC returns an error verdict");
@@ -1599,6 +1601,47 @@ static void scenario_post_path_without_separator(void)
 	      "POST path without separator: the request is refused");
 }
 
+static void scenario_factory_reset(void)
+{
+	static const char get[] =
+		"GET /factory-reset HTTP/1.1\r\nHost: sw\r\n"
+		"Cookie: session=0123456789ab\r\n\r\n";
+	static const char unauth[] =
+		"POST /factory-reset HTTP/1.1\r\nHost: sw\r\nContent-Length: 0\r\n\r\n";
+	static const char request[] =
+		"POST /factory-reset HTTP/1.1\r\nHost: sw\r\n"
+		"Cookie: session=0123456789ab\r\nContent-Length: 0\r\n\r\n";
+
+	reset_calls = factory_reset_calls = 0;
+	session_start(MSS_FULL);
+	strcpy(session_id, "0123456789ab");
+	last_session_use[0] = fake_now;
+	client_send(TCP_ACK | TCP_PSH, get, sizeof(get) - 1);
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 404") && !factory_reset_calls && !reset_calls,
+	      "factory reset: GET cannot change the configuration");
+
+	session_start(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, unauth, sizeof(unauth) - 1);
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 401") && !factory_reset_calls && !reset_calls,
+	      "factory reset: a valid session is required");
+
+	session_start(MSS_FULL);
+	strcpy(session_id, "0123456789ab");
+	last_session_use[0] = fake_now;
+	cli_window = 16;
+	client_send(TCP_ACK | TCP_PSH, request, sizeof(request) - 1);
+	CHECK(!factory_reset_calls && !reset_calls,
+	      "factory reset: wait for the success response ACK before changing flash");
+	client_ack(MSS_FULL);
+	CHECK(!factory_reset_calls && !reset_calls,
+	      "factory reset: a partial ACK does not reset the switch");
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 200 OK") && factory_reset_calls == 1 && reset_calls == 1,
+	      "factory reset: after the complete response, restore defaults and reboot once");
+}
+
 static void scenario_get_header_timeout(void)
 {
 	static const char partial[] =
@@ -1781,7 +1824,7 @@ static void scenario_upload(const char *name, const char *part_type, int split)
 	      "upload: exact binary payload plus zero terminator staged at image address");
 	CHECK(stream_len >= 12 && !memcmp(stream, "HTTP/1.1 400", 12),
 	      "upload: invalid firmware is rejected with HTTP 400");
-	CHECK(!uip_conn->appstate.fw_reset_pending && reset_calls == 0,
+	CHECK(!uip_conn->appstate.reset_pending && reset_calls == 0,
 	      "upload: deliberately invalid CRC never schedules or triggers reset");
 	flash_size = saved_flash_size;
 }
@@ -1975,6 +2018,7 @@ int main(int argc, char **argv)
 	scenario_split_get_header_terminator();
 	scenario_fragmented_get_without_cookie();
 	scenario_post_path_without_separator();
+	scenario_factory_reset();
 	scenario_get_header_timeout();
 	scenario_oversized_get_header();
 	scenario_split_method_names();
