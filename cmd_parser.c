@@ -932,7 +932,10 @@ void parse_vlan(void)
 
 		uint8_t w = 2;
 		uint8_t pos = cmd_words_b[w];
-		if (cmd_words_len > w && isletter(cmd_buffer[pos])) {
+		if (cmd_words_len > w && cmd_compare(w, "-")) {
+			vlan_name_remove(vlan_settings.vlan);
+			w++;
+		} else if (cmd_words_len > w && isletter(cmd_buffer[pos])) {
 			uint8_t i = 0;
 			while (!cmd_is_space_or_nul(pos + i))
 				i++;

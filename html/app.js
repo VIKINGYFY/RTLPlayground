@@ -1157,7 +1157,7 @@ var CONF_CMDS = [
     /^ntp\s+dst\s+(off|eu|us)$/,
     /^passwd\s+\S+$/, /^hostname\s+\S{1,23}$/,
     /^vlan\s+\d+\s+(d|mgmt)$/m,
-    /^vlan\s+\d+(\s+[a-zA-Z]\w*)?(\s+\d+t?)*$/m,
+    /^vlan\s+\d+(\s+(?:[a-zA-Z]\w*|-))?(\s+\d+t?)*$/m,
     /^pvid\s+\d+\s+\d+$/m,
     /^ingress(\s+\d+[tua])+$/, /^ingress\s+[tua]$/,
     /^port\s+\d+\s+(10m|100m|1g|2g5|5g|10g|auto|on|off)(\s+(half|full))?$/,
@@ -2533,10 +2533,6 @@ function vlanRefresh() {
                     text: t("v_rename"),
                     title: t("v_rename_t"),
                     onclick: function() {
-                        if (!d) {
-                            toast(t("v_members_unavailable"), "err");
-                            return;
-                        }
                         var body = h("div");
                         body.appendChild(h("p", null, [
                             h("label", {
@@ -2560,10 +2556,21 @@ function vlanRefresh() {
                             class: "ctl pri",
                             text: t("v_rename_t"),
                             onclick: function() {
-                                if (!validVlanName($("nvlrename").value)) return;
-                                postCmd(vlan2str(v.id, $("nvlrename").value, mySplit(l.dataset.t), mySplit(l.dataset.u))).then(function() {
+                                var button = this;
+                                var name = $("nvlrename").value;
+                                if (!validVlanName(name)) return;
+                                button.disabled = true;
+                                getJSON("/vlan.json?vid=" + v.id).catch(function() {
+                                    throw new Error(t("v_members_unavailable"));
+                                }).then(function(members) {
+                                    return postCmd(vlan2str(v.id, name || "-", members.tagged_members, members.untagged_members));
+                                }).then(function() {
                                     closeModal();
-                                    vlanRefresh()
+                                    return vlanRefresh();
+                                }).catch(function(error) {
+                                    toast(error.message, "err");
+                                }).finally(function() {
+                                    button.disabled = false;
                                 });
                             }
                         })]);
@@ -4164,9 +4171,11 @@ $("sy-pwapply").addEventListener("click", function() {
         return;
     }
     confirmModal(t("sy_pw_q"), t("sy_pw_d"), function() {
-        postCmd("passwd " + a).then(function() {
-            $("sy-pw1").value = $("sy-pw2").value = "";
-        }).catch(function() {});
+        postCmd("passwd " + a, true).then(function() {
+            location.href = "/login.html";
+        }).catch(function(error) {
+            toast(error.message, "err");
+        });
     });
 });
 $("sy-send").addEventListener("click", sysConsole);
