@@ -309,8 +309,11 @@ When you power up the switch, the device will perform some examples and provide 
 
 ## (8) The web-interface
 
-The web-interface can be reached under the [default 192.168.10.10](http://192.168.10.10) unless you
-specified an IP address in the config.txt before compilation.
+The factory configuration obtains the management address through DHCP. Look up the
+lease on your DHCP server or run `ip` on the serial console to find the address.
+While waiting for a lease, the switch is reachable at `192.168.10.10` on
+`192.168.10.0/24`. To embed a static configuration, set `ip`, `gw`, and
+`netmask` in `config.txt` before building.
 
 > [!TIP]
 > The default password is `1234`.
