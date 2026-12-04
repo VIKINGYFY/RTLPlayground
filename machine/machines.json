@@ -233,6 +233,11 @@
     "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
   },
   {
+    "machine": "LIANGUO_LG_SG8T1",
+    "friendly_name": "Lianguo LG-SG8T1",
+    "pcb": "SWTG018AS_A_V2_0"
+  },
+  {
     "machine": "LIANGUO_ZX_SWTGW215AS",
     "friendly_name": "Lianguo ZX-SWTGW215AS",
     "pcb": "PCB_SWTG115AS_V2_0_16030"
