@@ -98,14 +98,11 @@ var LANG = {
         hdr_save: "Save to flash",
         hdr_save_t: "Save running config to flash",
         th_auto: "System",
-        th_auto_sel: "System (Selenized)",
         sy_display: "Display",
         sy_theme: "Theme",
         sy_display_note: "Stored in this browser only.",
         th_light: "Light",
         th_dark: "Dark",
-        th_sel_light: "Selenized Light",
-        th_sel_dark: "Selenized Dark",
         c_port: "Port",
         c_name: "Name",
         c_link: "Link",
@@ -588,14 +585,11 @@ var LANG = {
         hdr_save: "保存到 Flash",
         hdr_save_t: "将运行配置保存到 Flash",
         th_auto: "跟随系统",
-        th_auto_sel: "跟随系统 (Selenized)",
         sy_display: "显示",
         sy_theme: "主题",
         sy_display_note: "仅保存在此浏览器中。",
         th_light: "浅色",
         th_dark: "深色",
-        th_sel_light: "Selenized 浅色",
-        th_sel_dark: "Selenized 深色",
         c_port: "端口",
         c_name: "名称",
         c_link: "链路",
@@ -1077,28 +1071,14 @@ function linkBadge(p) {
     return badge(linkText(p, true), linkUp(p) ? "ok" : "");
 }
 
-function applyTheme() {
-    var pref;
-    try {
-        pref = localStorage.getItem("theme") || "auto";
-    } catch (e) {
-        pref = "auto";
-    }
-    var dark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    var th = pref;
-    if (pref === "auto") th = dark ? "dark" : "light";
-    if (pref === "auto-sel") th = dark ? "sel-dark" : "sel-light";
-    document.documentElement.dataset.theme = th;
-    $("themeSel").value = pref;
-}
+$("themeSel").value = selectedTheme;
 $("themeSel").addEventListener("change", function() {
+    selectedTheme = this.value;
     try {
-        localStorage.setItem("theme", this.value);
+        localStorage.setItem("theme", selectedTheme);
     } catch (e) {}
     applyTheme();
 });
-window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applyTheme);
-applyTheme();
 $("langSel").value = rtlLang;
 $("langSel").addEventListener("change", function() {
     try {

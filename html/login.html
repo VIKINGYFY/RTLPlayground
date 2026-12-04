@@ -6,20 +6,14 @@
 <title>Switch Login</title>
 <style>
 :root{
+  color-scheme:light;
   --bg:#f4f6f8;--panel:#ffffff;--bd:#d7dde4;--fg:#1a222c;--fg2:#5c6773;
   --ac:#0969da;--acfg:#ffffff;--bad:#cf222e;
 }
 :root[data-theme="dark"]{
-  --bg:#0e1116;--panel:#161b22;--bd:#2c333c;--fg:#e6edf3;--fg2:#8d96a0;
-  --ac:#4c8ef7;--acfg:#ffffff;--bad:#f85149;
-}
-:root[data-theme="sel-dark"]{
-  --bg:#103c48;--panel:#184956;--bd:#2d5b69;--fg:#adbcbc;--fg2:#72898f;
-  --ac:#4695f7;--acfg:#ffffff;--bad:#fa5750;
-}
-:root[data-theme="sel-light"]{
-  --bg:#fbf3db;--panel:#ece3cc;--bd:#d5cdb6;--fg:#53676d;--fg2:#909995;
-  --ac:#0072d4;--acfg:#ffffff;--bad:#d2212d;
+  color-scheme:dark;
+  --bg:#0e1116;--panel:#161b22;--bd:#667586;--fg:#e6edf3;--fg2:#aab5c0;
+  --ac:#69a4ff;--acfg:#0e1116;--bad:#ff746d;
 }
 *{box-sizing:border-box;margin:0}
 body{
@@ -38,9 +32,10 @@ p.sub{color:var(--fg2);font-size:13px;margin-bottom:24px}
 label{display:block;font-size:13px;color:var(--fg2);margin-bottom:6px}
 input[type=password]{
   width:100%;padding:10px 12px;font-size:15px;color:var(--fg);
-  background:var(--bg);border:1px solid var(--bd);border-radius:8px;outline:none;
+  background:var(--bg);border:1px solid var(--bd);border-radius:8px;
 }
 input[type=password]:focus{border-color:var(--ac)}
+:is(button,input):focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 button{
   width:100%;margin-top:18px;padding:10px;font-size:15px;font-weight:600;
   color:var(--acfg);background:var(--ac);border:0;border-radius:8px;cursor:pointer;
@@ -49,15 +44,18 @@ button:hover{filter:brightness(1.1)}
 #err{color:var(--bad);font-size:13px;min-height:20px;margin-top:14px;text-align:center}
 </style>
 <script>
-(function(){
-  var pref;
-  try{pref=localStorage.getItem("theme")||"auto";}catch(e){pref="auto";}
-  var dark=window.matchMedia("(prefers-color-scheme: dark)").matches;
-  var t=pref;
-  if(pref==="auto")t=dark?"dark":"light";
-  if(pref==="auto-sel")t=dark?"sel-dark":"sel-light";
-  document.documentElement.dataset.theme=t;
-})();
+var selectedTheme;
+try { selectedTheme = localStorage.getItem("theme"); } catch (e) {}
+if (selectedTheme === "sel-dark") selectedTheme = "dark";
+if (selectedTheme === "sel-light") selectedTheme = "light";
+if (selectedTheme !== "dark" && selectedTheme !== "light") selectedTheme = "auto";
+var systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme() {
+  document.documentElement.dataset.theme = selectedTheme === "auto"
+    ? (systemTheme.matches ? "dark" : "light") : selectedTheme;
+}
+systemTheme.addEventListener("change", applyTheme);
+applyTheme();
 </script>
 </head>
 <body>
