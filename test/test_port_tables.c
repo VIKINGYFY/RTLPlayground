@@ -13,14 +13,15 @@
 #include "rtl837x_regs.h"
 #include "rtl837x_port.h"
 #include "machine.h"
+#include "dhcp.h"
 #include "test/support.h"
 #include "test/hw_mock.h"
 
 extern struct machine_runtime machine_detected;
+extern uint16_t management_vlan;
 
 /* VLAN entry as vlan_create() lays it out: bit 25 valid, bits 0-9 members,
- * bits 10-19 the untag set, which is every port not in the tagged set (the
- * bit of a non-member is meaningless to the switch and stays set). */
+ * bits 10-19 the untag set, which is every port outside the tagged set. */
 static uint32_t vlan_word(uint16_t members, uint16_t tagged)
 {
 	return (1u << 25) | ((uint32_t)(~tagged & 0x3ff) << 10) | members;
@@ -34,8 +35,8 @@ static void t_vlan_roundtrip(void)
 	vlan_settings.members = 0x0015;	/* ports 1, 3, 5 */
 	vlan_settings.tagged = 0x0004;	/* port 3 tagged */
 	vlan_create();
-	/* the CPU port is always a tagged member */
-	CHECK(hw_vlan_word(10) == vlan_word(0x0015 | 0x0200, 0x0004 | 0x0200), "vlan 10 entry has the documented layout");
+	CHECK(hw_vlan_word(10) == vlan_word(0x0015, 0x0004 | PMASK_CPU),
+	      "data VLAN omits CPU membership and keeps CPU copies tagged");
 	CHECK(hw_vlan_word(11) == 0, "the neighbouring entry is untouched");
 
 	uint32_t w = hw_vlan_word(10);
@@ -43,6 +44,22 @@ static void t_vlan_roundtrip(void)
 	CHECK(((uint32_t)sfr_data[0] << 24 | (uint32_t)sfr_data[1] << 16 | (uint32_t)sfr_data[2] << 8 | sfr_data[3]) == w,
 	      "and returns the word that was written");
 	CHECK(sfr_data[0] & 0x02, "with the valid bit the JSON generators test for");
+
+	management_vlan = 10;
+	vlan_mgmt_cpu_update(1);
+	CHECK(hw_vlan_word(10) == vlan_word(0x0015 | PMASK_CPU, 0x0004 | PMASK_CPU), "management CPU membership is tagged");
+	management_vlan = 1;
+	vlan_mgmt_cpu_update(10);
+	CHECK(hw_vlan_word(10) == w, "moving management away restores the original entry");
+	CHECK(vlan_cpu_update(10, true), "local DHCP service can join an existing VLAN");
+	CHECK(hw_vlan_word(10) & PMASK_CPU, "local DHCP join adds the CPU");
+	CHECK(vlan_cpu_update(10, false) && hw_vlan_word(10) == w, "stopping DHCP restores the data VLAN");
+	management_vlan = 0;
+	vlan_mgmt_cpu_update(1);
+	CHECK(hw_vlan_word(10) & PMASK_CPU, "unrestricted management joins every configured VLAN");
+	management_vlan = 1;
+	vlan_mgmt_cpu_update(0);
+	CHECK(hw_vlan_word(10) == w, "restricting management prunes the data VLAN again");
 
 	unsigned long r = hw_reads;
 	CHECK(vlan_get(4095) == -1, "VLAN 4095 is refused");
@@ -61,6 +78,7 @@ static void t_vlan_rtl8372(void)
 	hw_reset();
 	machine_detected.isRTL8373 = 0;
 	vlan_settings.vlan = 20;
+	management_vlan = 20;
 	vlan_settings.members = 0x03ff;
 	vlan_settings.tagged = 0x0000;
 	vlan_create();
@@ -68,6 +86,7 @@ static void t_vlan_rtl8372(void)
 	CHECK(((w >> 10) & 0x7) == 0, "the untagged bits of ports 0-2 stay clear");
 	CHECK((w & 0x3ff) == 0x03ff, "the member bits are what was asked for");
 	machine_detected.isRTL8373 = 1;
+	management_vlan = 1;
 }
 
 static void t_pvid(void)

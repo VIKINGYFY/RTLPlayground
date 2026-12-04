@@ -105,6 +105,7 @@ uint32_t ntp_local_time(int16_t *offset)
 }
 struct dhcp_state dhcp_state;
 struct uip_udp_conn *dhcpd_conn;
+uint16_t dhcpd_vlan;
 struct dhcpd_config dhcpd_config = { .first = 100, .count = DHCPD_POOL_DEFAULT };
 uint8_t dhcpd_option43_len;
 #ifndef RTLP_TEST_REAL_DHCP_SNOOP

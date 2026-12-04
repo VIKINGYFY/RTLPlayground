@@ -14,6 +14,9 @@
 #include "rtl837x_phy.h"
 #include "phy.h"
 #include "machine.h"
+#include "dhcp.h"
+
+extern __xdata uint16_t management_vlan;
 
 #pragma codeseg BANK1
 #pragma constseg BANK1
@@ -196,10 +199,43 @@ int8_t vlan_get(uint16_t vlan) __banked
 }
 
 
-bool vlan_has_cpu(uint16_t vlan) __banked
+static bool vlan_cpu_required(uint16_t vlan)
 {
-	return vlan_get(vlan) == 0 && (sfr_data[0] & 0x02) &&
-	       (sfr_data[2] & (PMASK_CPU >> 8));
+	return !management_vlan || vlan == management_vlan || (dhcpd_conn && vlan == dhcpd_vlan);
+}
+
+
+bool vlan_cpu_update(__xdata uint16_t vlan, __xdata bool join) __banked
+{
+	if (vlan_get(vlan) || !(sfr_data[0] & 0x02))
+		return false;
+
+	join = join || vlan_cpu_required(vlan);
+	if (join == !!(sfr_data[2] & (PMASK_CPU >> 8)) && !(sfr_data[1] & 0x08))
+		return true;
+
+	if (join)
+		sfr_data[2] |= PMASK_CPU >> 8;
+	else
+		sfr_data[2] &= ~(PMASK_CPU >> 8);
+	/* Traps and ACL copies can reach the CPU without VLAN membership. */
+	sfr_data[1] &= ~0x08;
+	reg_write_m(RTL837x_TBL_DATA_IN_A);
+	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+	wait_table_ready();
+	return true;
+}
+
+
+void vlan_mgmt_cpu_update(uint16_t previous) __banked
+{
+	if (previous && management_vlan) {
+		vlan_cpu_update(management_vlan, true);
+		vlan_cpu_update(previous, false);
+	} else {
+		for (__xdata uint16_t vid = 1; vid < 0xfff; vid++)
+			vlan_cpu_update(vid, false);
+	}
 }
 
 
@@ -231,9 +267,12 @@ void vlan_create(void) __banked
 		return;
 	}
 
-	// For now, the CPU-port is always a tagged member:
-	vlan_settings.members |= 0x0200; // Set 10th bit
-	vlan_settings.tagged |= 0x0200;
+	/* Explicit copies to the CPU still need the original VID. */
+	vlan_settings.tagged |= PMASK_CPU;
+	if (vlan_cpu_required(vlan_settings.vlan))
+		vlan_settings.members |= PMASK_CPU;
+	else
+		vlan_settings.members &= ~PMASK_CPU;
 
 	print_string("vlan: "); print_short(vlan_settings.vlan);
 	print_string(", members: "); print_short(vlan_settings.members);
@@ -258,8 +297,8 @@ void vlan_create(void) __banked
 
 /*
  * Configures a default VLAN 1 and enables 4k VLAN tables
- * All ports are made members of the VLAN and VLAN filtering
- * is enabled on all ports
+ * All ports are made members of the VLAN. External ports check ingress
+ * membership. The CPU can inject tagged frames into other VLANs.
  * PVID is set to 1 for all ports
  * Called upon reboot
  */
@@ -298,8 +337,7 @@ void vlan_setup(void) __banked
 		// EGRESS filtering for port: removal of additional VLAN tag (mode 0x3 for each port)
 		reg_bit_clear(RTL837X_VLAN_PORT_EGR_TAG, i << 1);
 		reg_bit_clear(RTL837X_VLAN_PORT_EGR_TAG, (i << 1) + 1);
-		// Enable INGRESS filtering for port: discard packets not belonging to member VLAN on that port
-		port_ingress_vlan_filter_set(i, true);
+		port_ingress_vlan_filter_set(i, i != CPU_LOGICAL_PORT);
 
 #ifdef DEBUG
 		print_string("\n");

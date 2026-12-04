@@ -613,13 +613,15 @@ uint8_t dhcpd_start(void) __banked
 	    (vid == management_vlan && memcmp(address, uip_hostaddr, 4)) ||
 	    !dhcpd_pool_valid(&dhcpd_config))
 		return 0;
-	if (!vlan_has_cpu(vid))
-		return 0;
-
 	uip_ipaddr(server, 255, 255, 255, 255);
 	dhcpd_conn = uip_udp_new(&server, HTONS(DHCPC_CLIENT_PORT));
 	if (!dhcpd_conn)
 		return 0;
+	if (!vlan_cpu_update(vid, true)) {
+		uip_udp_remove(dhcpd_conn);
+		dhcpd_conn = 0;
+		return 0;
+	}
 	uip_udp_bind(dhcpd_conn, HTONS(DHCPC_SERVER_PORT));
 	if (dhcpd_vlan != vid || memcmp(dhcpd_host, address, 4))
 		dhcpd_clear_leases();
@@ -633,6 +635,7 @@ void dhcpd_stop(void) __banked
 	if (dhcpd_conn) {
 		uip_udp_remove(dhcpd_conn);
 		dhcpd_conn = 0;
+		vlan_cpu_update(dhcpd_vlan, false);
 	}
 }
 

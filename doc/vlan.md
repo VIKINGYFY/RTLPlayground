@@ -48,8 +48,14 @@ filtering, each bit corresponds to given port (port0 -> bit0, port9 -> bit9).
 When enabled, incomming package's vlan tag is checked against VLAN membership
 on given port. When package contains VLAN not in member list, package is dropped.
 
-The default PVID on all port is 1, ingress VLAN filtering is enabled and all types of
-frames are accepted on input on all ports.
+The default PVID is 1. External ports check ingress VLAN membership and accept
+both tagged and untagged frames by default. The CPU can inject tagged frames
+into configured VLANs, including Wake-on-LAN packets.
+
+The CPU is a tagged member of the management VLAN and any VLAN served by the
+local DHCP server. With `vlan 0 mgmt`, it joins every configured VLAN so that
+management remains reachable through any of them. Explicit ACL copies and
+trapped protocol frames keep the ingress VID on the CPU path in data VLANs.
 
 By default, the ports transmit Ethernet frames with Realtek's proprietary
 tag format. By setting bit 6 (0x40) of the respective port configuration

@@ -911,8 +911,10 @@ void parse_vlan(void)
 				cmd_error(dhcpd_network_error);
 				return;
 			}
-			port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, true);
+			__xdata uint16_t previous = management_vlan;
+			port_l2_static_mgmt(uip_ethaddr.addr, previous, true);
 			management_vlan = vlan_settings.vlan;
+			vlan_mgmt_cpu_update(previous);
 			port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
 			if (dhcp_state.state != DHCP_OFF)
 				dhcp_start();
