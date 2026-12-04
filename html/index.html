@@ -158,7 +158,7 @@ input.in,select.in,textarea.in{
   background:var(--bg);border:1px solid var(--ctl-bd);border-radius:7px;padding:5px 8px;
   min-height:var(--control-height);max-width:100%;
 }
-input.in:focus,select.in:focus,textarea.in:focus{border-color:var(--ac)}
+:is(input.in,select.in,textarea.in,textarea.cfg):focus{border-color:var(--ac);outline:none}
 input.in.sm{width:7em}
 #ptable,#btable{--field-width:7.5rem}
 #l2-static-table,#wol-hosts{--field-width:10rem}
