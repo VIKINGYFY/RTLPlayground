@@ -276,6 +276,7 @@ var LANG = {
         v_loaded: "Loaded VLAN {n}",
         v_notfound: "VLAN {n} not found (a new one can still be created)",
         v_nomember: "Select at least one member port (or delete the VLAN instead)",
+        v_members_unavailable: "Could not read VLAN membership. Reload the VLAN page and try again.",
         v_vid_first: "Enter a VLAN ID first",
         v_mgmt_q: "Set VLAN {n} as management VLAN?",
         v_vid_dup: "VLAN ID already exists",
@@ -754,6 +755,7 @@ var LANG = {
         v_loaded: "已读取 VLAN {n}",
         v_notfound: "VLAN {n} 不存在 (仍可新建)",
         v_nomember: "请至少选择一个成员端口 (或改为删除该 VLAN)",
+        v_members_unavailable: "未能读取 VLAN 成员，请重新进入 VLAN 页面后重试。",
         v_vid_first: "请先输入 VLAN ID",
         v_vid_dup: "该 VLAN ID 已存在",
         v_mgmt_q: "将 VLAN {n} 设为管理 VLAN?",
@@ -2524,6 +2526,10 @@ function vlanRefresh() {
                     text: t("v_rename"),
                     title: t("v_rename_t"),
                     onclick: function() {
+                        if (!d) {
+                            toast(t("v_members_unavailable"), "err");
+                            return;
+                        }
                         var body = h("div");
                         body.appendChild(h("p", null, [
                             h("label", {
@@ -2680,67 +2686,46 @@ function vlanApply() {
         toast(t("v_vid_err"), "err");
         return;
     }
-    var top_cmds = [],
-        tail_cmds = [],
-        vlansPerPort = [],
-        thisVlanInStructure = {
-            id: vid,
-            tagged: [],
-            untagged: []
-        };
+    var cmds = [],
+        tagged = [],
+        untagged = [];
     for (var p = 1; p <= S.n; p++) {
-        var v = segVal(p);
-        vlansPerPort[p] = {
-            t: [],
-            u: []
-        };
-        if (v === 1) {
-            thisVlanInStructure.untagged.push(p);
-            vlansPerPort[p].u.push(vid);
-        } else if (v === 2) {
-            thisVlanInStructure.tagged.push(p);
-            vlansPerPort[p].t.push(vid);
-        }
+        var mode = segVal(p);
+        if (mode === 1) untagged.push(p);
+        if (mode === 2) tagged.push(p);
     }
-    if (thisVlanInStructure.tagged.length + thisVlanInStructure.untagged.length == 0) {
+    if (!tagged.length && !untagged.length) {
         toast(t("v_nomember"), "err");
         return;
     }
+    var taggedPorts = new Set(tagged);
+    var untaggedPorts = new Set(untagged);
     for (const vlanRow of $("vtable").tBodies[0].rows) {
-        var rowData = vlanRow.firstChild.firstChild.dataset,
-            rowUntagged = mySplit(rowData.u),
-            rowTagged = mySplit(rowData.t);
+        var rowData = vlanRow.firstChild.firstChild.dataset;
         if (rowData.id == vid) continue;
-        for (const newVlanPort of thisVlanInStructure.untagged) {
-            if (rowUntagged.includes("" + newVlanPort)) rowUntagged.splice(rowUntagged.indexOf("" + newVlanPort), 1);
+        if (rowData.u === undefined || rowData.t === undefined) {
+            toast(t("v_members_unavailable"), "err");
+            return;
         }
-        for (const rut of rowUntagged) {
-            vlansPerPort[rut].u.push(rowData.id);
-        }
-        for (const rt of rowTagged) {
-            vlansPerPort[rt].t.push(rowData.id)
-        }
-        top_cmds.push(vlan2str(rowData.id, rowData.name, rowTagged, rowUntagged));
+        var previous = mySplit(rowData.u).map(Number);
+        var remaining = previous.filter(function(port) { return !untagged.includes(port); });
+        var rowTagged = mySplit(rowData.t).map(Number);
+        remaining.forEach(function(port) { untaggedPorts.add(port); });
+        rowTagged.forEach(function(port) { taggedPorts.add(port); });
+        if (remaining.length !== previous.length)
+            cmds.push(vlan2str(rowData.id, rowData.name, rowTagged, remaining));
     }
-    tail_cmds.push(vlan2str(vid, vname, thisVlanInStructure.tagged, thisVlanInStructure.untagged));
-
-    for (p in vlansPerPort) {
-        /*park all ports with only tagged membership*/
-        if (vlansPerPort[p].u.length == 0 && vlansPerPort[p].t.length > 0) {
-            tail_cmds.push(pvidcmd(0, p));
-        }
-    }
-    for (const up of thisVlanInStructure.untagged) {
-        tail_cmds.push(pvidcmd(vid, up));
-    }
+    cmds.push(vlan2str(vid, vname, tagged, untagged));
+    for (const port of taggedPorts)
+        if (!untaggedPorts.has(port)) cmds.push(pvidcmd(0, port));
+    for (const port of untagged) cmds.push(pvidcmd(vid, port));
     if ($("vmgmtpromote").checked) {
         /*must be the last command*/
-        tail_cmds.push("vlan " + vid + " mgmt");
+        cmds.push("vlan " + vid + " mgmt");
     }
-    var cmd = top_cmds.concat(tail_cmds);
-    postCmd(cmd.join("\n"), true).then(function() {
+    postCmd(cmds.join("\n"), true).then(function() {
         toast(t("t_cmds", {
-            n: cmd.length
+            n: cmds.length
         }), "ok")
     }).then(vlanRefresh).catch(function() {}).then(function() {
         vlanLoad(vid)
@@ -2941,7 +2926,7 @@ function l2StaticCommand(command, update) {
     l2StaticSyncButtons();
     return postCmd(command).then(function() {
         update();
-        if (curTab === "l2") return l2Fetch();
+        if (curTab === "l2") l2Fetch();
     }).catch(function(err) {
         toast(err.message, "err");
     }).finally(function() {
@@ -3352,6 +3337,7 @@ function isoArray(r) {
     return m;
 }
 $("isoapply").addEventListener("click", function() {
+    var apply = this;
     var cmds = [];
     for (var r = 1; r <= S.n; r++) {
         var cur = [];
@@ -3371,11 +3357,11 @@ $("isoapply").addEventListener("click", function() {
         cmds.push(cmd);
     }
     delete $("isotbl").dataset.dirty;
-    if (!cmds.length) {
-        isoLoad().catch(function() {});
-        return;
-    }
-    postCmds(cmds).then(isoLoad).catch(function() {});
+    apply.disabled = true;
+    var operation = cmds.length ? postCmds(cmds) : Promise.resolve();
+    operation.catch(function() {}).then(isoLoad).catch(function() {}).finally(function() {
+        apply.disabled = false;
+    });
 });
 $("isoall").addEventListener("click", function() {
     for (var r = 1; r <= S.n; r++)
@@ -3800,7 +3786,8 @@ function okIp(s) {
 }
 
 function sysLoad() {
-    pollInfo().then(function() {
+    cfgReload();
+    return Promise.all([dnsLoad(), pollInfo().then(function() {
         fwCheck();
         $("sy-ip").value = S.info.ip_address || "";
         $("sy-mask").value = S.info.ip_netmask || "";
@@ -3812,9 +3799,7 @@ function sysLoad() {
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
-    }).catch(function() {});
-    cfgReload();
-    dnsLoad();
+    }).catch(function() {})]);
 }
 
 var dhcpServerVlans = [], dhcpManagementVlan;
@@ -3999,8 +3984,8 @@ function dnsLoad() {
         function v(x) {
             return x === "0.0.0.0" ? "" : x
         }
-        $("sy-dns1").value = v(m[1]);
-        $("sy-dns2").value = v(m[2]);
+        $("sy-dns1").value = $("sy-dns1").defaultValue = v(m[1]);
+        $("sy-dns2").value = $("sy-dns2").defaultValue = v(m[2]);
         $("sy-dnsdhcp").textContent = m[3] === "0.0.0.0" ? "" : t("sy_dns_dhcp", {
             ip: m[3]
         });
@@ -4024,6 +4009,7 @@ function syModeUi() {
 }
 $("sy-mode").addEventListener("change", syModeUi);
 $("sy-apply").addEventListener("click", function() {
+    var apply = this;
     var dhcp = $("sy-mode").value === "dhcp",
         ip = $("sy-ip").value.trim(),
         mask = $("sy-mask").value.trim(),
@@ -4047,20 +4033,34 @@ $("sy-apply").addEventListener("click", function() {
         }
         cmds.push("hostname " + hn);
     }
-    var toDhcp = dhcp && S.info.ip_source !== "dhcp";
+    var wasDhcp = S.info.ip_source === "dhcp";
+    var toDhcp = dhcp && !wasDhcp;
     if (toDhcp) cmds.push("dns server 0.0.0.0\nip dhcp");
-    else if (!dhcp) cmds.push("ip " + ip + "\nnetmask " + mask + "\ngw " + gw + "\ndns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
+    else if (!dhcp) {
+        var network = [];
+        if (wasDhcp || ip !== S.info.ip_address) network.push("ip " + ip);
+        if (wasDhcp || mask !== S.info.ip_netmask) network.push("netmask " + mask);
+        if (wasDhcp || gw !== S.info.ip_gateway) network.push("gw " + gw);
+        if (wasDhcp || d1 !== $("sy-dns1").defaultValue || d2 !== $("sy-dns2").defaultValue)
+            network.push("dns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
+        if (network.length) cmds.push(network.join("\n"));
+    }
     if (!cmds.length) return;
     var changingIp = !dhcp && ip !== S.info.ip_address;
     confirmModal(toDhcp ? t("sy_dhcp_q") : t("sy_net_q"), toDhcp ? t("sy_dhcp_d") : changingIp ? t("sy_net_d", {
         ip: ip
     }) : "", function() {
+        apply.disabled = true;
         postCmds(cmds).then(function() {
             if (changingIp) toast(t("sy_ip_changed", {
                 ip: ip
             }), "ok");
-            else sysLoad();
-        }).catch(function() {});
+            else return sysLoad();
+        }).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            apply.disabled = false;
+        });
     });
 });
 var multicastRefresh = ["igmp", "mld"].map(function(protocol) {
@@ -4131,7 +4131,7 @@ $("sy-syslog").addEventListener("change", function() {
 });
 $("sy-sesstmo").addEventListener("change", function() {
     var v = +this.value;
-    if (!(v >= 1 && v <= 65535)) {
+    if (!Number.isInteger(v) || v < 1 || v > 65535) {
         toast(t("sy_sesstmo_err"), "err");
         sysLoad();
         return;
@@ -4247,17 +4247,25 @@ function tzText(m) {
     return (m < 0 ? "-" : "+") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0")
 }
 
+var ntpApplied = [];
+
 function ntpLoad() {
     return api("/cmd", {
         method: "POST",
         body: "ntp"
     }).then(function(r) {
         var m = r.body.match(/NTP (on|off), server (\S*), address ([\d.]+), interval (\d+) min, timezone ([+-]\d\d:\d\d), dst (\w+)/);
-        if (!m || $("sy-ntpcard").dataset.dirty) return;
+        if (!m) return;
+        ntpApplied = ["ntp server " + m[2], "ntp interval " + m[4],
+            "ntp timezone " + m[5], "ntp dst " + m[6], "ntp " + m[1]];
+        if ($("sy-ntpcard").dataset.dirty) return;
         $("sy-ntp").checked = m[1] === "on";
         $("sy-ntpsrv").value = m[2];
         $("sy-ntpint").value = m[4];
-        $("sy-tz").value = m[5];
+        var zone = $("sy-tz");
+        if (!Array.from(zone.options).some(function(option) { return option.value === m[5]; }))
+            zone.appendChild(h("option", { value: m[5], text: "UTC" + m[5] }));
+        zone.value = m[5];
         $("sy-dst").value = m[6];
     }).then(pollInfo).catch(function() {});
 }
@@ -4275,20 +4283,28 @@ function ntpLoad() {
     })
 });
 $("sy-ntpapply").addEventListener("click", function() {
+    var apply = this;
     var srv = $("sy-ntpsrv").value.trim(),
-        iv = $("sy-ntpint").value.trim();
+        iv = $("sy-ntpint").valueAsNumber;
     if (!/^[A-Za-z0-9.-]{1,47}$/.test(srv)) {
         toast(t("sy_ntp_err"), "err");
         return;
     }
-    if (!(+iv >= 1 && +iv <= 1440)) {
+    if (!Number.isInteger(iv) || iv < 1 || iv > 1440) {
         toast(t("sy_ntpint_err"), "err");
         return;
     }
-    delete $("sy-ntpcard").dataset.dirty;
-    postCmds(["ntp server " + srv, "ntp interval " + iv, "ntp timezone " + $("sy-tz").value, "ntp dst " + $("sy-dst").value,
+    var commands = ["ntp server " + srv, "ntp interval " + iv, "ntp timezone " + $("sy-tz").value, "ntp dst " + $("sy-dst").value,
         "ntp " + ($("sy-ntp").checked ? "on" : "off")
-    ]).then(ntpLoad).catch(function() {});
+    ].filter(function(command) { return !ntpApplied.includes(command); });
+    delete $("sy-ntpcard").dataset.dirty;
+    if (!commands.length) return;
+    apply.disabled = true;
+    postCmds(commands).catch(function(error) {
+        toast(error.message, "err");
+    }).then(ntpLoad).finally(function() {
+        apply.disabled = false;
+    });
 });
 $("sy-ntprefresh").addEventListener("click", ntpLoad);
 $("sy-browser-sync").addEventListener("click", function() {
