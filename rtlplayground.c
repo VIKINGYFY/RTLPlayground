@@ -1274,6 +1274,8 @@ static void handle_tick(void)
 		acl_poll();
 		if (dhcp_snoop_on)
 			dhcp_snoop_tick();
+		if (igmpEnabled)
+			igmp_tick();
 		dhcpd_tick();
 		wol_tick();
 		link_irq = 1;

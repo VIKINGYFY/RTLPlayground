@@ -21,8 +21,9 @@ extern __xdata uint8_t mld_enabled;
 void mld_set(uint8_t enabled) __banked;
 void igmp_setup(void) __banked;
 void igmp_enable(void) __banked;
-void igmp_router_port_set(uint16_t pmask) __banked;
-uint8_t igmp_packet_handler(void) __banked;
+void igmp_tick(void) __banked;
+void igmp_vlan_changed(__xdata uint16_t vid) __banked;
+uint8_t igmp_packet_handler(void) __banked __reentrant;
 void igmp_show(void) __banked;
 
 #endif

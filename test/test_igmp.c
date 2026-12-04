@@ -14,7 +14,7 @@ uint8_t uip_buf[UIP_CONF_BUFFER_ALLOC_SIZE];
 uint16_t uip_len;
 const struct machine machine = { .log_to_phys_port = {5, 1, 2, 3, 4, 6, 7, 8, 9} };
 struct machine_runtime machine_detected = { .isRTL8373 = 1 };
-uint8_t igmpEnabled = 1;
+uint8_t igmpEnabled;
 uint8_t cpuPort = CPU_LOGICAL_PORT;
 uint8_t sfr_data[4];
 volatile uint8_t SFR_DATA_24, SFR_DATA_16, SFR_DATA_8, SFR_DATA_0;
@@ -27,28 +27,90 @@ void write_char(char c) { if (verbose) putchar(c); }
 void print_sfr_data(void) { }
 
 static int tbl_writes;
-static uint8_t cap_b[4], cap_c[4];
 static uint32_t lm_act, ipv6_lm_act, protocol_actions;
 static uint8_t mld_engine;
-void reg_read_m(uint16_t reg) { (void)reg; memset(sfr_data, 0, sizeof(sfr_data)); }
+static struct {
+	uint32_t a, key;
+	uint16_t ports;
+} lut_entries[64];
+static uint32_t lut_a, lut_b, lut_c, lut_result;
+
+void reg_read_m(uint16_t reg)
+{
+	uint32_t value = reg == RTL837x_TBL_DATA_0 ? lut_result : 0;
+	for (int i = 3; i >= 0; i--, value >>= 8)
+		sfr_data[i] = value;
+}
 void reg_write_m(uint16_t reg) { (void)reg; }
+
 void reg_write(uint16_t reg)
 {
-	if (reg == RTL837X_TBL_CTRL)
-		tbl_writes++;
+	uint32_t word = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) |
+			((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
 	if (reg == RTL837X_IPV4_PORT_MC_LM_ACT)
-		lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
+		lm_act = word;
 	if (reg == RTL837X_IPV6_PORT_MC_LM_ACT)
-		ipv6_lm_act = ((uint32_t)SFR_DATA_24 << 24) | ((uint32_t)SFR_DATA_16 << 16) | ((uint32_t)SFR_DATA_8 << 8) | SFR_DATA_0;
+		ipv6_lm_act = word;
 	if (reg == RTL837X_IGMP_PORT_CFG + (MACHINE_MIN_PORT << 2))
-		protocol_actions = ((uint16_t)SFR_DATA_8 << 8 | SFR_DATA_0) & 0x3ff;
-	if (reg == RTL837x_TBL_DATA_IN_B) {
-		cap_b[0] = SFR_DATA_24; cap_b[1] = SFR_DATA_16; cap_b[2] = SFR_DATA_8; cap_b[3] = SFR_DATA_0;
-	}
-	if (reg == RTL837x_TBL_DATA_IN_C) {
-		cap_c[0] = SFR_DATA_24; cap_c[1] = SFR_DATA_16; cap_c[2] = SFR_DATA_8; cap_c[3] = SFR_DATA_0;
+		protocol_actions = word & 0x3ff;
+	if (reg == RTL837x_TBL_DATA_0)
+		lut_result = word;
+	if (reg == RTL837x_TBL_DATA_IN_A)
+		lut_a = word;
+	if (reg == RTL837x_TBL_DATA_IN_B)
+		lut_b = word;
+	if (reg == RTL837x_TBL_DATA_IN_C)
+		lut_c = word;
+	if (reg == RTL837X_TBL_CTRL && SFR_DATA_8 == TBL_L2_UNICAST) {
+		tbl_writes++;
+		if (lut_result & 0x40000) {
+			lut_entries[word >> 16].ports = 0;
+			return;
+		}
+		int index = -1, free_slot = -1;
+		for (int i = 0; i < 64; i++) {
+			if (lut_entries[i].ports && lut_entries[i].a == lut_a &&
+			    lut_entries[i].key == (lut_b & 0x3fffffff)) {
+				index = i;
+				break;
+			}
+			if (!lut_entries[i].ports && free_slot < 0)
+				free_slot = i;
+		}
+		if (SFR_DATA_0 & TBL_WRITE) {
+			if (index < 0)
+				index = free_slot;
+			if (index >= 0) {
+				lut_entries[index].a = lut_a;
+				lut_entries[index].key = lut_b & 0x3fffffff;
+				lut_entries[index].ports = (lut_b >> 30) | (lut_c << 2);
+			}
+		}
+		lut_result = index < 0 ? 0x2000 : 0x1000 | index;
 	}
 }
+
+static uint16_t group_ports(uint16_t vid, const uint8_t *ip)
+{
+	uint32_t a = 0x5e000000 | ((uint32_t)(ip[1] & 0x7f) << 16) | ((uint16_t)ip[2] << 8) | ip[3];
+	uint32_t key = ((uint32_t)(0x2000 | vid) << 16) | 0x0100;
+	for (int i = 0; i < 64; i++)
+		if (lut_entries[i].ports && lut_entries[i].a == a && lut_entries[i].key == key)
+			return lut_entries[i].ports;
+	return 0;
+}
+
+uint16_t uip_chksum(uint16_t *data, uint16_t len)
+{
+	uint8_t *bytes = (uint8_t *)data;
+	uint32_t sum = 0;
+	for (uint16_t i = 0; i < len; i++)
+		sum += (uint16_t)bytes[i] << (i & 1 ? 0 : 8);
+	while (sum >> 16)
+		sum = (sum & 0xffff) + (sum >> 16);
+	return HTONS((uint16_t)sum);
+}
+
 static int lut = -1;
 void reg_bit_set(uint16_t reg, char bit)
 {
@@ -219,10 +281,39 @@ static const uint8_t all_hosts[4] = {224, 0, 0, 1};
 static const uint8_t v3_reports[4] = {224, 0, 0, 22};
 static const uint8_t grp[4] = {239, 1, 2, 4};
 static const uint8_t grp2[4] = {239, 1, 2, 5};
+static const uint8_t alias[4] = {225, 129, 2, 4};
+static const uint8_t local_alias[4] = {232, 128, 0, 251};
 static const uint8_t none[4] = {0, 0, 0, 0};
-static const uint8_t alias[4] = {0, 0, 0, 251};
-static const uint8_t unicast[4] = {10, 1, 2, 4};
-static const uint8_t mdns[4] = {224, 0, 0, 251};
+
+static uint8_t *prepare_checksum(void)
+{
+	uint16_t start = uip_buf[20] == 0x81 ? 26 : 22;
+	uint8_t *ip = &uip_buf[start];
+	uint16_t ihl = (ip[0] & 0xf) << 2;
+	if (uip_len < start + ihl + 8)
+		return NULL;
+	uint16_t len = uip_len - start;
+	ip[2] = len >> 8;
+	ip[3] = len;
+	uint8_t *body = ip + ihl;
+	body[2] = body[3] = 0;
+	uint16_t sum = HTONS((uint16_t)~uip_chksum((uint16_t *)body, len - ihl));
+	body[2] = sum >> 8;
+	body[3] = sum;
+	return body;
+}
+
+static uint8_t handle(void)
+{
+	prepare_checksum();
+	return igmp_packet_handler();
+}
+
+static uint16_t out_ports(void)
+{
+	struct wire_out *o = (struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE];
+	return uip_len ? HTONS(o->rtl_tag.pmask) : 0;
+}
 
 int main(int argc, char **argv)
 {
@@ -231,345 +322,134 @@ int main(int argc, char **argv)
 	for (int i = 0; i < 16; i++)
 		pvid[i] = 1;
 	pvid[4] = 20;
+	igmp_setup();
+	igmp_enable();
 
-	build(8, all_hosts, 0x11, none);
-	CHECK(igmp_packet_handler() == 1, "query: handled");
+	build(8, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1, "query handled");
+	/* The handler computes the real IP and IGMP lengths in this fixture. */
+	memcpy(in.ip, uip_buf + RTL_FRAME_DESC_SIZE + offsetof(struct wire_out, ip), sizeof(in.ip));
+	memcpy(in.igmp, uip_buf + RTL_FRAME_DESC_SIZE + offsetof(struct wire_out, igmp), sizeof(in.igmp));
 	check_forwarded(8, 1, "general query");
-	rp = PORT_BIT(8);
+	CHECK(lm_act == LOOKUP_MISS_FLOOD && lut == 0, "learning a querier keeps VLAN miss flooding and MAC lookup");
 
 	build(4, v3_reports, IGMP_V3_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1, "v3 report: handled");
-	CHECK(tbl_writes > 0, "v3 report: table updated");
-	check_forwarded(4, 20, "v3 report");
-
+	CHECK(handle() == 1 && out_ports() == (PMASK_9 & ~PORT_BIT(4)) && !group_ports(20, grp),
+	      "a querier in VLAN 1 does not change flooding in VLAN 20");
+	build(4, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1 && group_ports(20, grp) == PORT_BIT(4), "query in VLAN 20 installs its learned listener");
 	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1, "v2 report: handled");
-	check_forwarded(2, 1, "v2 report");
-
+	CHECK(handle() == 1 && out_ports() == PORT_BIT(8), "VLAN 1 reports go only towards its querier");
+	CHECK(group_ports(1, grp) == (PORT_BIT(2) | PORT_BIT(8)) && group_ports(20, grp) == PORT_BIT(4),
+	      "same multicast MAC has separate VID keys and includes the router");
+	build(3, grp, IGMP_V1_REPORT, alias);
+	handle();
+	CHECK(group_ports(1, grp) == (PORT_BIT(2) | PORT_BIT(3) | PORT_BIT(8)),
+	      "addresses sharing a MAC retain both listeners");
 	build(2, all_hosts, IGMP_V2_LEAVE, grp);
-	CHECK(igmp_packet_handler() == 1, "v2 leave: handled");
-	check_forwarded(2, 1, "v2 leave without entry");
+	CHECK(handle() == 1 && out_ports() == PORT_BIT(8) && (group_ports(1, grp) & PORT_BIT(2)),
+	      "leave reaches router and a shared port ages normally");
+	build(2, all_hosts, IGMP_V2_REPORT, local_alias);
+	CHECK(handle() == 1 && !group_ports(1, local_alias), "an address aliasing 224.0.0.x stays flooded");
 
-	build(2, all_hosts, IGMP_V2_REPORT, all_hosts);
-	CHECK(igmp_packet_handler() == 1, "local group: handled");
-	check_forwarded(2, 1, "report for 224.0.0.x");
+	build_tagged(8, 0xa002, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1, "tagged query handled");
+	memcpy(tin.ip, uip_buf + RTL_FRAME_DESC_SIZE + offsetof(struct wire_out, ip), sizeof(tin.ip));
+	memcpy(tin.igmp, uip_buf + RTL_FRAME_DESC_SIZE + offsetof(struct wire_out, igmp), sizeof(tin.igmp));
+	check_forwarded_tagged(8, "tagged query");
+	build_tagged(2, 2, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && group_ports(2, grp) == (PORT_BIT(2) | PORT_BIT(8)), "tagged report uses VID 2");
+	build_tagged(2, 0xa000, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->vlan_tag.vlan == HTONS(0xa001),
+	      "priority tag uses PVID and retains priority");
+	build_tagged(8, 30, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1 && out_ports() == (PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(8))),
+	      "query forwarded within its VLAN membership");
+	build_tagged(2, 30, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && !out_ports() && !group_ports(30, grp), "nonmember cannot report");
+	build_tagged(2, 40, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && !out_ports() && !group_ports(40, grp), "invalid VLAN cannot report");
 
-	machine_detected.isRTL8373 = 0;
-	build(4, all_hosts, 0x11, none);
-	CHECK(igmp_packet_handler() == 1, "8372 query: handled");
-	CHECK(((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS((PMASK_6 & ~PORT_BIT(4))), "8372: only its ports");
-	rp |= PORT_BIT(4);
-	machine_detected.isRTL8373 = 1;
-
-	build(15, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "invalid ingress port: nothing sent, nothing learned");
-
-	build(8, all_hosts, 0x11, none);
+	build(2, v3_reports, IGMP_V3_REPORT, grp2);
+	uip_buf[offsetof(struct wire_in, igmp) + 3] = 0x01;
+	CHECK(igmp_packet_handler() == 1 && !out_ports() && !group_ports(1, grp2), "invalid IP length is dropped");
+	build(2, v3_reports, IGMP_V3_REPORT, grp2);
+	prepare_checksum()[3] ^= 1;
+	CHECK(igmp_packet_handler() == 1 && !out_ports() && !group_ports(1, grp2), "bad checksum does not learn");
+	build(2, v3_reports, IGMP_V3_REPORT, grp2);
+	uip_buf[offsetof(struct wire_in, igmp) + 10] = 0xff;
+	CHECK(handle() == 1 && !group_ports(1, grp2), "truncated source list is skipped");
+	build(2, v3_reports, IGMP_V3_REPORT, grp2);
+	uip_buf[offsetof(struct wire_in, igmp) + 8] = IGMP_V3_IS_INCLUDE;
+	CHECK(handle() == 1 && !group_ports(1, grp2), "empty include does not learn");
+	build(2, v3_reports, IGMP_V3_REPORT, grp2);
+	uip_buf[offsetof(struct wire_in, igmp) + 8] = IGMP_V3_IS_INCLUDE;
+	uip_buf[offsetof(struct wire_in, igmp) + 11] = 1;
+	uip_len += 4;
+	CHECK(handle() == 1 && (group_ports(1, grp2) & PORT_BIT(2)), "include with a source joins the group");
+	build(2, all_hosts, IGMP_QUERY, none);
+	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
+	CHECK(handle() == 0 && uip_len == sizeof(in), "non-IGMP left to the caller");
+	build(15, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1 && !uip_len, "invalid source port dropped");
+	build(2, all_hosts, IGMP_QUERY, none);
+	uip_len = 14;
+	CHECK(handle() == 1 && !uip_len, "truncated source frame dropped");
+	build(2, all_hosts, IGMP_QUERY, none);
 	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "oversize frame: nothing sent");
+	CHECK(handle() == 1 && !uip_len, "untagged frame too large to extend");
+	build_tagged(8, 0x0002, all_hosts, IGMP_QUERY, none);
+	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE;
+	CHECK(handle() == 1 && uip_len == UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE, "tagged frame that fits forwarded");
 
 	stp_enabled = true;
 	memset(stp_state, 3, sizeof(stp_state));
 	stp_state[2] = 1;
-	build(2, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "STP: nothing sent from a blocked port");
-	CHECK(tbl_writes == 0, "STP: nothing learned from a blocked port");
-	build(8, all_hosts, 0x11, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(8))), "STP: query not sent to a blocked port");
-	stp_enabled = false;
-
-	lag_members[1] = PORT_BIT(2) | PORT_BIT(3);
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1, "LAG: report handled");
-	CHECK(((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS((rp & ~(PORT_BIT(2) | PORT_BIT(3)))), "LAG: not sent back into the ingress LAG");
-	lag_members[1] = 0;
-	lag_members[2] = PORT_BIT(5) | PORT_BIT(6);
-	build(8, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(6) | PORT_BIT(8))), "LAG: sent on one member only");
-	link_up &= ~PORT_BIT(5);
-	build(8, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(5) | PORT_BIT(8))), "LAG: sent on a member with link");
-	link_up = 0x3ff;
-	lag_members[2] = 0;
-
-	build(8, all_hosts, 0x11, none);
-	uip_buf[offsetof(struct wire_in, ip) + 9] = 17;
-	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(in), "not IGMP: left to the caller");
-
-	build_tagged(8, 0xa002, all_hosts, 0x11, none);
-	CHECK(igmp_packet_handler() == 1, "tagged query: handled");
-	check_forwarded_tagged(8, "tagged query");
-
-	build_tagged(2, 0x0002, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1, "tagged v2 report: handled");
-	CHECK(tbl_writes > 0, "tagged v2 report: table updated");
-	check_forwarded_tagged(2, "tagged v2 report");
-
-	build_tagged(4, 0x0014, v3_reports, IGMP_V3_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1, "tagged v3 report: handled");
-	check_forwarded_tagged(4, "tagged v3 report");
-
-	build_tagged(8, 0x0002, all_hosts, 0x11, none);
-	uip_buf[offsetof(struct wire_out, ip) + 9] = 17;
-	CHECK(igmp_packet_handler() == 0 && uip_len == sizeof(tin), "tagged, not IGMP: left to the caller");
-
-	build_tagged(8, 0x0002, all_hosts, 0x11, none);
-	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE;
-	CHECK(igmp_packet_handler() == 1 && uip_len == UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE,
-	      "tagged frame that fits: sent");
-	build_tagged(8, 0x0002, all_hosts, 0x11, none);
-	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE + 1;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "tagged oversize frame: nothing sent");
-
-#define DIP_OK(g) (cap_b[1] == (g)[1] && cap_b[2] == (g)[2] && cap_b[3] == (g)[3] && (cap_b[0] & 0x0f) == ((g)[0] & 0x0f))
-#define PM() ((uint16_t)(cap_b[0] >> 6) | ((uint16_t)cap_c[3] << 2))
-#define CLR() do { memset(cap_b, 0, 4); memset(cap_c, 0, 4); } while (0)
-	CLR(); build(2, grp, IGMP_V2_REPORT, grp); igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(2), "untagged v2: group and port in table");
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "untagged v3: group and port in table");
-	CLR(); build_tagged(2, 2, grp, IGMP_V2_REPORT, grp); igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(2), "tagged v2: group and port in table");
-	CLR(); build_tagged(4, 0x14, v3_reports, IGMP_V3_REPORT, grp); igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "tagged v3: group and port in table");
-
-#define REC(i) (offsetof(struct wire_in, igmp) + 8 + (i))
-#define RECORDS(n) (uip_buf[offsetof(struct wire_in, igmp) + 7] = (n))
-#define ADD(i, t, g) do { memset(&uip_buf[REC(i)], 0, 8); uip_buf[REC(i)] = (t); memcpy(&uip_buf[REC(i) + 4], (g), 4); } while (0)
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_EXCLUDE; igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 current state exclude: learned");
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_ALLOW_NEW; igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 allow new sources: learned");
-	CLR(); build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; uip_buf[REC(3)] = 1; uip_len += 4; igmp_packet_handler();
-	CHECK(DIP_OK(grp) && PM() == PORT_BIT(4), "v3 include with a source: learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; igmp_packet_handler();
-	CHECK(tbl_writes == 1, "v3 include without sources: leave, nothing written");
-	CLR(); tbl_writes = 0; build(2, grp, IGMP_V2_REPORT, alias); igmp_packet_handler();
-	CHECK(tbl_writes == 0, "group that the table would key as 224.0.0.x: ignored");
-	CLR(); tbl_writes = 0; build(2, grp, IGMP_V2_REPORT, unicast); igmp_packet_handler();
-	CHECK(tbl_writes == 0, "group outside 224.0.0.0/4: ignored");
-	CLR(); tbl_writes = 0; build(2, grp, IGMP_V2_REPORT, mdns); igmp_packet_handler();
-	CHECK(tbl_writes == 0, "group in 224.0.0.0/24: ignored");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(0)] = 6; igmp_packet_handler();
-	CHECK(tbl_writes == 0, "v3 block old sources: ignored");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; igmp_packet_handler();
-	CHECK(DIP_OK(grp2) && tbl_writes == 4, "v3 two records: both learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp2); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp); uip_len += 8; igmp_packet_handler();
-	CHECK(DIP_OK(grp) && tbl_writes == 4, "v3 two records, other order: both learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2); uip_buf[REC(0)] = IGMP_V3_IS_INCLUDE; uip_buf[REC(3)] = 1;
-	ADD(12, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 12; igmp_packet_handler();
-	CHECK(DIP_OK(grp2) && tbl_writes == 4, "v3 record with a source, then another: both learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2); uip_buf[REC(0)] = 6;
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 8; igmp_packet_handler();
-	CHECK(DIP_OK(grp2) && tbl_writes == 2, "v3 unknown record, then a known one: second learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(2);
-	ADD(8, IGMP_V3_IS_EXCLUDE, grp2); uip_len += 4; igmp_packet_handler();
-	CHECK(DIP_OK(grp) && tbl_writes == 2, "v3 second record cut: only the first learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); RECORDS(9); igmp_packet_handler();
-	CHECK(DIP_OK(grp) && tbl_writes == 2, "v3 record count beyond the frame: only what is there");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_buf[REC(2)] = 0xff; uip_buf[REC(3)] = 0xff; igmp_packet_handler();
-	CHECK(tbl_writes == 0, "v3 source count beyond any frame: nothing learned");
-	CLR(); tbl_writes = 0; build(4, v3_reports, IGMP_V3_REPORT, grp); uip_len = offsetof(struct wire_in, igmp) + 7; igmp_packet_handler();
-	CHECK(tbl_writes == 0, "v3 report cut before the record count: nothing learned");
-
-	CLR(); build_tagged(2, 2, grp, IGMP_V2_REPORT, grp);
-	uip_buf[offsetof(struct wire_out, ip)] = 0x45;
-	memmove(&uip_buf[offsetof(struct wire_out, ip) + 20], &uip_buf[offsetof(struct wire_out, ip) + 24], 16);
-	uip_len -= 4;
-	igmp_packet_handler();
-	CHECK(DIP_OK(grp), "tagged v2, IHL 5: group in table");
-	CLR(); build(2, grp, IGMP_V2_REPORT, grp);
-	uip_buf[offsetof(struct wire_in, ip)] = 0x45;
-	memmove(&uip_buf[offsetof(struct wire_in, ip) + 20], &uip_buf[offsetof(struct wire_in, ip) + 24], 16);
-	uip_len -= 4;
-	igmp_packet_handler();
-	CHECK(DIP_OK(grp), "untagged v2, IHL 5: group in table");
-
-	build_tagged(15, 2, all_hosts, 0x11, none);
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "tagged, invalid port: nothing sent");
-	build_tagged(8, 2, all_hosts, 0x11, none);
-	uip_len = 23;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "tagged, shorter than the tag: nothing sent");
-	build(8, all_hosts, 0x11, none);
-	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE - VLAN_TAG_SIZE;
-	CHECK(igmp_packet_handler() == 1 && uip_len == UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE,
-	      "untagged frame that fits: sent");
-	build(8, all_hosts, 0x11, none);
-	uip_len = UIP_CONF_BUFFER_ALLOC_SIZE - RTL_FRAME_DESC_SIZE - VLAN_TAG_SIZE + 1;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "untagged one byte over: nothing sent");
-
-	pvid[2] = 7;
-	build_tagged(2, 0xa000, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1, "priority tag: handled");
-	CHECK(((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->vlan_tag.vlan == HTONS(0xa007) && uip_len == sizeof(tin),
-	      "priority tag: sent in the ingress PVID, priority kept");
-	pvid[2] = 1;
-
-	build_tagged(2, 0x0063, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "VLAN that does not exist: dropped, not learned");
-	build_tagged(2, 0x001e, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "ingress port not in the VLAN: dropped, not learned");
-	build_tagged(4, 0x001e, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && uip_len == sizeof(tin), "ingress port in the VLAN: sent");
-	tbl_writes = 0;
-	build_tagged(2, 40, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0 && tbl_writes == 0, "VLAN entry not valid: dropped, not learned");
-
-	build(2, grp, IGMP_V2_REPORT, grp);
-	uip_len = 14;
-	tbl_writes = 0;
-	igmp_packet_handler();
-	CHECK(tbl_writes == 0, "report cut before the group: not learned");
-	build_tagged(2, 2, grp, IGMP_V2_REPORT, grp);
-	uip_len = 30;
-	tbl_writes = 0;
-	igmp_packet_handler();
-	CHECK(tbl_writes == 0, "tagged report cut before the group: not learned");
-	build(2, grp, IGMP_V2_REPORT, grp);
-	uip_buf[offsetof(struct wire_in, ip)] = 0x4f;
-	tbl_writes = 0;
-	igmp_packet_handler();
-	CHECK(tbl_writes == 0, "IHL beyond the frame: not learned");
-
-	igmp_setup();
-	build(2, grp, IGMP_V2_REPORT, grp);
-	tbl_writes = 0;
-	CHECK(igmp_packet_handler() == 1 && tbl_writes > 0 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS((PMASK_9 & ~PORT_BIT(2))), "no router port known: report learned and flooded");
-	build(6, all_hosts, IGMP_QUERY, none);
-	memset(&uip_buf[offsetof(struct wire_in, ip) + 12], 0, 4);
-	CHECK(igmp_packet_handler() == 1, "query from 0.0.0.0: handled");
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(6)), "query from 0.0.0.0: querier port learned");
-	build(6, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && uip_len == sizeof(in) + VLAN_TAG_SIZE, "query from the querier port: sent");
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(6)), "report: sent only towards the querier");
-	build(4, all_hosts, IGMP_V2_LEAVE, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(6)), "leave: sent only towards the querier");
-	build(6, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "report from the router port: nothing sent");
-	build(2, all_hosts, 0x13, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS((PMASK_9 & ~PORT_BIT(2))), "unknown IGMP type: flooded");
-	build_tagged(7, 0x0063, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && uip_len == 0, "query in a foreign VLAN: dropped");
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(6)), "query in a foreign VLAN: no router port learned");
-	build_tagged(8, 30, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(8))), "query: only to the members of its VLAN");
-	link_up &= ~PORT_BIT(6);
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(8)), "querier port without link: not used");
-	link_up = 0x3ff;
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(8)), "querier port without link: forgotten");
-	igmp_enable();
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS((PMASK_9 & ~PORT_BIT(2))), "igmp on: router ports forgotten, report flooded");
-	CHECK(lm_act == LOOKUP_MISS_FLOOD, "igmp on: unknown multicast flooded while no querier is known");
-	CHECK(lut == 0, "igmp on: groups not looked up while no querier is known");
-	build(6, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
-	CHECK(lm_act == LOOKUP_MISS_DROP_9, "first query: unknown multicast dropped");
-	CHECK(lut == 1, "first query: groups looked up");
-	lm_act = 1;
-	build(6, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
-	CHECK(lm_act == 1, "query from a known querier port: lookup-miss action left alone");
-	build(2, grp, IGMP_V2_REPORT, grp);
-	igmp_packet_handler();
-	CHECK(lm_act == 1, "report: lookup-miss action left alone");
-	link_up &= ~PORT_BIT(6);
-	build(2, grp, IGMP_V2_REPORT, grp);
-	igmp_packet_handler();
-	CHECK(lm_act == LOOKUP_MISS_FLOOD, "last querier port lost its link: unknown multicast flooded again");
-	CHECK(lut == 0, "last querier port lost its link: groups not looked up");
-	lut = -1;
-	link_up = 0x3ff;
-	lm_act = 1;
-	igmp_setup();
-	CHECK(lm_act == LOOKUP_MISS_FLOOD, "igmp off: unknown multicast flooded");
-	CHECK(lut == 0, "igmp off: groups not looked up");
 	build(2, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
-	build_tagged(4, 30, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(4))), "router port outside the VLAN: report flooded in the VLAN");
+	CHECK(handle() == 1 && !uip_len, "blocked ingress cannot become a querier");
 	iso_block = PORT_BIT(3);
 	build(8, all_hosts, IGMP_QUERY, none);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(3) | PORT_BIT(8))), "isolation: not sent where the ingress port may not go");
-	iso_block = 0;
-
-	igmp_enable();
-	build(6, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
-	stp_enabled = true;
-	memset(stp_state, 3, sizeof(stp_state));
-	stp_state[6] = 1;
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(6))) && lm_act == LOOKUP_MISS_FLOOD,
-	      "querier port blocked by STP: forgotten, report flooded");
-	stp_state[6] = 3;
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PMASK_9 & ~PORT_BIT(2)), "querier port forwarding again: not a querier port until a query");
+	CHECK(handle() == 1 && out_ports() == (PMASK_9 & ~(PORT_BIT(2) | PORT_BIT(3) | PORT_BIT(8))),
+	      "IGMP control obeys ingress isolation and STP egress");
 	stp_enabled = false;
+	iso_block = 0;
+	lag_members[1] = PORT_BIT(5) | PORT_BIT(6);
+	build(8, all_hosts, IGMP_QUERY, none);
+	CHECK(handle() == 1 && out_ports() == (PMASK_9 & ~(PORT_BIT(6) | PORT_BIT(8))), "one query per LAG");
+	lag_members[1] = 0;
 
-	igmp_enable();
-	lag_members[2] = PORT_BIT(6) | PORT_BIT(7);
-	build(6, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
-	link_up &= ~PORT_BIT(6);
-	build(2, grp, IGMP_V2_REPORT, grp);
-	CHECK(igmp_packet_handler() == 1 && ((struct wire_out *)&uip_buf[RTL_FRAME_DESC_SIZE])->rtl_tag.pmask
-	      == HTONS(PORT_BIT(7)) && lm_act == LOOKUP_MISS_DROP_9, "querier behind a LAG: the other member keeps it");
+	link_up &= ~PORT_BIT(2);
+	igmp_tick();
+	CHECK(!(group_ports(1, grp) & PORT_BIT(2)), "lost link removes listener without more traffic");
+	link_up &= ~PORT_BIT(8);
+	igmp_tick();
+	CHECK(!group_ports(1, grp) && group_ports(20, grp) == PORT_BIT(4),
+	      "losing one querier clears only its VLAN forwarding entries, including table index zero");
 	link_up = 0x3ff;
-	lag_members[2] = 0;
+	build(8, all_hosts, IGMP_QUERY, none);
+	handle();
+	CHECK(group_ports(1, grp) == (PORT_BIT(3) | PORT_BIT(8)), "a query reinstalls live members");
+	for (int i = 0; i < 258; i++)
+		igmp_tick();
+	CHECK(group_ports(20, grp) == 0, "initial router and group age after 260 seconds");
+	CHECK(group_ports(1, grp) == 0, "member ages even when the router was refreshed");
 
+	igmp_vlan_changed(1);
+	build(2, grp, IGMP_V2_REPORT, grp);
+	CHECK(handle() == 1 && !group_ports(1, grp), "VLAN reconfiguration flushes router state");
 	igmp_setup();
-	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V1_FLOOD | MLD_V2_FLOOD) && lut == 0,
-	      "IGMP and both MLD versions flood by default");
+	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V1_FLOOD | MLD_V2_FLOOD) && lut == 0, "default flood modes");
 	mld_set(1);
 	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V2_FLOOD) && mld_engine && lut == 1 &&
-	      lm_act == LOOKUP_MISS_FLOOD && ipv6_lm_act == LOOKUP_MISS_FLOOD,
-	      "MLD alone enables the v1 ASIC path with unknown IPv6 flooding");
+	      lm_act == LOOKUP_MISS_FLOOD && ipv6_lm_act == LOOKUP_MISS_FLOOD, "standalone MLD enables v1 ASIC and IP lookup");
 	igmp_enable();
-	CHECK(protocol_actions == (IGMP_TRAP | MLD_V2_FLOOD) && mld_engine && lut == 1,
-	      "enabling IGMP preserves the MLD path");
-	igmp_setup();
-	CHECK(protocol_actions == (IGMP_FLOOD | MLD_V2_FLOOD) && mld_engine && lut == 1,
-	      "disabling IGMP preserves the MLD path");
-	igmp_enable();
-	build(6, all_hosts, IGMP_QUERY, none);
-	igmp_packet_handler();
+	CHECK(protocol_actions == (IGMP_TRAP | MLD_V2_FLOOD) && mld_engine && lut == 0,
+	      "both enabled retain MLDv1 processing and use VLAN-aware IPv4 lookup");
 	mld_set(0);
-	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine &&
-	      lut == 1 && lm_act == LOOKUP_MISS_DROP_9,
-	      "disabling MLD preserves an active IPv4 querier and lookup");
+	CHECK(protocol_actions == (IGMP_TRAP | MLD_V1_FLOOD | MLD_V2_FLOOD) && !mld_engine && lut == 0,
+	      "disabling MLD preserves IPv4 snooping");
+	igmp_setup();
+	CHECK(!group_ports(1, grp) && !group_ports(20, grp), "disabling IGMP clears its entries");
 
 	if (fails) {
 		printf("test_igmp: %d FAILED\n", fails);

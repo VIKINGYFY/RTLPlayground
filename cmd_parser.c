@@ -931,6 +931,7 @@ void parse_vlan(void)
 			goto err;
 
 		if (cmd_words_len == 3 && cmd_compare(2, "d")) {
+			igmp_vlan_changed(vlan_settings.vlan);
 			vlan_delete(vlan_settings.vlan);
 			return;
 		}
@@ -985,6 +986,7 @@ void parse_vlan(void)
 				goto err;
 		}
 		vlan_create();
+		igmp_vlan_changed(vlan_settings.vlan);
 	} else if (cmd_compare(1, "show")) {
 		vlan_dump();
 	} else {
