@@ -1729,7 +1729,10 @@ function renderInfo() {
             localStorage.setItem("rtl_host", S.info.hostname);
         } catch (e) {}
     }
-    if (S.info.sw_ver) $("fver").textContent = S.info.sw_ver;
+    var version = S.info.sw_ver || "";
+    var hash = /-([0-9a-f]{7})$/i.exec(version);
+    $("fver").textContent = hash ? version.slice(0, hash.index) : version;
+    $("fhash").textContent = hash ? hash[1] : "";
 }
 
 var infoRequest;
