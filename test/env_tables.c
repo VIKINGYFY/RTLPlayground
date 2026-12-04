@@ -86,6 +86,7 @@ uint8_t  vlan_names[VLAN_NAMES_SIZE];
 uint16_t vlan_ptr;
 uint8_t  sfp_pins_last = 0xff;
 uint8_t  sfp_options[2];
+uint8_t  sfp_speed[2];
 char     sfp_module_vendor[2][17];
 char     sfp_module_model[2][17];
 char     sfp_module_serial[2][17];

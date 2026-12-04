@@ -8,6 +8,7 @@
 #include "rtl837x_flash.h"
 #include "rtl837x_pins.h"
 #include "rtl837x_serdes.h"
+#include "sfp.h"
 #include "uip.h"
 #include "html_data.h"
 #include "stdint.h"
@@ -44,18 +45,12 @@ extern __code const uint8_t * __code const hex;
 extern __xdata uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
 
 extern __xdata uint8_t sfr_data[4];
-extern __xdata uint8_t sfp_pins_last;
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
 
 extern __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
 extern __xdata uint16_t cmd_history_ptr;
 
 extern __xdata struct flash_region_t flash_region;
-
-extern __xdata char sfp_module_vendor[2][17];
-extern __xdata char sfp_module_model[2][17];
-extern __xdata char sfp_module_serial[2][17];
-extern __xdata uint8_t sfp_options[2];
 
 extern __xdata uint16_t lldp_logical_port_status;
 extern __xdata bool lldp_enabled;
@@ -1057,6 +1052,8 @@ void send_ports(void)
 
 		if (port_to_sds_usage(i) == SDS_SFP) {
 			uint8_t sfp = port_to_sds(i); 
+			str_code_to_html("," JSONQUOTE("sfp_speed") ":");
+			itoa_html(sfp_speed[sfp]);
 			str_code_to_html("," JSONQUOTE("isSFP") ":true," JSONQUOTE("enabled") ":");
 			if (!(sfp_pins_last & (0x1 << (sfp << 2)))) {
 				bool_to_json(1);

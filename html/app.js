@@ -988,7 +988,6 @@ function i18nApply() {
 var S = {
     ports: [],
     n: 0,
-    sfpSlot: [],
     info: {},
     detail: null,
     tip: null,
@@ -996,7 +995,6 @@ var S = {
     prev: null,
     prevT: 0,
     rates: [],
-    mtu: [],
 };
 var $ = function(id) {
     return document.getElementById(id)
@@ -1154,6 +1152,7 @@ var CONF_CMDS = [
     /^port\s+\d+\s+(10m|100m|1g|2g5|5g|10g|auto|on|off)(\s+(half|full))?$/,
     /^port\s+\d+\s+name(\s+\S+)?$/,
     /^port\s+\d+\s+lldp\s+(permit|block)+$/,
+    /^sfp\s+\d+\s+(auto|100m|1g|2g5|10g)$/,
     /^eee\s+(on|off)(\s+\d+)?(\s+(100m|1g|2g5))?$/,
     /^mirror(\s+\d+)(\s+\d+[tr]?)+$/, /^mirror\s+off$/,
     /^lag\s+[1-4](\s+\d+)+$/, /^lag\s+[1-4]\s+d$/,
@@ -1481,13 +1480,6 @@ function pollStatus() {
         var now = Date.now();
         if (!S.n) {
             S.n = s.length;
-            var slot = 0;
-            s.forEach(function(p) {
-                if (p.isSFP) {
-                    slot++;
-                    S.sfpSlot[p.port - 1] = slot;
-                }
-            });
             buildStrip();
         }
         if (S.prev) {
@@ -1864,6 +1856,7 @@ var SFPRATES = [
     ["1g", "1G"],
     ["100m", "100M"]
 ];
+var SFP_SPEEDS = ["auto", "100m", "1g", "2g5", null, "10g"];
 
 // Map adv strings to dropdown values for forced speed detection
 var SPEED_MAP = {
@@ -1887,7 +1880,8 @@ function buildPorts() {
         var i = p.port - 1;
         var spd = h("select", {
             class: "in",
-            id: "pspd" + i
+            id: "pspd" + i,
+            onchange: function() { this.dataset.dirty = "1"; }
         });
         (p.isSFP ? SFPRATES : SPEEDS).forEach(function(o) {
             spd.appendChild(h("option", {
@@ -1919,6 +1913,7 @@ function buildPorts() {
         }), h("i")]);
         sw.firstChild.defaultChecked = p.enabled;
         sw.firstChild.checked = p.enabled;
+        sw.firstChild.disabled = p.isSFP;
         tr.insertCell().appendChild(sw);
         tr.insertCell().appendChild(h("input", {
             class: "in sm",
@@ -1935,7 +1930,6 @@ function buildPorts() {
                 applyPort(i)
             }
         }));
-        S.mtu[i] = parseInt(p.mtu, 16);
     });
 }
 
@@ -1948,15 +1942,12 @@ function portsStatus() {
         if (mc) mc.textContent = parseInt(p.macs, 16) & 0x1fff;
         if (el) el.innerHTML = linkBadge(p);
         var enabled = $("pen" + i);
-        // Follow SFP hotplug unless the switch has an unapplied edit.
-        if (p.isSFP && enabled &&
-            (enabled.checked === enabled.defaultChecked || enabled.checked === p.enabled)) {
-            enabled.defaultChecked = p.enabled;
+        if (p.isSFP && enabled) {
             enabled.checked = p.enabled;
         }
         var sel = $("pspd" + i),
-            v = p.isSFP ? 0 : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
-        if (sel && v && document.activeElement !== sel) sel.value = v;
+            v = p.isSFP ? SFP_SPEEDS[p.sfp_speed] : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
+        if (sel && v && !sel.dataset.dirty && document.activeElement !== sel) sel.value = v;
     });
 }
 
@@ -1966,8 +1957,10 @@ function applyPort(i) {
     var name = $("pname" + i).value.trim();
     var enabled = $("pen" + i);
     var en = enabled.checked;
-    var spd = $("pspd" + i).value;
-    var mtu = parseInt($("pmtu" + i).value, 10);
+    var speed = $("pspd" + i);
+    var spd = speed.value;
+    var mtuInput = $("pmtu" + i);
+    var mtu = mtuInput.valueAsNumber;
     var oldName = p.name || "";
     if (name !== oldName) {
         if (name && !/^\S{1,15}$/.test(name)) {
@@ -1976,20 +1969,20 @@ function applyPort(i) {
         }
         cmds.push("port " + p.port + " name" + (name ? " " + name : ""));
     }
-    if (!en) cmds.push("port " + p.port + " off");
-    else if (p.isSFP) {
-        if (!p.enabled) cmds.push("port " + p.port + " on");
-        cmds.push("sfp " + S.sfpSlot[i] + " " + spd);
+    if (p.isSFP) {
+        if (speed.dataset.dirty) cmds.push("sfp " + p.port + " " + spd);
+    } else if (!en) {
+        cmds.push("port " + p.port + " off");
     } else cmds.push("port " + p.port + " " + spd);
-    if (mtu && mtu !== S.mtu[i]) {
-        if (mtu < 64 || mtu > 16383) {
-            toast(t("pt_mtu_err"), "err");
-            return;
-        }
-        cmds.push("mtu " + p.port + " " + mtu);
+    if (!mtuInput.checkValidity()) {
+        toast(t("pt_mtu_err"), "err");
+        return;
     }
+    if (Number.isFinite(mtu) && mtu !== parseInt(p.mtu, 16)) cmds.push("mtu " + p.port + " " + mtu);
+    if (!cmds.length) return;
     postCmds(cmds).then(function() {
-        if (p.isSFP && enabled.checked === en) enabled.defaultChecked = en;
+        if (speed.value === spd) delete speed.dataset.dirty;
+        return pollStatus();
     }).catch(function() {});
 }
 tabHooks.ports = {
@@ -4321,6 +4314,7 @@ var CONF_OVERWRITE = [
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
     /^port\s+\d{1,2}(?!\s+(name|lldp)\b)/, /^port\s+\d{1,2}\s+name\b/,
+    /^sfp\s+\d{1,2}\b/,
     /^mirror\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
     /^stp\s+(prio|hello|maxage|fwd|txhold|version|pathcost|bpdu)\b/,
