@@ -193,6 +193,10 @@ starting with `r1` every day. Failed builds consume their revision, and
 report the same version as the default image name. Build from a clean checkout
 when publishing an image so the recorded commit identifies its source.
 
+The Build and release firmware workflow validates pushes and pull requests.
+Default-branch pushes and manual runs on the default branch build all machines
+and publish the verified images and a SHA256 manifest in the same workflow.
+
 > [!TIP]
 > You can write configuration parameters in config.txt (see below) in order your switch to get
 > straight at the first boot, a correct IP configuration.
@@ -317,6 +321,10 @@ While waiting for a lease, the switch is reachable at `192.168.10.10` on
 
 > [!TIP]
 > The default password is `1234`.
+
+Use **System → Maintenance → Restore factory settings** to apply the firmware's
+default startup configuration and reboot. Check the DHCP lease for the new
+management address when using the factory DHCP configuration.
 
 ## (9) The command line
 

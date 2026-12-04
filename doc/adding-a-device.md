@@ -305,9 +305,11 @@ make -C test          # host-side unit tests
 ```
 
 `make machine_check` checks every entry in `machine/machines.json`, so a new
-target is covered without registering it anywhere else. CI
-(`.github/workflows/build.yml`) runs it on every push and pull
-request, alongside full builds for a 4+2 and an 8+1 board.
+target is covered without registering it anywhere else. The workflow in
+`.github/workflows/build.yml` checks the registry on pushes and pull
+requests. On the default branch it builds and publishes images for every
+entry. Other branches and pull requests compile representative 4+2 and 8+1
+boards.
 
 A successful compile only proves the definition is syntactically valid. The
 actual behaviour — port numbering, SFP detection, LEDs — has to be confirmed on
