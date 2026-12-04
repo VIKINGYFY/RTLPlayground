@@ -18,6 +18,8 @@
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
 #include "rtl837x_phy.h"
+#include "phy.h"
+#include "rtl837x_sfr.h"
 #include "test/support.h"
 #include "rtl837x_lacp.h"
 
@@ -123,7 +125,12 @@ void     flash_read_bulk(uint8_t *dst)
 const char *get_flash_size_str(void) { return "2M"; }
 uint8_t  sfp_read_reg(uint8_t slot, uint8_t reg) { (void)slot; (void)reg; return 0; }
 bool     gpio_pin_test(uint8_t pin) { (void)pin; return false; }
-void     phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg) { (void)phy_id; (void)dev_id; (void)reg; }
+uint16_t test_phy_status[10];
+void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)
+{
+	if (phy_id < 10 && dev_id == PHY_MMD31 && reg == PHY_MMD31_PHYSR)
+		SFR_DATA_U16 = test_phy_status[phy_id];
+}
 void     phy_write(uint8_t phy_id, uint8_t dev_id, uint16_t reg, uint16_t val) { (void)phy_id; (void)dev_id; (void)reg; (void)val; }
 void     phy_reset(uint8_t port) { (void)port; }
 uint8_t  stp_port_role(uint8_t port) { (void)port; return 0; }

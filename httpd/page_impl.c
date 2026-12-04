@@ -980,12 +980,12 @@ void send_isolation(void)
 	char_to_html(']');
 }
 
-static bool linkspeed_to_json(uint8_t i)
+static uint8_t linkspeed_to_json(uint8_t i)
 {
 	reg_read_m(RTL837X_REG_LINKS_STS);
 	if (!(sfr_data[(i >> 3) + 1] & (1 << (i & 7)))) {
 		str_code_to_html("DOWN");
-		return false;
+		return PHYSR_SPEED_DOWN;
 	}
 	reg_read_m(i < 8 ? RTL837X_REG_LINKS : RTL837X_REG_LINKS_89);
 	uint8_t code = sfr_data[3 - ((i & 7) >> 1)];
@@ -1000,9 +1000,9 @@ static bool linkspeed_to_json(uint8_t i)
 	case 6: str_code_to_html("5G"); break;
 	default:
 		str_code_to_html("DOWN");
-		return false;
+		return PHYSR_SPEED_DOWN;
 	}
-	return true;
+	return code;
 }
 
 void send_ports(void)
@@ -1154,18 +1154,23 @@ void send_traffic(void)
 
 		str_code_to_html("," JSONQUOTE("link") ":\"");
 
-		bool link_up = linkspeed_to_json(i);
+		uint8_t speed = linkspeed_to_json(i);
 		char_to_html('"');
-		if (link_up) {
+		if (speed != PHYSR_SPEED_DOWN) {
 			enum sds_type usage = port_to_sds_usage(i);
-			// SFP and fixed SerDes links run full duplex. Copper PHYs report their negotiated mode.
+			// Match the PHY speed to the MAC during link changes before reporting duplex.
+			bool duplex_known = true;
 			bool full_duplex = true;
 			if (usage != SDS_SFP && usage != SDS_FIXED_LINK) {
 				phy_read(i, PHY_MMD31, PHY_MMD31_PHYSR);
-				full_duplex = (SFR_DATA_U16 & PHYSR_FULL_DUPLEX) != 0;
+				uint16_t status = SFR_DATA_U16;
+				duplex_known = PHYSR_SPEED(status) == speed;
+				full_duplex = (status & PHYSR_FULL_DUPLEX) != 0;
 			}
-			str_code_to_html("," JSONQUOTE("full_duplex") ":");
-			bool_to_json(full_duplex);
+			if (duplex_known) {
+				str_code_to_html("," JSONQUOTE("full_duplex") ":");
+				bool_to_json(full_duplex);
+			}
 		}
 
 		STAT_GET(STAT_COUNTER_TX_PKTS, i);

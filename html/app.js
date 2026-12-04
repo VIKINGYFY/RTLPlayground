@@ -351,7 +351,7 @@ var LANG = {
         sc_mcast: "Multicast",
         sc_ucast: "Unknown unicast",
         sc_umcast: "Unknown multicast",
-        sc_err: "Storm limit must be 1-1048575 pps or 1-10000000 kbit/s",
+        sc_err: "Storm limit must be 1-1048575 pps or 1-10000000 Kbit/s",
         sc_note: "Frames of a type above its limit are dropped where they enter the switch.",
         sy_network: "Network",
         sy_mode: "Addressing",
@@ -822,7 +822,7 @@ var LANG = {
         sc_mcast: "组播",
         sc_ucast: "未知单播",
         sc_umcast: "未知组播",
-        sc_err: "风暴控制阈值必须为 1-1048575 pps 或  1-10000000 kbit/s",
+        sc_err: "风暴控制阈值必须为 1-1048575 pps 或 1-10000000 Kbit/s",
         sc_note: "超过对应类型限值的数据帧会在进入交换机时被丢弃。",
         sy_network: "网络",
         sy_mode: "地址分配",
@@ -1027,7 +1027,7 @@ function linkUp(p) {
 function linkText(p, duplex) {
     if (!p.enabled) return t("c_off");
     if (!linkUp(p)) return t("c_down");
-    var speed = p.link.endsWith("G") ? parseFloat(p.link) * 1000 + "M" : p.link;
+    var speed = p.link === "1000M" ? "1G" : p.link;
     if (duplex && typeof p.full_duplex === "boolean") {
         return speed + "/" + t(p.full_duplex ? "c_full" : "c_half");
     }
@@ -3673,7 +3673,7 @@ function scLoad() {
                         h("input", { class: "in sm", id: "scv" + ty + n, type: "number", min: "1", step: "1" }),
                         h("select", { class: "in", id: "scu" + ty + n }, [
                             h("option", { value: "pps", text: "pps" }),
-                            h("option", { value: "kbps", text: "kbit/s" }),
+                            h("option", { value: "kbps", text: "Kbit/s" }),
                         ]),
                     ]));
                 });

@@ -52,6 +52,11 @@
 #define PHY_MMD31_PHYCR2    0xa432
 #define PHY_MMD31_PHYSR     0xa434
 #define PHYSR_FULL_DUPLEX   0x0008
+#define PHYSR_SPEED(v) ((((v) & 0x0600) >> 7) | (((v) & 0x0030) >> 4))
+#define PHYSR_SPEED_10M     0
+#define PHYSR_SPEED_100M    1
+#define PHYSR_SPEED_1000M   2
+#define PHYSR_SPEED_DOWN    7
 
 
 

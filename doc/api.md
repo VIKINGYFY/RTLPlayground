@@ -399,7 +399,7 @@ Object representing static and LACP lags
 ## traffic
 ```json
 [
-    {"port":1,"link":"1000M","txG":"0x6ce","txB":"0x0","rxG":"0x7f6","rxB":"0x0","macs":"0x1"},
+    {"port":1,"link":"1000M","full_duplex":true,"txG":"0x6ce","txB":"0x0","rxG":"0x7f6","rxB":"0x0","macs":"0x1"},
     {"port":2,"link":"DOWN","txG":"0x0","txB":"0x0","rxG":"0x0","rxB":"0x0","macs":"0x0"},
     ...
 ]
@@ -409,6 +409,7 @@ Object representing static and LACP lags
 | `port` | Physical port number
 | `name` | User entered name
 | `link` | Current link mode
+| `full_duplex` | Duplex of the active link, omitted while the link or its duplex is unresolved |
 | `txG` | Number of transmitted good frames
 | `txB` | Number of transmitted bad frames
 | `rxG` | Number of received good frames

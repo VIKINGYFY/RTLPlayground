@@ -15,6 +15,7 @@
 #include "rtl837x_dhcp_snoop.h"
 #include "rtl837x_cabletest.h"
 #include "machine.h"
+#include "phy.h"
 #include "page_impl.h"
 #include "test/support.h"
 #include "test/hw_mock.h"
@@ -307,16 +308,22 @@ static void t_status_macs(void)
 
 static void t_traffic_link(void)
 {
-	printf("[test] /traffic.json reports duplex only for a live link\n");
+	extern uint16_t test_phy_status[10];
+	printf("[test] /traffic.json reports resolved duplex on live links\n");
 	hw_reset(); out_reset();
-	// Logical ports 0 and 1 have carrier. Only port 0 has a known speed code.
-	hw_reg_set(RTL837X_REG_LINKS_STS, 0x00030000);
-	hw_reg_set(RTL837X_REG_LINKS, 0x000000f5);
+	hw_reg_set(RTL837X_REG_LINKS_STS, 0x000f0000);
+	hw_reg_set(RTL837X_REG_LINKS, 0x0000f511);
+	test_phy_status[0] = 0x0010; // 100M half duplex
+	test_phy_status[1] = 0x0010 | PHYSR_FULL_DUPLEX;
+	test_phy_status[2] = 0xffff; // unresolved PHY status with MAC reporting 2.5G
 	send_traffic();
-	CHECK(has("\"port\":1,\"link\":\"2.5G\",\"full_duplex\":false"), "port 1 reports the live copper link");
-	CHECK(has("\"port\":2,\"link\":\"DOWN\",\"txG\":"), "unsupported speed has no duplex value");
-	CHECK(has("\"port\":3,\"link\":\"DOWN\",\"txG\":"), "down port has no duplex value");
+	CHECK(has("\"port\":1,\"link\":\"100M\",\"full_duplex\":false"), "100M half duplex comes from the PHY");
+	CHECK(has("\"port\":2,\"link\":\"100M\",\"full_duplex\":true"), "100M full duplex comes from the PHY");
+	CHECK(has("\"port\":3,\"link\":\"2.5G\",\"txG\":"), "omit duplex while the PHY status is unresolved");
+	CHECK(has("\"port\":4,\"link\":\"DOWN\",\"txG\":"), "unsupported speed has no duplex value");
+	CHECK(has("\"port\":5,\"link\":\"DOWN\",\"txG\":"), "down port has no duplex value");
 	CHECK(balanced(), "valid JSON");
+	memset(test_phy_status, 0, sizeof(test_phy_status));
 }
 
 static void t_status_counters(void)
