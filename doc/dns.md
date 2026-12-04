@@ -14,6 +14,7 @@ printed on the serial console and in the syslog. In the console of the web
 interface, run `dns` afterwards to see it.
 
 Without a configured server the resolver uses the one handed out by DHCP.
+If neither is available, it queries the management gateway.
 Only address records are looked up; a query goes to the servers in turn,
 every two seconds, and gives up after six tries. A name that already is a
 dotted address is taken as it is, without a query.

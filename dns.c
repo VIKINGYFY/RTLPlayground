@@ -68,6 +68,8 @@ static void dns_next(void) __reentrant
 		dns_cand[k++] = dns_state.server[1];
 	if (dns_used(dhcp_state.dns))
 		dns_cand[k++] = dhcp_state.dns;
+	if (!k && (uip_draddr[0] || uip_draddr[1]))
+		dns_cand[k++] = (__xdata uint8_t *)uip_draddr;
 	if (!k || dns_state.tries >= DNS_TRIES) {
 		dns_state.status = DNS_FAILED;
 		if (dns_state.verbose)

@@ -1839,6 +1839,8 @@ void main(void)
 	early_boot_handle_button();
 
 	execute_config();
+	if (ntp_state.enabled && !ntp_state.conn)
+		ntp_start();
 	// After the config so the entry lands in the final management VLAN
 	port_l2_static_mgmt(uip_ethaddr.addr, management_vlan, false);
 	print_cmd_prompt();

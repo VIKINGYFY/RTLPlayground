@@ -8,6 +8,7 @@
 #include "rtl837x_regs.h"
 #include "cmd_parser.h"
 #include "uip/uip.h"
+#include "dhcp.h"
 #include "dns.h"
 #include "ntp.h"
 #include "ping.h"
@@ -26,6 +27,7 @@
 #define NTP_WAIT	3
 
 extern __xdata uint8_t sfr_data[4];
+extern __xdata struct dhcp_state dhcp_state;
 
 __xdata struct ntp_state ntp_state;
 __xdata uip_ipaddr_t ntp_ip;
@@ -37,7 +39,7 @@ __xdata uint8_t  ntp_mon, ntp_mday, ntp_hour, ntp_min, ntp_sec, ntp_wday, ntp_ml
 /* days in each month of a common year */
 static __code const uint8_t ntp_mdays[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
 
-static __code const char ntp_default_server[] = "pool.ntp.org";
+static __code const char ntp_default_server[] = "ntp.aliyun.com";
 
 
 static uint32_t ntp_uptime(void) __reentrant
@@ -203,9 +205,9 @@ void ntp_init(void) __banked
 {
 	for (ntp_mon = 0; ntp_mon < sizeof(ntp_default_server); ntp_mon++)
 		ntp_state.server[ntp_mon] = ntp_default_server[ntp_mon];
-	ntp_state.enabled = 0;
+	ntp_state.enabled = 1;
 	ntp_state.interval = 60;
-	ntp_state.offset = 0;
+	ntp_state.offset = 8 * 60;
 	ntp_state.dst = NTP_DST_OFF;
 	ntp_state.phase = NTP_IDLE;
 	ntp_state.synced = 0;
@@ -258,10 +260,14 @@ static int16_t ntp_local_offset(uint32_t utc) __reentrant
 }
 
 
-uint32_t ntp_local_time(void) __banked __reentrant
+uint32_t ntp_local_time(int16_t *offset) __banked __reentrant
 {
 	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
-	return utc + (int32_t)ntp_local_offset(utc) * 60;
+	int16_t local_offset = ntp_local_offset(utc);
+
+	if (offset)
+		*offset = local_offset;
+	return utc + (int32_t)local_offset * 60;
 }
 
 
@@ -271,9 +277,8 @@ void ntp_show_time(void) __banked __reentrant
 		print_string("Time not synchronised\n");
 		return;
 	}
-	uint32_t utc = ntp_state.utc + (ntp_uptime() - ntp_state.at);
-	int16_t off = ntp_local_offset(utc);
-	ntp_split(utc + (int32_t)off * 60);
+	int16_t off;
+	ntp_split(ntp_local_time(&off));
 	print_string("Time ");
 	itoa_short(ntp_year);
 	write_char('-');
@@ -329,7 +334,10 @@ void ntp_callback(uint16_t lport) __banked __reentrant
 	}
 	switch (ntp_state.phase) {
 	case NTP_IDLE:
-		if (ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING
+		/* Wait for DHCP to apply the address, gateway, and resolver. */
+		if ((dhcp_state.state != DHCP_OFF && dhcp_state.state != DHCP_LEASING)
+		    || (!uip_hostaddr[0] && !uip_hostaddr[1])
+		    || ntp_uptime() < ntp_state.next || dns_state.status == DNS_PENDING
 		    || ping_result.status == PING_RESOLVING)
 			return;
 		memcpy(dns_state.name, ntp_state.server, DNS_NAME_LEN);

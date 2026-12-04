@@ -14,8 +14,9 @@ static uint32_t local_time;
 static uint16_t last_vlan;
 static unsigned sent;
 
-uint32_t ntp_local_time(void)
+uint32_t ntp_local_time(int16_t *offset)
 {
+	(void)offset;
 	return local_time;
 }
 

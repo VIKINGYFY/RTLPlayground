@@ -136,6 +136,7 @@ var LANG = {
         i_built: "Built",
         i_uptime: "Uptime",
         i_uptime_d: "{d} d {t}",
+        i_current_time: "Current time",
         i_hw: "Hardware",
         i_pcb: "PCB",
         i_temp: "Temperature",
@@ -612,6 +613,7 @@ var LANG = {
         i_built: "构建日期",
         i_uptime: "运行时间",
         i_uptime_d: "{d}天 {t}",
+        i_current_time: "当前时间",
         i_hw: "硬件",
         i_pcb: "PCB",
         i_temp: "温度",
@@ -1691,37 +1693,65 @@ function fmtUptime(hex) {
     }) : t3;
 }
 
+var infoSampleTime;
+function updateClock() {
+    var info = S.info,
+        localTime = parseInt(info.current_time, 16),
+        clock = t("sy_nosync"),
+        sync = info.ntp_enabled ? t("sy_waiting") : "-";
+    if (Number.isFinite(localTime) && Number.isFinite(info.time_offset)) {
+        var elapsed = performance.now() - infoSampleTime,
+            stamp = new Date(localTime * 1000 + elapsed),
+            age = (parseInt(info.uptime, 16) - parseInt(info.time_last_sync, 16)) >>> 0;
+        // The sample already includes the device's effective UTC offset.
+        clock = stamp.toISOString().slice(0, 19).replace("T", " ") +
+            " UTC" + tzText(info.time_offset) + (info.time_dst ? " DST" : "");
+        sync = t(info.time_stratum ? "sy_ago" : "sy_manual_ago", {
+            n: Math.floor((age + elapsed / 1000) / 60)
+        });
+    }
+    var dashboard = $("dash-clock");
+    if (dashboard) dashboard.textContent = clock;
+    $("sy-now").textContent = clock;
+    $("sy-sync").textContent = sync;
+}
+
 function renderInfo() {
     var m = [
         ["i_host", "hostname"],
+        ["i_hw", "hw_ver"],
         ["i_ip", "ip_address"],
-        ["i_mask", "ip_netmask"],
         ["i_gw", "ip_gateway"],
+        ["i_mask", "ip_netmask"],
         ["i_mac", "mac_address"],
         ["i_fw", "sw_ver"],
         ["i_built", "build_date"],
-        ["i_uptime", "uptime"],
-        ["i_hw", "hw_ver"],
         ["i_pcb", "pcb_ver"],
-        ["i_temp", "chip_temp"],
         ["i_flash", "flash_size"],
-        ["i_syslog", "syslog_server"]
+        ["i_temp", "chip_temp"],
+        ["i_syslog", "syslog_server"],
+        ["i_uptime", "uptime"],
+        ["i_current_time", "current_time"]
     ];
     var tb = $("sysinfo");
     tb.innerHTML = "";
     m.forEach(function(r) {
         var v = S.info[r[1]];
-        if (r[1] === "uptime") v = fmtUptime(v);
-        if (v == null || v === "") return;
-        if (r[1] === "chip_temp") v = String(v).replace(/ C$/, " \u00b0C");
+        if (r[1] === "uptime" && v) v = fmtUptime(v);
+        if (r[1] === "chip_temp" && v) v = String(v).replace(/ C$/, " \u00b0C");
+        var value = h("dd", {
+            class: "mono",
+            text: v == null || v === "" ? "-" : String(v)
+        });
+        if (r[1] === "current_time") value.id = "dash-clock";
         tb.appendChild(h("div", null, [h("dt", {
             class: "mut",
             text: t(r[0])
-        }), h("dd", {
-            class: "mono",
-            text: String(v)
-        })]));
+        }), value]));
     });
+    updateClock();
+    var ntpAddress = S.info.ntp_address;
+    $("sy-ntpaddr").textContent = ntpAddress && ntpAddress !== "0.0.0.0" ? ntpAddress : "-";
     if (S.info.hostname) {
         $("brandname").textContent = $("brandname").title = document.title = S.info.hostname;
         // Remembered per switch (each has its own origin) for the login page tab
@@ -1740,9 +1770,21 @@ function pollInfo() {
     if (infoRequest) return infoRequest;
     infoRequest = getJSON("/information.json").then(function(j) {
         S.info = j;
+        infoSampleTime = performance.now();
         renderInfo()
     }).finally(function() { infoRequest = null; });
     return infoRequest;
+}
+
+var clockPoller = new Poller(pollInfo, 10000),
+    clockTimer;
+function startClock() {
+    clockPoller.start();
+    clockTimer = setInterval(updateClock, 1000);
+}
+function stopClock() {
+    clockPoller.stop();
+    clearInterval(clockTimer);
 }
 
 var dashVlans = [];
@@ -1794,11 +1836,13 @@ function dashStatus() {
 tabHooks.dash = {
     enter: function() {
         dashStatus();
+        startClock();
         Promise.allSettled([pollInfo(), pollStatus()]).then(function() {
             if (curTab === "dash") return dashLoadVlans();
         }).catch(function() {});
     },
     leave: function() {
+        stopClock();
         if (ctrPoll) closeModal();
     },
     status: dashStatus,
@@ -4195,26 +4239,9 @@ $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
     writeConfig($("cfgedit").value, t("cw_title"));
 });
-var ntpBase = null,
-    ntpTimer = null;
-
 function tzText(m) {
     var a = Math.abs(m);
     return (m < 0 ? "-" : "+") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0")
-}
-
-function ntpTick() {
-    if (!ntpBase) return;
-    var d = new Date(ntpBase.ms + (Date.now() - ntpBase.at));
-
-    function p(n) {
-        return String(n).padStart(2, "0")
-    }
-    $("sy-sync").textContent = t(ntpBase.manual ? "sy_manual_ago" : "sy_ago", {
-        n: ntpBase.sync + Math.floor((Date.now() - ntpBase.at) / 60000)
-    });
-    $("sy-now").textContent = d.getUTCFullYear() + "-" + p(d.getUTCMonth() + 1) + "-" + p(d.getUTCDate()) + " " +
-        p(d.getUTCHours()) + ":" + p(d.getUTCMinutes()) + ":" + p(d.getUTCSeconds()) + " UTC" + ntpBase.tz;
 }
 
 function ntpLoad() {
@@ -4223,30 +4250,13 @@ function ntpLoad() {
         body: "ntp"
     }).then(function(r) {
         var m = r.body.match(/NTP (on|off), server (\S*), address ([\d.]+), interval (\d+) min, timezone ([+-]\d\d:\d\d), dst (\w+)/);
-        if (!m) return;
-        var x = r.body.match(/Time (\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d) UTC([+-]\d\d:\d\d)( DST)?, synchronised (\d+) min ago(, manual)?/);
-        $("sy-ntpaddr").textContent = m[3] === "0.0.0.0" ? "-" : m[3];
-        if (x) {
-            ntpBase = {
-                at: Date.now(),
-                ms: Date.UTC(+x[1], +x[2] - 1, +x[3], +x[4], +x[5], +x[6]),
-                tz: x[7] + (x[8] ? " DST" : ""),
-                sync: +x[9],
-                manual: Boolean(x[10])
-            };
-            ntpTick();
-        } else {
-            ntpBase = null;
-            $("sy-now").textContent = t("sy_nosync");
-            $("sy-sync").textContent = m[1] === "on" ? t("sy_waiting") : "-";
-        }
-        if ($("sy-ntpcard").dataset.dirty) return;
+        if (!m || $("sy-ntpcard").dataset.dirty) return;
         $("sy-ntp").checked = m[1] === "on";
         $("sy-ntpsrv").value = m[2];
         $("sy-ntpint").value = m[4];
         $("sy-tz").value = m[5];
         $("sy-dst").value = m[6];
-    }).catch(function() {});
+    }).then(pollInfo).catch(function() {});
 }
 [-720, -660, -600, -570, -540, -480, -420, -360, -300, -240, -210, -180, -120, -60, 0, 60, 120, 180, 210, 240, 270, 300, 330, 345,
     360, 390, 420, 480, 525, 540, 570, 600, 630, 660, 720, 765, 780, 840
@@ -4294,11 +4304,10 @@ tabHooks.system = {
     enter: function() {
         sysLoad();
         ntpLoad();
-        clearInterval(ntpTimer);
-        ntpTimer = setInterval(ntpTick, 1000)
+        startClock();
     },
     leave: function() {
-        clearInterval(ntpTimer)
+        stopClock();
     },
 };
 

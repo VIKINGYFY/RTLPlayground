@@ -529,7 +529,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _parse_ntp(self, pieces):
         global state
-        return b"NTP off, server pool.ntp.org, address 0.0.0.0, interval 60 min, timezone +00:00, dst off\nTime not synchronised"
+        return b"NTP on, server ntp.aliyun.com, address 0.0.0.0, interval 60 min, timezone +08:00, dst off\nTime not synchronised"
 
     def _parse_dns(self,pieces):
         global state
@@ -814,6 +814,9 @@ class Handler(SimpleHTTPRequestHandler):
             "mac_address":"1c:2a:a3:23:00:02",
             "sw_ver":"0.1-sim",
             "uptime":f"0x{int(time.time()) - started:08x}",
+            "ntp_enabled":True,
+            "ntp_address":"0.0.0.0",
+            "current_time":None,
             "hw_ver":"SWGT024-V2.0",
             "flash_size":"512 KB",
             "pcb_ver":"PCB_SWTG024AS_A_V2_0_1_19650"

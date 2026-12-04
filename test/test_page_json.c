@@ -17,6 +17,7 @@
 #include "machine.h"
 #include "phy.h"
 #include "page_impl.h"
+#include "ntp.h"
 #include "test/support.h"
 #include "test/hw_mock.h"
 
@@ -25,6 +26,8 @@ extern uint16_t slen;
 extern uint8_t  vlan_names[VLAN_NAMES_SIZE];
 extern uint16_t vlan_ptr;
 extern uint16_t management_vlan;
+extern uint32_t test_ntp_local_time;
+extern int16_t test_ntp_offset;
 
 /* The response body: what follows the blank line after the header. */
 static const char *body(void)
@@ -268,6 +271,32 @@ static void t_dhcp_snoop_status(void)
 	CHECK(has("\"dhcp_snoop\":false,\"dhcp_trusted_ports\":[]"), "snooping off with no trusted ports");
 }
 
+static void t_current_time(void)
+{
+	printf("[test] /information.json reports the device local clock when set\n");
+	hw_reset(); out_reset();
+	send_basic_info();
+	CHECK(has("\"current_time\":null") && balanced(), "unsynchronised clock is null");
+
+	out_reset();
+	ntp_state.synced = 1;
+	ntp_state.enabled = 1;
+	ntp_state.offset = -300;
+	ntp_state.at = 0x1234;
+	ntp_state.stratum = 2;
+	ntp_state.addr[0] = 192;
+	ntp_state.addr[1] = 168;
+	ntp_state.addr[3] = 1;
+	test_ntp_local_time = 0x80123456;
+	test_ntp_offset = -240;
+	send_basic_info();
+	CHECK(has("\"current_time\":\"0x80123456\"") && balanced(), "local time keeps all four bytes");
+	CHECK(has("\"time_offset\":-240,\"time_dst\":true"), "effective offset includes daylight saving");
+	CHECK(has("\"ntp_enabled\":true,\"ntp_address\":\"192.168.0.1\""), "NTP is enabled and has a server address");
+	CHECK(has("\"time_last_sync\":\"0x00001234\",\"time_stratum\":2"), "uptime and source of the last synchronisation");
+	memset(&ntp_state, 0, sizeof(ntp_state));
+}
+
 extern uint8_t flash_image[CONFIG_LEN];
 extern uint32_t flash_bytes_read;
 
@@ -379,6 +408,7 @@ int main(void)
 	t_l2_page();
 	t_dhcp_bindings();
 	t_dhcp_snoop_status();
+	t_current_time();
 	t_status_counters();
 	t_status_macs();
 	t_traffic_link();

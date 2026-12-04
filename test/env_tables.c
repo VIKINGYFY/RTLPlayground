@@ -14,6 +14,7 @@
 #include "uip.h"
 #include "rtl837x_flash.h"
 #include "syslog.h"
+#include "ntp.h"
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
@@ -92,6 +93,15 @@ char     hostname[24] = "hosttest";
 char     port_names[9][PORT_NAME_SIZE];
 struct flash_region_t flash_region;
 struct syslog_state syslog_state;
+struct ntp_state ntp_state;
+uint32_t test_ntp_local_time;
+int16_t test_ntp_offset;
+uint32_t ntp_local_time(int16_t *offset)
+{
+	if (offset)
+		*offset = test_ntp_offset;
+	return test_ntp_local_time;
+}
 struct dhcp_state dhcp_state;
 struct uip_udp_conn *dhcpd_conn;
 struct dhcpd_config dhcpd_config = { .first = 100, .count = DHCPD_POOL_DEFAULT };

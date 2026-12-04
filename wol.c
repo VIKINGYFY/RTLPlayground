@@ -47,7 +47,7 @@ void wol_tick(void) __banked __reentrant
 		if (!host->name_hex[0] || host->minute == WOL_NO_TIME)
 			continue;
 		if (!day) {
-			uint32_t local_minutes = ntp_local_time() / 60;
+			uint32_t local_minutes = ntp_local_time(0) / 60;
 			day = local_minutes / 1440 + 1;
 			minute = local_minutes % 1440;
 		}

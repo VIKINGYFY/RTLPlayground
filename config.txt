@@ -1,1 +1,4 @@
 ip dhcp
+ntp server ntp.aliyun.com
+ntp timezone +08:00
+ntp on

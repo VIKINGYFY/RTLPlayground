@@ -18,6 +18,7 @@
 #include "rtl837x_lacp.h"
 #include "page_impl.h"
 #include "syslog.h"
+#include "ntp.h"
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
@@ -94,6 +95,16 @@ void itoa16_html(uint16_t v) /* up to five digits (65535) */
 	d = (v / 10) % 10;
 	if (d || print_zeros) char_to_html('0' + d);
 	char_to_html('0' + (v % 10));
+}
+
+static void hex32_to_html(uint32_t value)
+{
+	str_code_to_html("\"0x");
+	byte_to_html(value >> 24);
+	byte_to_html(value >> 16);
+	byte_to_html(value >> 8);
+	byte_to_html(value);
+	char_to_html('"');
 }
 
 static void temp_to_html(void)
@@ -290,7 +301,31 @@ void send_basic_info(void)
 		first = false;
 		itoa_html(physical);
 	}
-	str_code_to_html("]}");
+	str_code_to_html("]," JSONQUOTE("ntp_enabled") ":");
+	bool_to_json(ntp_state.enabled);
+	str_code_to_html("," JSONQUOTE("ntp_address") ":\"");
+	itoa_html(ntp_state.addr[0]); char_to_html('.');
+	itoa_html(ntp_state.addr[1]); char_to_html('.');
+	itoa_html(ntp_state.addr[2]); char_to_html('.');
+	itoa_html(ntp_state.addr[3]);
+	str_code_to_html("\"," JSONQUOTE("current_time") ":");
+	if (ntp_state.synced) {
+		int16_t offset;
+		hex32_to_html(ntp_local_time(&offset));
+		str_code_to_html("," JSONQUOTE("time_offset") ":");
+		if (offset < 0)
+			char_to_html('-');
+		itoa16_html(offset < 0 ? -offset : offset);
+		str_code_to_html("," JSONQUOTE("time_dst") ":");
+		bool_to_json(offset != ntp_state.offset);
+		str_code_to_html("," JSONQUOTE("time_last_sync") ":");
+		hex32_to_html(ntp_state.at);
+		str_code_to_html("," JSONQUOTE("time_stratum") ":");
+		itoa_html(ntp_state.stratum);
+	} else {
+		str_code_to_html("null");
+	}
+	char_to_html('}');
 }
 
 bool send_vlan(uint16_t vlan)
