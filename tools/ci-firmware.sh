@@ -29,7 +29,7 @@ validate() {
 }
 
 plan_release() {
-    local matrix day tags last version
+    local matrix day tags last version short_hash
     matrix=$(jq -ce '
         map(.machine) | sort
         | if length == 0 or length != (unique | length)
@@ -40,10 +40,11 @@ plan_release() {
         | {include: map({batch: (.[0].key % 8), machines: (map(.value) | join(" "))})}
     ' "$registry")
     day=$(TZ=Asia/Shanghai date +%Y%m%d)
-    tags=$(git ls-remote --tags --refs origin "refs/tags/$day-r*")
-    last=$(sed -nE "s|^[0-9a-f]+[[:space:]]+refs/tags/$day-r([1-9][0-9]*)-[0-9a-f]{7}$|\\1|p" <<< "$tags" \
+    short_hash=${GITHUB_SHA:0:7}
+    tags=$(git ls-remote --tags --refs origin "refs/tags/$day-r*-$short_hash")
+    last=$(sed -nE "s|^[0-9a-f]+[[:space:]]+refs/tags/$day-r([1-9][0-9]*)-$short_hash$|\\1|p" <<< "$tags" \
         | sort -n | tail -1)
-    version="$day-r$((${last:-0} + 1))-${GITHUB_SHA:0:7}"
+    version="$day-r$((${last:-0} + 1))-$short_hash"
 
     # A reserved revision is consumed even if its build fails.
     git tag "$version" "$GITHUB_SHA"
@@ -64,7 +65,7 @@ build_batch() {
 }
 
 publish_release() {
-    local version=$1 expected built latest draft assets uploaded count tag published_tags asset
+    local version=$1 expected built latest relation draft assets uploaded count tag published_tags asset
     local -a files=(dist/*.bin dist/SHA256SUMS)
     expected=$(jq -er --arg version "$version" \
         '.[].machine | "rtlplayground-\($version)-\(.).bin"' "$registry" | LC_ALL=C sort)
@@ -73,10 +74,14 @@ publish_release() {
     (cd dist && sha256sum -- *.bin > SHA256SUMS)
 
     latest=$(gh release list --json tagName,isLatest --limit 100 --jq '.[] | select(.isLatest) | .tagName')
-    if [[ $latest =~ $firmware_tag && $latest != "$version" ]] &&
-       [[ $(printf '%s\n' "$latest" "$version" | sort -V | tail -1) == "$latest" ]]; then
-        printf 'A newer firmware release (%s) has already been published.\n' "$latest"
-        return
+    if [[ $latest =~ $firmware_tag && $latest != "$version" ]]; then
+        relation=$(gh api "repos/$GITHUB_REPOSITORY/compare/$latest...$GITHUB_SHA?per_page=1" --jq .status)
+        if [[ $relation == behind ]] ||
+           { [[ $relation == identical ]] &&
+             [[ $(printf '%s\n' "$latest" "$version" | sort -V | tail -1) == "$latest" ]]; }; then
+            printf 'A newer firmware release (%s) has already been published.\n' "$latest"
+            return
+        fi
     fi
 
     count=$(wc -l <<< "$expected")

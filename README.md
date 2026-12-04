@@ -187,8 +187,10 @@ Without overrides the image is `output/<machine>/rtlplayground-<version>-<machin
 
 The firmware version is `YYYYMMDD-rN-hash`. The date is the Shanghai date when
 the build starts and the hash is the first seven hexadecimal digits of the
-source commit. Each chipset reserves its own revision in `.build-versions/`,
-starting with `r1` every day. Failed builds consume their revision, and
+source commit. Each chipset reserves its own revision in `.build-versions/`.
+The first build for a Shanghai date and source commit starts at `r1`.
+Subsequent builds for the same date and commit increment that revision.
+Failed builds consume their revision, and
 `make clean` and `make distclean` retain the counters. Web, UART and LLDP
 report the same version as the default image name. Build from a clean checkout
 when publishing an image so the recorded commit identifies its source.
@@ -196,6 +198,8 @@ when publishing an image so the recorded commit identifies its source.
 The Build and release firmware workflow validates pushes and pull requests.
 Default-branch pushes and manual runs on the default branch build all machines
 and publish the verified images and a SHA256 manifest in the same workflow.
+Each CI release reserves one revision for all machines of the same date and
+source commit.
 
 > [!TIP]
 > You can write configuration parameters in config.txt (see below) in order your switch to get
