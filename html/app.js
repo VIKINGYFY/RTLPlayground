@@ -2085,6 +2085,16 @@ function buildPorts() {
         });
         var tr = tb.insertRow();
         tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
+        var sw = h("label", {
+            class: "switch"
+        }, [h("input", {
+            type: "checkbox",
+            id: "pen" + i
+        }), h("i")]);
+        sw.firstChild.defaultChecked = p.enabled;
+        sw.firstChild.checked = p.enabled;
+        sw.firstChild.disabled = p.isSFP;
+        tr.insertCell().appendChild(sw);
         tr.insertCell().appendChild(h("input", {
             class: "in",
             id: "pname" + i,
@@ -2099,16 +2109,6 @@ function buildPorts() {
         mc.className = "mono";
         mc.textContent = "-";
         tr.insertCell().appendChild(spd);
-        var sw = h("label", {
-            class: "switch"
-        }, [h("input", {
-            type: "checkbox",
-            id: "pen" + i
-        }), h("i")]);
-        sw.firstChild.defaultChecked = p.enabled;
-        sw.firstChild.checked = p.enabled;
-        sw.firstChild.disabled = p.isSFP;
-        tr.insertCell().appendChild(sw);
         tr.insertCell().appendChild(h("input", {
             class: "in sm",
             id: "pmtu" + i,
