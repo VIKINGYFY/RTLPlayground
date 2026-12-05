@@ -34,12 +34,34 @@ __xdata	uint32_t l2_head;
 __xdata struct vlan_settings vlan_settings;
 
 #define VLAN_TABLE_SIZE 4095
+#define VLAN_BITMAP_SIZE ((VLAN_TABLE_SIZE + 7) / 8)
 /* Keep configured membership available while 802.1X limits the hardware
- * table. The ASIC keeps the tag policy and CPU membership in its entries. */
-static __xdata uint16_t vlan_configured_members[VLAN_TABLE_SIZE];
+ * table. The ninth user port and the occupied VIDs use one bit each. */
+static __xdata uint8_t vlan_members_low[VLAN_TABLE_SIZE];
+static __xdata uint8_t vlan_members_high[VLAN_BITMAP_SIZE];
+static __xdata uint8_t vlan_members_used[VLAN_BITMAP_SIZE];
+static __code const uint8_t vlan_vid_bit[8] = {1, 2, 4, 8, 16, 32, 64, 128};
 static __xdata uint16_t guest_ports;
 static __xdata uint16_t guest_vid;
 static __xdata uint16_t guest_saved_pvid[CPU_LOGICAL_PORT];
+
+static void vlan_remember_members(__xdata uint16_t vlan, __xdata uint16_t members)
+{
+	static __xdata uint16_t group;
+	static __xdata uint8_t bit;
+
+	group = vlan >> 3;
+	bit = vlan_vid_bit[vlan & 7];
+	vlan_members_low[vlan] = (uint8_t)members;
+	if (members & 0x100)
+		vlan_members_high[group] |= bit;
+	else
+		vlan_members_high[group] &= ~bit;
+	if (members & (PMASK_CPU - 1))
+		vlan_members_used[group] |= bit;
+	else
+		vlan_members_used[group] &= ~bit;
+}
 
 // Wait for the TABLE ready
 static void wait_table_ready(void)
@@ -163,7 +185,7 @@ void vlan_delete(uint16_t vlan) __banked
 	if (!vlan || vlan >= 0xfff)
 		return;
 
-	vlan_configured_members[vlan] = 0;
+	vlan_remember_members(vlan, 0);
 	vlan_name_remove(vlan);
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0, 0, 0, 0);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
@@ -226,9 +248,9 @@ int8_t vlan_get_configured(__xdata uint16_t vlan) __banked
 	if (vlan_get(vlan) < 0)
 		return -1;
 	if (guest_ports && vlan != guest_vid) {
-		uint16_t members = vlan_configured_members[vlan] & guest_ports;
-		sfr_data[2] |= members >> 8;
-		sfr_data[3] |= members;
+		sfr_data[3] |= vlan_members_low[vlan] & (uint8_t)guest_ports;
+		if ((guest_ports & 0x100) && (vlan_members_high[vlan >> 3] & vlan_vid_bit[vlan & 7]))
+			sfr_data[2] |= 1;
 	}
 	return 0;
 }
@@ -243,11 +265,15 @@ static void port_guest_direction(__xdata uint16_t clear, __xdata uint16_t set)
 
 void port_dot1x_guest_set(uint16_t ports, uint16_t vid) __banked __reentrant
 {
+	static __xdata uint16_t group;
 	static __xdata uint16_t vlan;
 	static __xdata uint16_t members;
 	static __xdata uint16_t effective;
 	static __xdata uint16_t bit;
+	static __xdata uint16_t changed;
 	static __xdata uint8_t port;
+	static __xdata uint8_t used;
+	static __xdata uint8_t high;
 
 	if (ports == guest_ports && (!ports || vid == guest_vid))
 		return;
@@ -255,19 +281,36 @@ void port_dot1x_guest_set(uint16_t ports, uint16_t vid) __banked __reentrant
 	/* Ingress-only authentication permits guest replies. Keep both directions
 	 * gated while changing VLAN membership and the guest port's PVID. */
 	port_guest_direction(guest_ports | ports, 0);
-	for (vlan = 1; vlan < VLAN_TABLE_SIZE; vlan++) {
-		members = vlan_configured_members[vlan];
-		effective = vlan == vid ? members : members & ~ports;
-		if (effective == (vlan == guest_vid ? members : members & ~guest_ports))
+	/* Outside the old and new guest VLANs, only changed ports can affect membership. */
+	changed = guest_ports ^ ports;
+	for (group = 0; group < VLAN_BITMAP_SIZE; group++) {
+		used = vlan_members_used[group];
+		if (!used)
 			continue;
-		vlan_get(vlan);
-		if (!(sfr_data[0] & 0x02))
-			continue;
-		sfr_data[2] = (sfr_data[2] & 0xfe) | (effective >> 8);
-		sfr_data[3] = effective;
-		reg_write_m(RTL837x_TBL_DATA_IN_A);
-		REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
-		wait_table_ready();
+		high = vlan_members_high[group];
+		for (vlan = group << 3; used; used >>= 1, high >>= 1, vlan++) {
+			if (!(used & 1))
+				continue;
+			members = ((uint16_t)(high & 1) << 8) | vlan_members_low[vlan];
+			if (vlan == vid) {
+				if (vid == guest_vid || !(members & guest_ports))
+					continue;
+				effective = members;
+			} else {
+				if (!(members & (vlan == guest_vid ? ports : changed)))
+					continue;
+				effective = members & ~ports;
+			}
+			if (vlan_get(vlan) < 0)
+				continue;
+			if (!(sfr_data[0] & 0x02))
+				continue;
+			sfr_data[2] = (sfr_data[2] & 0xfe) | (effective >> 8);
+			sfr_data[3] = effective;
+			reg_write_m(RTL837x_TBL_DATA_IN_A);
+			REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+			wait_table_ready();
+		}
 	}
 	for (port = MACHINE_MIN_PORT, bit = 1u << MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++, bit <<= 1) {
 		if (ports & bit) {
@@ -362,7 +405,7 @@ void vlan_create(void) __banked
 		vlan_settings.members &= ~PMASK_CPU;
 
 	effective = vlan_settings.members;
-	vlan_configured_members[vlan_settings.vlan] = effective & (PMASK_CPU - 1);
+	vlan_remember_members(vlan_settings.vlan, effective);
 	if (vlan_settings.vlan != guest_vid)
 		effective &= ~guest_ports;
 
@@ -445,7 +488,7 @@ void vlan_setup(void) __banked
 	REG_SET(RTL837X_VLAN_L2_LRN_DIS_1, 0);
 
 	// Enable VLAN 1: user ports untagged, CPU MAC9 tagged (untag bit 19 clear)
-	vlan_configured_members[1] = machine_detected.isRTL8373 ? 0x1ff : 0x1f8;
+	vlan_remember_members(1, machine_detected.isRTL8373 ? 0x1ff : 0x1f8);
 	REG_SET(RTL837x_TBL_DATA_IN_A, machine_detected.isRTL8373? 0x0207ffff : 0x0207e3f8);	// 02: Entry valid, 7...: membership
 
 	REG_SET(RTL837X_TBL_CTRL, 0x00010303);	// Write VLAN 1
