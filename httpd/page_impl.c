@@ -371,7 +371,7 @@ void send_basic_info(void)
 
 bool send_vlan(uint16_t vlan)
 {
-	if (vlan_get(vlan) < 0)
+	if (vlan_get_configured(vlan) < 0)
 		return true;
 
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
@@ -422,7 +422,7 @@ bool send_vlan(uint16_t vlan)
 
 	str_code_to_html("\"," JSONQUOTE("pvid") ":[");
 	for (uint8_t i = MACHINE_MIN_PORT; i <= MACHINE_MAX_PORT; i++) {
-		if (port_pvid_get(i) == vlan) { // i is _logical port_
+		if (port_pvid_configured(i) == vlan) { // i is _logical port_
 			json_add_array_uint_item(machine.log_to_phys_port[i]);
 		}
 	}

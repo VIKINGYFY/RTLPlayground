@@ -33,6 +33,14 @@ __xdata	uint32_t l2_head;
 
 __xdata struct vlan_settings vlan_settings;
 
+#define VLAN_TABLE_SIZE 4095
+/* Keep configured membership available while 802.1X limits the hardware
+ * table. The ASIC keeps the tag policy and CPU membership in its entries. */
+static __xdata uint16_t vlan_configured_members[VLAN_TABLE_SIZE];
+static __xdata uint16_t guest_ports;
+static __xdata uint16_t guest_vid;
+static __xdata uint16_t guest_saved_pvid[CPU_LOGICAL_PORT];
+
 // Wait for the TABLE ready
 static void wait_table_ready(void)
 {
@@ -96,7 +104,7 @@ vlan_ingress_mode_t port_ingress_filter_get(__xdata uint8_t port) __banked
 /*
  * Define a Primary VLAN ID for a port 
 */
-static void port_pvid_write(uint8_t port, __xdata uint16_t pvid)
+static void port_pvid_write_hw(uint8_t port, __xdata uint16_t pvid)
 {
 	// r4e1c:00001001 R4e1c-000017d0 r6738:00000000 R6738-00000000 (no filtering)
 	uint16_t reg = RTL837x_PVID_BASE_REG + ((port >> 1) << 2);
@@ -107,6 +115,14 @@ static void port_pvid_write(uint8_t port, __xdata uint16_t pvid)
 	} else {
 		REG_WRITE(reg, sfr_data[0], sfr_data[1], (sfr_data[2] & 0xf0) | (pvid >> 8), pvid);
 	}
+}
+
+static void port_pvid_write(uint8_t port, __xdata uint16_t pvid)
+{
+	if (guest_ports & (1u << port))
+		guest_saved_pvid[port] = pvid;
+	else
+		port_pvid_write_hw(port, pvid);
 }
 
 void port_pvid_set(uint8_t port, __xdata uint16_t pvid) __banked
@@ -135,12 +151,19 @@ uint16_t port_pvid_get(uint8_t port) __banked
 	}
 }
 
+uint16_t port_pvid_configured(uint8_t port) __banked
+{
+	if (guest_ports & (1u << port))
+		return guest_saved_pvid[port];
+	return port_pvid_get(port);
+}
 
 void vlan_delete(uint16_t vlan) __banked
 {
 	if (!vlan || vlan >= 0xfff)
 		return;
 
+	vlan_configured_members[vlan] = 0;
 	vlan_name_remove(vlan);
 	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0, 0, 0, 0);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
@@ -196,6 +219,68 @@ int8_t vlan_get(uint16_t vlan) __banked
 	reg_read_m(RTL837x_L2_DATA_OUT_A);
 
 	return 0;
+}
+
+int8_t vlan_get_configured(__xdata uint16_t vlan) __banked
+{
+	if (vlan_get(vlan) < 0)
+		return -1;
+	if (guest_ports && vlan != guest_vid) {
+		uint16_t members = vlan_configured_members[vlan] & guest_ports;
+		sfr_data[2] |= members >> 8;
+		sfr_data[3] |= members;
+	}
+	return 0;
+}
+
+static void port_guest_direction(__xdata uint16_t clear, __xdata uint16_t set)
+{
+	reg_read_m(RTL837X_DOT1X_PORT_DIR);
+	sfr_data[2] = (sfr_data[2] & ~(clear >> 8)) | (set >> 8);
+	sfr_data[3] = (sfr_data[3] & ~clear) | set;
+	reg_write_m(RTL837X_DOT1X_PORT_DIR);
+}
+
+void port_dot1x_guest_set(uint16_t ports, uint16_t vid) __banked __reentrant
+{
+	static __xdata uint16_t vlan;
+	static __xdata uint16_t members;
+	static __xdata uint16_t effective;
+	static __xdata uint16_t bit;
+	static __xdata uint8_t port;
+
+	if (ports == guest_ports && (!ports || vid == guest_vid))
+		return;
+
+	/* Ingress-only authentication permits guest replies. Keep both directions
+	 * gated while changing VLAN membership and the guest port's PVID. */
+	port_guest_direction(guest_ports | ports, 0);
+	for (vlan = 1; vlan < VLAN_TABLE_SIZE; vlan++) {
+		members = vlan_configured_members[vlan];
+		effective = vlan == vid ? members : members & ~ports;
+		if (effective == (vlan == guest_vid ? members : members & ~guest_ports))
+			continue;
+		vlan_get(vlan);
+		if (!(sfr_data[0] & 0x02))
+			continue;
+		sfr_data[2] = (sfr_data[2] & 0xfe) | (effective >> 8);
+		sfr_data[3] = effective;
+		reg_write_m(RTL837x_TBL_DATA_IN_A);
+		REG_WRITE(RTL837X_TBL_CTRL, vlan >> 8, vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
+		wait_table_ready();
+	}
+	for (port = MACHINE_MIN_PORT, bit = 1u << MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++, bit <<= 1) {
+		if (ports & bit) {
+			if (!(guest_ports & bit))
+				guest_saved_pvid[port] = port_pvid_get(port);
+			port_pvid_write_hw(port, vid);
+		} else if (guest_ports & bit) {
+			port_pvid_write_hw(port, guest_saved_pvid[port]);
+		}
+	}
+	guest_ports = ports;
+	guest_vid = ports ? vid : 0;
+	port_guest_direction(0, ports);
 }
 
 
@@ -262,6 +347,8 @@ __xdata uint16_t vlan_name(uint16_t vlan) __banked
  */
 void vlan_create(void) __banked
 {
+	__xdata uint16_t effective;
+
 	if (!vlan_settings.vlan || vlan_settings.vlan >= 0xfff) {
 		print_string("\nInvalid VLAN: "); print_short(vlan_settings.vlan); write_char('\n');
 		return;
@@ -273,6 +360,11 @@ void vlan_create(void) __banked
 		vlan_settings.members |= PMASK_CPU;
 	else
 		vlan_settings.members &= ~PMASK_CPU;
+
+	effective = vlan_settings.members;
+	vlan_configured_members[vlan_settings.vlan] = effective & (PMASK_CPU - 1);
+	if (vlan_settings.vlan != guest_vid)
+		effective &= ~guest_ports;
 
 	print_string("vlan: "); print_short(vlan_settings.vlan);
 	print_string(", members: "); print_short(vlan_settings.members);
@@ -287,7 +379,7 @@ void vlan_create(void) __banked
 	}
 
 	// Initialize VLAN table with VLAN 1
-	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0x02, (a >> 6) & 0x0f, (a << 2) | (vlan_settings.members >> 8), vlan_settings.members);
+	REG_WRITE(RTL837x_TBL_DATA_IN_A, 0x02, (a >> 6) & 0x0f, (a << 2) | (effective >> 8), effective);
 	REG_WRITE(RTL837X_TBL_CTRL, vlan_settings.vlan >> 8, vlan_settings.vlan, TBL_VLAN, TBL_WRITE | TBL_EXECUTE);
 
 	wait_table_ready();
@@ -353,6 +445,7 @@ void vlan_setup(void) __banked
 	REG_SET(RTL837X_VLAN_L2_LRN_DIS_1, 0);
 
 	// Enable VLAN 1: user ports untagged, CPU MAC9 tagged (untag bit 19 clear)
+	vlan_configured_members[1] = machine_detected.isRTL8373 ? 0x1ff : 0x1f8;
 	REG_SET(RTL837x_TBL_DATA_IN_A, machine_detected.isRTL8373? 0x0207ffff : 0x0207e3f8);	// 02: Entry valid, 7...: membership
 
 	REG_SET(RTL837X_TBL_CTRL, 0x00010303);	// Write VLAN 1
@@ -1020,7 +1113,7 @@ void print_port_ingress_filter_mode(vlan_ingress_mode_t mode) __banked
 void print_vlan_ingress_port(uint8_t log_port) __banked
 {
 	print_phys_port(log_port);write_char('\t');
-	print_short(port_pvid_get(log_port));write_char('\t');
+	print_short(port_pvid_configured(log_port));write_char('\t');
 	print_port_ingress_filter_mode(port_ingress_filter_get(log_port));write_char('\t');
 	port_ingress_vlan_filter_get(log_port) ? print_string("Enabled") : print_string("Disabled");
 	write_char('\n');

@@ -4,6 +4,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_sfr.h"
 #include "rtl837x_regs.h"
+#include "rtl837x_port.h"
 #include "rtl837x_trap.h"
 #include "rtl837x_dot1x.h"
 #include "machine.h"
@@ -83,6 +84,25 @@ static void dot1x_apply_port(uint8_t port, bool on) __reentrant
     }
 }
 
+static void dot1x_sync_guest(void)
+{
+    __xdata uint16_t pending;
+    __xdata uint16_t guests = 0;
+    __xdata uint16_t bit;
+    __xdata uint8_t port;
+
+    if (dot1x_enabled && dot1x_guest_vid) {
+        reg_read_m(RTL837X_DOT1X_PORT_EN);
+        pending = ((uint16_t)sfr_data[2] << 8) | sfr_data[3];
+        reg_read_m(RTL837X_DOT1X_PORT_AUTH);
+        pending &= ~(((uint16_t)sfr_data[2] << 8) | sfr_data[3]);
+        for (port = MACHINE_MIN_PORT, bit = 1u << MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++, bit <<= 1)
+            if ((pending & bit) && dot1x_actions[port] == DOT1X_UNAUTH_GUEST)
+                guests |= bit;
+    }
+    port_dot1x_guest_set(guests, dot1x_guest_vid);
+}
+
 void dot1x_init(void) __banked
 {
     uint8_t port;
@@ -100,8 +120,11 @@ void dot1x_init(void) __banked
 
 void dot1x_authorize(uint8_t port, bool on) __banked __reentrant
 {
-    if (dot1x_enabled && dot1x_mode[port] == DOT1X_PORT_AUTO)
+    if (dot1x_enabled && dot1x_mode[port] == DOT1X_PORT_AUTO) {
         dot1x_reg_bit(RTL837X_DOT1X_PORT_AUTH, port, on);
+        if (dot1x_actions[port] == DOT1X_UNAUTH_GUEST)
+            dot1x_sync_guest();
+    }
 }
 
 void dot1x_tick(void) __banked
@@ -137,6 +160,7 @@ void dot1x_enable(bool on) __banked
             eapol_port_reset(port);
     }
 
+    dot1x_sync_guest();
     if (!on)
         trap_rma_set(RTL837X_RMA3_CONF, dot1x_saved_rma_action);
 }
@@ -149,8 +173,10 @@ void dot1x_port_mode(uint8_t port, uint8_t mode) __banked __reentrant
         return;
     dot1x_mode[port] = mode;
     eapol_port_reset(port);
-    if (dot1x_enabled)
+    if (dot1x_enabled) {
         dot1x_apply_port(port, mode != DOT1X_PORT_OFF);
+        dot1x_sync_guest();
+    }
 }
 
 void dot1x_port_action(uint8_t port, uint8_t action) __banked __reentrant
@@ -160,6 +186,7 @@ void dot1x_port_action(uint8_t port, uint8_t action) __banked __reentrant
         if (action == DOT1X_UNAUTH_GUEST)
             dot1x_apply_guest();
         dot1x_apply_action(port);
+        dot1x_sync_guest();
     }
 }
 
@@ -171,6 +198,7 @@ void dot1x_guest_vlan(uint16_t vid) __banked
         for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; ++port)
             if (dot1x_mode[port] != DOT1X_PORT_OFF && dot1x_actions[port] == DOT1X_UNAUTH_GUEST)
                 dot1x_apply_action(port);
+        dot1x_sync_guest();
     }
 }
 
