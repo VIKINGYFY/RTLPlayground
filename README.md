@@ -333,8 +333,8 @@ management address when using the factory DHCP configuration.
 The **System** cards also handle the secondary management IPv4 address, the
 management MAC override, LED controls, and [read-only SNMPv2c](doc/snmp.md).
 Use **Access Control** for ACL rules and 802.1X port authentication with RADIUS.
-On supported models, the **Ports** page shows installed SFP modules and their
-diagnostics.
+The **Ports** page includes the EEE settings and automatically updates SFP
+module information and diagnostics on supported models.
 
 ## (9) The command line
 

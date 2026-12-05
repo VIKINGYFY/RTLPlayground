@@ -31,7 +31,6 @@ var LANG = {
         nav_mirror: "Mirroring",
         nav_isolate: "Port isolation",
         nav_lag: "LAG",
-        nav_eee: "EEE",
         nav_bw: "Bandwidth limits",
         nav_menu_open: "Open menu",
         nav_menu_close: "Close menu",
@@ -540,7 +539,6 @@ var LANG = {
         nav_mirror: "端口镜像",
         nav_isolate: "端口隔离",
         nav_lag: "LAG",
-        nav_eee: "EEE",
         nav_bw: "带宽限制",
         nav_menu_open: "打开导航菜单",
         nav_menu_close: "关闭导航菜单",
@@ -1467,10 +1465,6 @@ var TABS = [{
         icon: "M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-4"
     },
     {
-        id: "eee",
-        icon: "M13 2L4 14h6l-1 8 9-12h-6z"
-    },
-    {
         id: "bw",
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
     },
@@ -1497,7 +1491,7 @@ var tabHooks = {};
 var tabAliases = new Map([
     ["stats", "dash"], ["fw", "system"], ["igmp", "multicast"], ["mld", "multicast"],
     ["dhcp-server", "dhcp"], ["dhcp-snooping", "dhcp"],
-    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"], ["sfp", "ports"]
+    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"], ["sfp", "ports"], ["eee", "ports"]
 ]);
 
 function tabFromHash() {
@@ -1506,7 +1500,8 @@ function tabFromHash() {
 }
 
 function showTab(id) {
-    var firmware = id === "fw", optical = id === "sfp";
+    var firmware = id === "fw";
+    var portCard = id === "sfp" ? $("sfp-panel") : id === "eee" ? $("eee-panel") : null;
     id = tabAliases.get(id) || id;
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
@@ -1530,8 +1525,8 @@ function showTab(id) {
     var hk = tabHooks[id];
     if (hk && hk.enter) hk.enter();
     if (firmware) $("firmware-update").scrollIntoView();
-    if (optical) needPorts(function() {
-        if (curTab === "ports" && !$("sfp-panel").hidden) $("sfp-panel").scrollIntoView();
+    if (portCard) needPorts(function() {
+        if (curTab === "ports" && !portCard.hidden) portCard.scrollIntoView();
     });
 }
 TABS.forEach(function(tb) {
@@ -1579,20 +1574,18 @@ tabHooks.dot1x = loadFeature("dot1x", async function() {
     tabHooks.dot1x = page.initDot1x();
 });
 
-async function loadSfpPage() {
+async function updateSfpPage() {
+    if (curTab !== "ports") return;
+    var panel = $("sfp-panel");
+    panel.hidden = !S.ports.some(function(port) { return port.isSFP; });
+    if (panel.hidden) return;
     try {
-        if (!S.n) await pollStatus();
-        if (curTab !== "ports") return;
-        var panel = $("sfp-panel");
-        panel.hidden = !S.ports.some(function(port) { return port.isSFP; });
-        if (panel.hidden) return;
         var page = await import("/sfp.js");
         if (curTab === "ports") await page.refresh();
     } catch (error) {
-        $("sfp-status").textContent = t("feature_load_error");
+        if (curTab === "ports") $("sfp-status").textContent = t("feature_load_error");
     }
 }
-$("sfp-refresh").addEventListener("click", loadSfpPage);
 
 $("burger").addEventListener("click", function() {
     $("nav").classList.toggle("open")
@@ -2141,6 +2134,7 @@ function portsStatus() {
             v = p.isSFP ? SFP_SPEEDS[p.sfp_speed] : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
         if (sel && v && !sel.dataset.dirty && document.activeElement !== sel) sel.value = v;
     });
+    updateSfpPage();
 }
 
 function applyPort(i) {
@@ -2180,7 +2174,10 @@ function applyPort(i) {
 tabHooks.ports = {
     enter: function() {
         needPorts(portsStatus);
-        loadSfpPage();
+        eeePoller.start();
+    },
+    leave: function() {
+        eeePoller.stop();
     },
     status: portsStatus,
 };
@@ -3801,14 +3798,6 @@ function eeeLoad() {
     });
 }
 var eeePoller = new Poller(eeeLoad);
-tabHooks.eee = {
-    enter: function() {
-        eeePoller.start()
-    },
-    leave: function() {
-        eeePoller.stop()
-    }
-};
 
 function bwLoad() {
     return getJSON("/bandwidth.json").then(function(s) {

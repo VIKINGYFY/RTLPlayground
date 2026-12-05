@@ -57,7 +57,7 @@ function moduleFields(hex, label) {
 }
 
 function moduleCard(port, identity, label) {
-    const present = Object.prototype.hasOwnProperty.call(identity, port.port);
+    const present = port.enabled;
     const rows = [
         [label.presence, present ? label.inserted : label.empty],
         [t("p_state"), port.enabled ? linkText(port, true) : t("p_disabled")]
@@ -83,13 +83,43 @@ function moduleCard(port, identity, label) {
     return h("article", {class: "sfp-module"}, children);
 }
 
+let moduleKey;
+let identity = {};
+let reading = false;
+let readAfter = 0;
+
 export async function refresh() {
     const label = fieldLabels[rtlLang] || fieldLabels.en;
-    const status = $("sfp-status");
-    status.textContent = label.reading;
-    const [identity] = await Promise.all([getJSON("/sfp.json"), pollStatus()]);
-    if (curTab !== "ports") return;
     const ports = S.ports.filter(port => port.isSFP);
-    $("sfp-cards").replaceChildren(...ports.map(port => moduleCard(port, identity, label)));
-    status.textContent = "";
+    const present = ports.filter(port => port.enabled);
+    const key = JSON.stringify(present.map(port =>
+        [port.port, port.sfp_vendor, port.sfp_model, port.sfp_serial]));
+    if (key !== moduleKey) {
+        moduleKey = key;
+        identity = {};
+        readAfter = 0;
+    }
+    const status = $("sfp-status");
+    if (present.length && !reading && Date.now() >= readAfter) {
+        // This endpoint reads the EEPROM over I²C. The port poll supplies live diagnostics.
+        reading = true;
+        readAfter = Date.now() + 15000;
+        status.textContent = label.reading;
+        try {
+            const data = await getJSON("/sfp.json");
+            if (key === moduleKey) {
+                identity = data;
+                if (present.every(port => /^[0-9a-f]{192}$/i.test(data[port.port])))
+                    readAfter = Infinity;
+            }
+        } catch (error) {
+            // The next eligible port poll retries a failed read.
+        } finally {
+            reading = false;
+            status.textContent = "";
+        }
+    }
+    if (curTab !== "ports" || key !== moduleKey) return;
+    const current = S.ports.filter(port => port.isSFP);
+    $("sfp-cards").replaceChildren(...current.map(port => moduleCard(port, identity, label)));
 }

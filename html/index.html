@@ -326,8 +326,7 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #ttitle{flex:1}
   #strip{order:3;flex-basis:100%}
 }
-.sfp-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.sfp-heading h2{margin:0}
+#sfp-status:empty{display:none}
 .sfp-module+.sfp-module{margin-top:16px}
 .sfp-module h3{font-size:14px;margin:0 0 4px}
 .sfp-fields{display:grid;grid-template-columns:1fr;margin:0}
@@ -417,11 +416,15 @@ applyTheme();
           <tbody></tbody></table></div>
         <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
       </div>
+      <div class="card" id="eee-panel"><h2 data-i18n="e_title">Energy Efficient Ethernet</h2>
+        <div class="scrollx"><table class="t" id="etable">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="e_adv">Advertised</th><th data-i18n="e_lp">Link partner</th><th data-i18n="e_active">Active</th><th data-i18n="e_enable">Enable</th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="small mut" style="margin-top:8px" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
+      </div>
       <div class="card" id="sfp-panel" hidden>
-        <div class="sfp-heading"><h2 data-i18n="nav_sfp">SFP modules</h2>
-          <div class="actions"><button class="ctl" id="sfp-refresh" data-i18n="c_refresh">Refresh</button>
-            <span class="small mut" id="sfp-status" role="status"></span></div>
-        </div>
+        <h2 data-i18n="nav_sfp">SFP modules</h2>
+        <p class="small mut" id="sfp-status" role="status"></p>
         <div id="sfp-cards"></div>
       </div>
     </section>
@@ -560,15 +563,6 @@ applyTheme();
           <tbody></tbody></table></div>
       </div>
       <p class="small mut" style="margin-top:10px" data-i18n="lag_note">A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.</p>
-    </section>
-
-    <section class="tab" id="tab-eee">
-      <div class="card"><h2 data-i18n="e_title">Energy Efficient Ethernet</h2>
-        <div class="scrollx"><table class="t" id="etable">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="e_adv">Advertised</th><th data-i18n="e_lp">Link partner</th><th data-i18n="e_active">Active</th><th data-i18n="e_enable">Enable</th></tr></thead>
-          <tbody></tbody></table></div>
-        <p class="small mut" style="margin-top:8px" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
-      </div>
     </section>
 
     <div id="access-tabs" class="card actions" hidden aria-label="Access control">
