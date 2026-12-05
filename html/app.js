@@ -401,7 +401,7 @@ var LANG = {
         sy_sesstmo: "Session timeout (s)",
         sy_sesstmo_err: "Session timeout must be 1-65535 s",
         sy_services_note: "The Syslog toggle initially shows its saved setting.",
-        sy_password: "Admin password",
+        sy_password: "Password",
         sy_newpw: "New password",
         sy_repeat: "Repeat",
         sy_pwapply: "Change password",
@@ -910,7 +910,7 @@ var LANG = {
         sy_sesstmo: "会话超时（秒）",
         sy_sesstmo_err: "会话超时必须为 1-65535 秒",
         sy_services_note: "打开此页时，Syslog 开关显示已保存的状态。",
-        sy_password: "管理员密码",
+        sy_password: "密码",
         sy_newpw: "新密码",
         sy_repeat: "重复输入",
         sy_pwapply: "修改密码",
@@ -1132,24 +1132,55 @@ $("langSel").addEventListener("change", function() {
 });
 i18nApply();
 
-document.querySelectorAll(".match-select-width").forEach(function(card) {
-    var selects = Array.from(card.querySelectorAll("select.in"));
-    function resizeSelects() {
-        if (!card.clientWidth) return;
-        card.style.removeProperty("--select-width");
-        var width = Math.ceil(Math.max(...selects.map(function(select) {
-            return select.getBoundingClientRect().width;
-        })));
-        card.style.setProperty("--select-width", width + "px");
-    }
-    new ResizeObserver(function() {
-        requestAnimationFrame(resizeSelects);
-    }).observe(card);
-    var optionChanges = new MutationObserver(resizeSelects);
-    selects.forEach(function(select) {
-        optionChanges.observe(select, {
-            childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["label"]
+var cardFields = "input.in, select.in";
+
+function inputLength(input) {
+    if (input.type === "number") return Math.max(input.min.length, input.max.length, 1);
+    return Number(input.getAttribute("size")) || (input.maxLength > 0 ? input.maxLength : input.size);
+}
+
+function fitCardControls(card) {
+    if (!card.clientWidth) return;
+    var inputWidth = 0, selectWidth = 0;
+    var fields = card.querySelectorAll(cardFields);
+    fields.forEach(function(field) {
+        if (field.matches("input")) field.style.setProperty("--input-content", inputLength(field) + "ch");
+    });
+    card.setAttribute("data-measuring-controls", "");
+    fields.forEach(function(field) {
+        var width = Math.ceil(field.getBoundingClientRect().width);
+        if (field.matches("select")) selectWidth = Math.max(width, selectWidth);
+        else inputWidth = Math.max(width, inputWidth);
+    });
+    card.removeAttribute("data-measuring-controls");
+    // Similar controls share one width. Leave room for the longest label or input.
+    var shorter = Math.min(inputWidth, selectWidth);
+    if (shorter && Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4))
+        inputWidth = selectWidth = Math.max(inputWidth, selectWidth);
+    card.style.setProperty("--input-width", inputWidth ? inputWidth + "px" : "auto");
+    card.style.setProperty("--select-width", selectWidth ? selectWidth + "px" : "auto");
+}
+
+document.querySelectorAll(".match-control-width").forEach(function(card) {
+    var frame;
+    function resize() {
+        if (!frame) frame = requestAnimationFrame(function() {
+            frame = 0;
+            fitCardControls(card);
         });
+    }
+    new ResizeObserver(resize).observe(card);
+    new MutationObserver(function(changes) {
+        if (changes.some(function(change) {
+            var target = change.target.nodeType === 1 ? change.target : change.target.parentElement;
+            return (target && target.closest(cardFields)) ||
+                Array.from(change.addedNodes).concat(Array.from(change.removedNodes)).some(function(node) {
+                    return node.nodeType === 1 && (node.matches(cardFields) || node.querySelector(cardFields));
+                });
+        })) resize();
+    }).observe(card, {
+        childList: true, subtree: true, characterData: true, attributes: true,
+        attributeFilter: ["label", "min", "max", "maxlength", "size"]
     });
 });
 
@@ -1436,10 +1467,6 @@ var TABS = [{
         icon: "M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-4"
     },
     {
-        id: "sfp",
-        icon: "M3 8h18v8H3zM6 10v4m4-4v4m4-4v4m4-4v4"
-    },
-    {
         id: "eee",
         icon: "M13 2L4 14h6l-1 8 9-12h-6z"
     },
@@ -1470,7 +1497,7 @@ var tabHooks = {};
 var tabAliases = new Map([
     ["stats", "dash"], ["fw", "system"], ["igmp", "multicast"], ["mld", "multicast"],
     ["dhcp-server", "dhcp"], ["dhcp-snooping", "dhcp"],
-    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"]
+    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"], ["sfp", "ports"]
 ]);
 
 function tabFromHash() {
@@ -1479,7 +1506,7 @@ function tabFromHash() {
 }
 
 function showTab(id) {
-    var firmware = id === "fw";
+    var firmware = id === "fw", optical = id === "sfp";
     id = tabAliases.get(id) || id;
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
@@ -1503,6 +1530,9 @@ function showTab(id) {
     var hk = tabHooks[id];
     if (hk && hk.enter) hk.enter();
     if (firmware) $("firmware-update").scrollIntoView();
+    if (optical) needPorts(function() {
+        if (curTab === "ports" && !$("sfp-panel").hidden) $("sfp-panel").scrollIntoView();
+    });
 }
 TABS.forEach(function(tb) {
     var li = h("li", {
@@ -1551,13 +1581,17 @@ tabHooks.dot1x = loadFeature("dot1x", async function() {
 
 async function loadSfpPage() {
     try {
+        if (!S.n) await pollStatus();
+        if (curTab !== "ports") return;
+        var panel = $("sfp-panel");
+        panel.hidden = !S.ports.some(function(port) { return port.isSFP; });
+        if (panel.hidden) return;
         var page = await import("/sfp.js");
-        if (curTab === "sfp") await page.refresh();
+        if (curTab === "ports") await page.refresh();
     } catch (error) {
         $("sfp-status").textContent = t("feature_load_error");
     }
 }
-tabHooks.sfp = { enter: loadSfpPage };
 $("sfp-refresh").addEventListener("click", loadSfpPage);
 
 $("burger").addEventListener("click", function() {
@@ -2145,7 +2179,8 @@ function applyPort(i) {
 }
 tabHooks.ports = {
     enter: function() {
-        needPorts(portsStatus)
+        needPorts(portsStatus);
+        loadSfpPage();
     },
     status: portsStatus,
 };

@@ -4,7 +4,7 @@ const fieldLabels = {
         type: "Transceiver type", connector: "Connector", compliance: "Ethernet compliance",
         medium: "Medium", wavelength: "Wavelength", rate: "Nominal bit rate",
         oui: "Vendor OUI", vendor: "Vendor", model: "Part number", revision: "Revision",
-        serial: "Serial number", date: "Date code", noSlots: "This switch has no SFP ports.",
+        serial: "Serial number", date: "Date code",
         reading: "Reading SFP modules…", unreadable: "Module information could not be read.",
         passive: "Passive copper cable", active: "Active copper cable", optical: "Optical fiber"
     },
@@ -13,7 +13,7 @@ const fieldLabels = {
         type: "收发器类型", connector: "连接器", compliance: "以太网合规代码",
         medium: "传输介质", wavelength: "波长", rate: "标称比特率",
         oui: "供应商 OUI", vendor: "供应商名称", model: "模块型号", revision: "模块修订",
-        serial: "序列号", date: "日期代码", noSlots: "此设备没有 SFP 端口。",
+        serial: "序列号", date: "日期代码",
         reading: "正在读取 SFP 模块…", unreadable: "无法读取模块信息。",
         passive: "无源铜缆", active: "有源铜缆", optical: "光纤"
     }
@@ -74,13 +74,13 @@ function moduleCard(port, identity, label) {
     }
     if (present && port.enabled) rows.push(...sfpDiagnosticRows(port));
     const children = [
-        h("h2", {text: t("c_port") + " " + port.port + " (SFP)"}),
+        h("h3", {text: t("c_port") + " " + port.port + " (SFP)"}),
         h("dl", {class: "sfp-fields"}, rows.map(([name, value]) => h("div", null, [
             h("dt", {text: name}), h("dd", {text: value})
         ])))
     ];
     if (present && !fields.length) children.push(h("p", {class: "small mut", text: label.unreadable}));
-    return h("article", {class: "card"}, children);
+    return h("article", {class: "sfp-module"}, children);
 }
 
 export async function refresh() {
@@ -88,8 +88,8 @@ export async function refresh() {
     const status = $("sfp-status");
     status.textContent = label.reading;
     const [identity] = await Promise.all([getJSON("/sfp.json"), pollStatus()]);
-    if (curTab !== "sfp") return;
+    if (curTab !== "ports") return;
     const ports = S.ports.filter(port => port.isSFP);
     $("sfp-cards").replaceChildren(...ports.map(port => moduleCard(port, identity, label)));
-    status.textContent = ports.length ? "" : label.noSlots;
+    status.textContent = "";
 }

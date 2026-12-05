@@ -922,7 +922,7 @@ export function setupAcl() {
                     input.min = 0;
                     input.max = type.slice(3);
                     input.classList.add("sm");
-                }
+                } else input.size = examples[type] ? examples[type].length : 12;
             }
             values.appendChild(input);
         }
