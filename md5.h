@@ -16,6 +16,8 @@ struct md5_ctx {
 void md5_init(__xdata struct md5_ctx *c) __banked __reentrant;
 void md5_update(__xdata struct md5_ctx *c, __xdata const uint8_t *p, uint16_t len) __banked __reentrant;
 void md5_final(__xdata struct md5_ctx *c, __xdata uint8_t *digest) __banked __reentrant;
-void hmac_md5(__xdata const uint8_t *key, uint8_t key_len, __xdata const uint8_t *msg, uint16_t msg_len, __xdata uint8_t *digest) __banked __reentrant;
+void hmac_md5(__xdata const uint8_t *key, __xdata uint8_t key_len,
+              __xdata const uint8_t * __xdata msg, __xdata uint16_t msg_len,
+              __xdata uint8_t * __xdata digest) __banked;
 
 #endif

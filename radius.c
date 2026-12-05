@@ -95,12 +95,16 @@ static uint8_t radius_secret_len(void) __reentrant
     return strlen_x(radius_cfg.secret);
 }
 
-static bool radius_build(uint8_t port, __xdata const char *identity, __xdata const uint8_t *mac,
-                         __xdata const uint8_t *eap, uint16_t eap_len,
-                         __xdata const uint8_t *state, uint8_t state_len, bool pap) __reentrant
+/* RADIUS processes one exchange in the main loop. Keep the packet builder's
+ * arguments in XRAM so request signing has room on the 8051 stack. */
+static bool radius_build(__xdata uint8_t port, __xdata const char * __xdata identity,
+                         __xdata const uint8_t * __xdata mac,
+                         __xdata const uint8_t * __xdata eap, __xdata uint16_t eap_len,
+                         __xdata const uint8_t * __xdata state, __xdata uint8_t state_len,
+                         __xdata bool pap)
 {
-    __xdata uint8_t *p = radius_req;
-    __xdata uint8_t *ma;
+    __xdata uint8_t * __xdata p = radius_req;
+    __xdata uint8_t * __xdata ma;
     uint8_t i;
     uint8_t chunk;
 

@@ -115,7 +115,11 @@ void md5_final(__xdata struct md5_ctx *c, __xdata uint8_t *digest) __banked __re
         digest[i] = (uint8_t)(c->state[i >> 2] >> (8 * (i & 3)));
 }
 
-void hmac_md5(__xdata const uint8_t *key, uint8_t key_len, __xdata const uint8_t *msg, uint16_t msg_len, __xdata uint8_t *digest) __banked __reentrant
+/* HMAC already shares its scratch buffers. Keep the arguments in XRAM to
+ * leave room for the nested MD5 calls on the 8051 stack. */
+void hmac_md5(__xdata const uint8_t *key, __xdata uint8_t key_len,
+              __xdata const uint8_t * __xdata msg, __xdata uint16_t msg_len,
+              __xdata uint8_t * __xdata digest) __banked
 {
     uint8_t i;
 
