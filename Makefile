@@ -274,6 +274,13 @@ SRCS += \
 	rtl837x_stp.c \
 	rtl837x_serdes.c \
 	rtl837x_lldp.c \
+	rtl837x_dot1x.c \
+	eapol.c \
+	radius.c \
+	md5.c \
+	snmp.c \
+	snmp_control.c \
+	snmp_hw.c \
 	rtl837x_storm.c \
 	rtl837x_lacp.c \
 	rtl837x_trap.c \
@@ -281,6 +288,7 @@ SRCS += \
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
+	httpd/page_acl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
 	httpd/page_stp.c
@@ -296,6 +304,7 @@ OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
 STARTUP_OBJ = $(BUILDDIR)/rtlplayground.rel
 DEPS := ${SRCS:%.c=$(BUILDDIR)/%.d}
+WEB_SCRIPTS := $(wildcard html/*.js)
 HTML := $(shell find html -name '*.html' -or -name '*.svg' -or -name '*.css' -or -name '*.ico')
 
 # Minified copy of the web UI sources, used as the fileadder input.
@@ -309,14 +318,14 @@ html_min: $(HTML_MIN_STAMP)
 
 $(HTML_MIN_LIST): FORCE
 	@mkdir -p $(BUILDDIR)
-	@echo $(sort $(HTML)) > $@.tmp
+	@echo $(sort $(HTML) $(WEB_SCRIPTS)) > $@.tmp
 	@cmp -s $@.tmp $@ && rm -f $@.tmp || mv $@.tmp $@
 
-$(HTML_MIN_STAMP): $(HTML) html/app.js $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py $(if $(wildcard $(HTML_MIN)),,FORCE)
+$(HTML_MIN_STAMP): $(HTML) $(WEB_SCRIPTS) $(HTML_MIN_LIST) tools/minify.py tools/rjsmin.py $(if $(wildcard $(HTML_MIN)),,FORCE)
 	rm -rf $(HTML_MIN)
 	mkdir -p $(HTML_MIN)
 	@for f in $(HTML); do python3 tools/minify.py $$f $(HTML_MIN)/$$(basename $$f) || exit 1; done
-	python3 tools/rjsmin.py < html/app.js > $(HTML_MIN)/app.js || exit 1
+	@for f in $(WEB_SCRIPTS); do python3 tools/rjsmin.py < $$f > $(HTML_MIN)/$$(basename $$f) || exit 1; done
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
@@ -379,7 +388,7 @@ $(CONFIG_STAMP): FORCE | create_build_dir
 $(BUILDDIR)/%.rel: %.c $(CCFLAGS_STAMP) | create_build_dir html_data.h
 	$(CC) -MMD $(CC_FLAGS) $(MACHINE_CC_FLAGS) -o $@ -c $<
 
-$(addprefix $(BUILDDIR)/,cmd_parser.rel rtl837x_lldp.rel httpd/page_impl.rel): $(VERSION_HEADER)
+$(addprefix $(BUILDDIR)/,cmd_parser.rel rtl837x_lldp.rel snmp.rel httpd/page_impl.rel): $(VERSION_HEADER)
 
 ifneq ($(strip $(MACHINE_DESCRIPTOR)),)
 $(BUILDDIR)/machine/pcb/$(MACHINE_PCB_NAME).rel: $(MACHINE_DESCRIPTOR)
@@ -391,7 +400,7 @@ $(BUILDDIR)/%.rel: %.asm $(CCFLAGS_STAMP) | create_build_dir
 
 # Keep the reset vector first in HOME and append the machine descriptor last.
 $(BUILDDIR)/rtlplayground.ihx: $(STARTUP_OBJ) $(filter-out $(STARTUP_OBJ) $(MACHINE_OBJ),$(OBJS)) $(BUILDDIR)/crtbank.rel $(BUILDDIR)/crc16.rel $(BUILDDIR)/crypto/chacha_8051.rel $(MACHINE_OBJ)
-	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-r -o $@ $^
+	$(CC) $(CC_FLAGS) $(MACHINE_CC_FLAGS) --xram-size 49151 -Wl-bHOME=0x00000 -Wl-bBANK1=0x14000 -Wl-bBANK2=0x24000 -Wl-bBANK3=0x34000 -Wl-bBANK4=0x44000 -Wl-bBANK5=0x54000 -Wl-r -o $@ $^
 
 $(BUILDDIR)/rtlplayground.img: $(BUILDDIR)/rtlplayground.ihx
 	objcopy --input-target=ihex -O binary $< $@

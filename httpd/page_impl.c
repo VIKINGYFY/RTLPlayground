@@ -24,6 +24,8 @@
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
 #include "rtl837x_cabletest.h"
+#include "rtl837x_dot1x.h"
+#include "snmp.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -205,26 +207,58 @@ void sfp_send_data(uint8_t slot, uint8_t reg, uint8_t len)
 		byte_to_html(sfp_buf[i]);
 }
 
+void send_sfp_modules(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('{');
+	__bit first = true;
+	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
+		if (port_to_sds_usage(port) != SDS_SFP)
+			continue;
+		uint8_t slot = port_to_sds(port);
+		if (sfp_pins_last & (1 << (slot << 2)))
+			continue;
+		if (!first)
+			char_to_html(',');
+		first = false;
+		char_to_html('"');
+		itoa_html(machine.log_to_phys_port[port]);
+		str_code_to_html("\":\"");
+		// Serialize the SFF-8472 A0h identification block in I2C-sized chunks.
+		for (uint8_t offset = 0; offset < 96; offset += 16) {
+			if (!sfp_read_block(slot, offset, 16))
+				break;
+			for (uint8_t i = 0; i < 16; i++)
+				byte_to_html(sfp_buf[i]);
+		}
+		char_to_html('"');
+	}
+	char_to_html('}');
+}
+
+
+static void ipv4_info_to_html(const __xdata uint16_t *addr)
+{
+	itoa_html(addr[0]); char_to_html('.');
+	itoa_html(addr[0] >> 8); char_to_html('.');
+	itoa_html(addr[1]); char_to_html('.');
+	itoa_html(addr[1] >> 8);
+}
 
 void send_basic_info(void)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("send_basic_info called\n");
 	str_code_to_html("{" JSONQUOTE("ip_address") ":\"");
-	itoa_html(uip_hostaddr[0]); char_to_html('.');
-	itoa_html(uip_hostaddr[0] >> 8); char_to_html('.');
-	itoa_html(uip_hostaddr[1]); char_to_html('.');
-	itoa_html(uip_hostaddr[1] >> 8);
+	ipv4_info_to_html(uip_hostaddr);
 	str_code_to_html("\"," JSONQUOTE("ip_gateway") ":\"");
-	itoa_html(uip_draddr[0]); char_to_html('.');
-	itoa_html(uip_draddr[0] >> 8); char_to_html('.');
-	itoa_html(uip_draddr[1]); char_to_html('.');
-	itoa_html(uip_draddr[1] >> 8);
+	ipv4_info_to_html(uip_draddr);
 	str_code_to_html("\"," JSONQUOTE("ip_netmask") ":\"");
-	itoa_html(uip_netmask[0]); char_to_html('.');
-	itoa_html(uip_netmask[0] >> 8); char_to_html('.');
-	itoa_html(uip_netmask[1]); char_to_html('.');
-	itoa_html(uip_netmask[1] >> 8);
+	ipv4_info_to_html(uip_netmask);
+	str_code_to_html("\"," JSONQUOTE("ip2_address") ":\"");
+	ipv4_info_to_html(uip_secondary_addr);
+	str_code_to_html("\"," JSONQUOTE("ip2_netmask") ":\"");
+	ipv4_info_to_html(uip_secondary_mask);
 	str_code_to_html("\"," JSONQUOTE("syslog_server") ":\"");
 	itoa_html(syslog_state.server_ip[0]); char_to_html('.');
 	itoa_html(syslog_state.server_ip[1]); char_to_html('.');
@@ -295,6 +329,18 @@ void send_basic_info(void)
 			char_to_html(',');
 		first = false;
 		itoa_html(physical);
+	}
+	str_code_to_html("],\"snmp\":[");
+	{
+		static __xdata uint8_t status[SNMP_STATUS_SIZE];
+		uint8_t i;
+
+		snmp_get_status(status);
+		for (i = 0; i < SNMP_STATUS_SIZE; i++) {
+			if (i)
+				char_to_html(',');
+			itoa_html(status[i]);
+		}
 	}
 	str_code_to_html("]," JSONQUOTE("ntp_enabled") ":");
 	bool_to_json(ntp_state.enabled);
@@ -842,6 +888,12 @@ void send_lldp(void)
 	char_to_html('}');
 }
 
+void send_dot1x(void)
+{
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	dot1x_to_html();
+}
+
 
 void send_eee(void)
 {
@@ -1174,7 +1226,7 @@ void send_ports(void)
 }
 
 
-void send_traffic(void)
+void send_traffic(bool include_errors)
 {
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("sending port counters\n");
@@ -1213,11 +1265,13 @@ void send_traffic(void)
 		STAT_GET(STAT_COUNTER_RX_PKTS, i);
 		counter_to_html();
 
-		STAT_GET(STAT_COUNTER_ERR_PKTS, i);
-		str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
-		reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
-		str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
-		reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
+		if (include_errors) {
+			STAT_GET(STAT_COUNTER_ERR_PKTS, i);
+			str_code_to_html("\"," JSONQUOTE("txB") ":\"0x");
+			reg_to_html(RTL837X_STAT_V_LOW);	// 32 bit Tx Packet errors
+			str_code_to_html("\"," JSONQUOTE("rxB") ":\"0x");
+			reg_to_html(RTL837X_STAT_V_HIGH);	// 32bit RX packet errors
+		}
 
 		str_code_to_html("\"," JSONQUOTE("macs") ":\"0x");
 		reg_to_html(RTL837X_L2_LRN_PORT_CONSTRT_CNT + (i << 2));

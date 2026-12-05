@@ -22,6 +22,10 @@
 #include "rtl837x_igmp.h"
 #include "rtl837x_bandwidth.h"
 #include "rtl837x_lldp.h"
+#include "rtl837x_dot1x.h"
+#include "snmp.h"
+#include "eapol.h"
+#include "radius.h"
 #include "rtl837x_storm.h"
 #include "rtl837x_trap.h"
 #include "rtl837x_cabletest.h"
@@ -453,6 +457,38 @@ static void cmd_error(__code const char *msg)
 }
 
 
+static void parse_secondary_ip(void)
+{
+	__xdata uip_ipaddr_t address;
+
+	if (cmd_words_len == 2 && cmd_compare(1, "off")) {
+		uip_secondary_addr[0] = uip_secondary_addr[1] = 0;
+		uip_secondary_mask[0] = uip_secondary_mask[1] = 0;
+		return;
+	}
+	if (cmd_words_len != 3)
+		goto invalid;
+	if (!parse_ip(cmd_words_b[1]) || !ip[0] || ip[0] == 127 || ip[0] >= 224)
+		goto invalid;
+	uip_ipaddr(address, ip[0], ip[1], ip[2], ip[3]);
+	if (!parse_ip(cmd_words_b[2]) || !ip[0])
+		goto invalid;
+
+	/* Once a subnet mask has a zero bit, all following bits must be zero. */
+	for (uint8_t i = 0; i < 4; ++i) {
+		uint8_t host_bits = ~ip[i];
+		if ((host_bits & (host_bits + 1)) || (host_bits && i < 3 && ip[i + 1]))
+			goto invalid;
+	}
+
+	uip_ipaddr(uip_secondary_mask, ip[0], ip[1], ip[2], ip[3]);
+	uip_ipaddr_copy(uip_secondary_addr, address);
+	return;
+
+invalid:
+	cmd_error("Usage: ip2 <unicast-ip> <subnet-mask> | ip2 off\n");
+}
+
 static uint8_t name_char(uint8_t c)
 {
 	if (c < 0x20 || c > 0x7e || c == '"' || c == '\\')
@@ -806,6 +842,22 @@ void parse_lag_hash(void)
 	return;
 err:
 	cmd_error("laghash <1-4> [smac|dmac|sip|dip|sport|dport]\n");
+}
+
+static void parse_led(void)
+{
+	if (cmd_words_len == 1) {
+		print_string(leds_disabled & LED_CONTROL_PANEL ? "panel off\n" : "panel on\n");
+		print_string(leds_disabled & LED_CONTROL_PORTS ? "ports off\n" : "ports on\n");
+		return;
+	}
+	if (cmd_words_len == 3 && (cmd_compare(1, "panel") || cmd_compare(1, "ports"))
+	    && (cmd_compare(2, "on") || cmd_compare(2, "off"))) {
+		leds_control(cmd_compare(1, "panel") ? LED_CONTROL_PANEL : LED_CONTROL_PORTS,
+			     cmd_compare(2, "on"));
+		return;
+	}
+	cmd_error("led [panel|ports on|off]\n");
 }
 
 
@@ -1202,6 +1254,7 @@ void parse_port(void)
 					 "\nport <port> [10m|100m|1g|2g5|duplex] [half|full]" \
 					 "\nport <port> lldp [block|permit]" \
 					 "\nport <port> cabletest [show]" \
+					 "\nport <port> dot1x [off|auto|force-auth|force-unauth|action drop|guest|mab on|off]" \
 					 "\nport <port> name [custom port name]\n");
 		return;
 	}
@@ -1234,6 +1287,24 @@ void parse_port(void)
 		print_string("\nName set to: \"");
 		print_string_x(port_names[phy_settings.port]);
 		print_string("\"\n");
+	} else if (cmd_compare(2, "dot1x")) {
+		if (cmd_words_len == 4 && cmd_compare(3, "off"))
+			dot1x_port_mode(phy_settings.port, DOT1X_PORT_OFF);
+		else if (cmd_words_len == 4 && cmd_compare(3, "auto"))
+			dot1x_port_mode(phy_settings.port, DOT1X_PORT_AUTO);
+		else if (cmd_words_len == 4 && cmd_compare(3, "force-auth"))
+			dot1x_port_mode(phy_settings.port, DOT1X_PORT_FORCE_AUTH);
+		else if (cmd_words_len == 4 && cmd_compare(3, "force-unauth"))
+			dot1x_port_mode(phy_settings.port, DOT1X_PORT_FORCE_UNAUTH);
+		else if (cmd_words_len == 5 && cmd_compare(3, "action") &&
+			 (cmd_compare(4, "drop") || cmd_compare(4, "guest")))
+			dot1x_port_action(phy_settings.port, cmd_compare(4, "guest") ?
+					    DOT1X_UNAUTH_GUEST : DOT1X_UNAUTH_DROP);
+		else if (cmd_words_len == 5 && cmd_compare(3, "mab") &&
+			 (cmd_compare(4, "on") || cmd_compare(4, "off")))
+			eapol_port_mab(phy_settings.port, cmd_compare(4, "on"));
+		else
+			cmd_error("Invalid port 802.1X setting\n");
 	} else if (cmd_compare(2, "lldp")) {
 		if (cmd_compare(3, "block")){
 			if (lldp_enabled)
@@ -2211,7 +2282,6 @@ void cmd_tokenize(void) __banked
 {
 #ifdef DEBUG
 	print_string("Tokenizing command\n");
-	print_string_x(&cmd_buffer[0]);
 	write_char('<'); write_char('\n');
 #endif
 	err_status = ERR_OK;
@@ -2297,7 +2367,6 @@ void cmd_parser(void) __banked
 #ifdef DEBUG
 	print_long(ticks);
 	print_string("Parsing command\n");
-	print_string_x(&cmd_buffer[0]);
 	write_char('<'); write_char('\n');
 	print_string("CMD-words: ");
 	print_byte(cmd_words_len); write_char(' ');
@@ -2355,6 +2424,8 @@ void cmd_parser(void) __banked
 			dns_parse();
 		} else if (cmd_compare(0, "ntp") || cmd_compare(0, "time")) {
 			ntp_parse();
+		} else if (cmd_compare(0, "ip2")) {
+			parse_secondary_ip();
 		} else if (cmd_compare(0, "ip")) {
 			if (cmd_compare(1, "dhcp")) {
 				if (dhcpd_conn)
@@ -2526,6 +2597,8 @@ void cmd_parser(void) __banked
 			print_gpio_status();
 		} else if (cmd_compare(0, "leds")) {
 			leds_dump();
+		} else if (cmd_compare(0, "led")) {
+			parse_led();
 		} else if (cmd_compare(0, "regget")) {
 			parse_regget();
 		} else if (cmd_compare(0, "regset")) {
@@ -2562,13 +2635,50 @@ void cmd_parser(void) __banked
 				if (!cmd_history[p] || cmd_history[p] == '\n')
 					found_begin = 1;
 				if (found_begin && cmd_history[p])
-					write_char(cmd_history[p]);
+					write_char_no_syslog(cmd_history[p]);
 				p = (p + 1) & CMD_HISTORY_MASK;
 			}
 		} else if (cmd_compare(0, "ingress")) {
 			parse_ingress();
 		} else if (cmd_compare(0, "session")) {
 			parse_session();
+		} else if (cmd_compare(0, "snmp")) {
+			if (!snmp_command()) {
+				cmd_error("Usage: snmp [show|off|manager <IPv4/CIDR>|community <text>|on]\n");
+			} else if (save_cmd && cmd_compare(1, "community")) {
+				strtox(cmd_buffer, "snmp changed");
+				cmd_words_len = 2;
+				cmd_words_b[1] = 5;
+			}
+		} else if (cmd_compare(0, "dot1x")) {
+			if (cmd_words_len == 2 && cmd_compare(1, "on")) {
+				dot1x_enable(true);
+			} else if (cmd_words_len == 2 && cmd_compare(1, "off")) {
+				dot1x_enable(false);
+			} else if (cmd_words_len == 2 && cmd_compare(1, "show")) {
+				dot1x_show();
+			} else if (cmd_words_len == 3 && cmd_compare(1, "guest") &&
+				   cmd_word_number(2, 4094)) {
+				dot1x_guest_vlan(atoi_results_short);
+			} else if ((cmd_words_len == 3 || cmd_words_len == 4) &&
+				   cmd_compare(1, "server") &&
+				   (cmd_words_len == 3 || (cmd_word_number(3, 65535) && atoi_results_short)) &&
+				   parse_ip(cmd_words_b[2]) && ip[0] && ip[0] != 127 && ip[0] < 224) {
+				radius_server(ip, cmd_words_len == 4 ? atoi_results_short : RADIUS_PORT_DEFAULT);
+			} else if (cmd_words_len == 3 && cmd_compare(1, "secret")) {
+				__xdata uint8_t *value = cmd_buffer + cmd_words_b[2];
+				uint8_t len = 0;
+				while (len < RADIUS_SECRET_MAX && value[len] >= '!' && value[len] <= '~')
+					len++;
+				if (!len || (value[len] && value[len] != ' '))
+					cmd_error("Invalid RADIUS shared secret\n");
+				else {
+					memcpy(radius_cfg.secret, value, len);
+					radius_cfg.secret[len] = NUL;
+				}
+			} else {
+				cmd_error("Usage: dot1x [on|off|show|guest <vid>|server <ip> [port]|secret <text>]\n");
+			}
 		} else if (cmd_compare(0, "lldp")) {
 			if (cmd_compare(1, "on")) {
 				print_string("LLDP enabled\n");
@@ -2590,7 +2700,9 @@ void cmd_parser(void) __banked
 		}
 
 
-		if (save_cmd && cmd_words_len && err_status == ERR_OK) {
+		if (save_cmd && cmd_words_len && err_status == ERR_OK &&
+		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
+		    !((cmd_compare(0, "snmp") || cmd_compare(0, "dot1x")) && cmd_compare(1, "show"))) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.
 			uint8_t i = cmd_words_b[cmd_words_len - 1];
 			do {
@@ -2647,9 +2759,7 @@ void execute_config(void) __banked
 		do {
 			if (cmd_idx >= (CMD_BUF_SIZE - 1)) {
 				cmd_buffer[cmd_idx] = NUL;
-				print_string("ERROR: Command too long, skipped: ");
-				print_string_x(cmd_buffer);
-				write_char('\n');
+				print_string("ERROR: Command too long, skipped\n");
 				cmd_idx = 0;
 				skipping = 1;
 			}
@@ -2715,9 +2825,7 @@ void execute_commands(__xdata uint8_t *p) __banked {
 				cmd_buffer[cmd_idx++] = *p;
 			} else {
 				cmd_buffer[CMD_BUF_SIZE - 1] = NUL;
-				print_string("ERROR: Command too long: ");
-				print_string_x(cmd_buffer);
-				write_char('\n');
+				print_string("ERROR: Command too long\n");
 				err_status = ERR_CMD_TOO_LONG;
 				return;
 			}

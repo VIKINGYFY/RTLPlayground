@@ -9,6 +9,7 @@
 #include "timer.h"
 #include "sessions.h"
 #include "html_data.h"
+#include "snmp.h"
 
 // #define DEBUG
 #include "debug.h"
@@ -232,6 +233,27 @@ uint8_t parse_short(__xdata uint8_t *p)
 	return err;
 }
 
+
+/* ACL pages use bounded, complete decimal parameters. Do not let an absent
+ * query read past the request path or a large number wrap into a valid index. */
+static bool acl_query(__xdata uint8_t *p, __code const char * __xdata prefix,
+		      __xdata uint8_t min, __xdata uint8_t max)
+{
+	uint8_t digit;
+
+	if (!p) return false;
+	while (*prefix)
+		if (*p++ != *prefix++) return false;
+	if (!*p || *p == ' ' || *p == '\t') return false;
+	short_parsed = 0;
+	while (*p && *p != ' ' && *p != '\t') {
+		digit = *p++ - '0';
+		if (digit > 9) return false;
+		short_parsed = short_parsed * 10 + digit;
+		if (short_parsed > max) return false;
+	}
+	return short_parsed >= min;
+}
 
 void send_not_found(void)
 {
@@ -980,12 +1002,7 @@ newdata:
 		uint16_t body_off = 0;
 		// Mark end of request header with \0
 		p[uip_len] = 0;
-#ifdef DEBUG
-		while (*p)
-			dbg_char(*p++);
-		dbg_char('\n');
-#endif
-		p = uip_appdata;
+
 		if (s->tstate != TSTATE_MULTIPART && s->tstate != TSTATE_POSTBODY) {
 			if (s->tstate != TSTATE_HEADER)
 				pre_acc = 0;
@@ -1021,7 +1038,7 @@ newdata:
 		__xdata uint8_t *q = p;
 		while (*p && !is_separator(*p))
 			p++;
-		bool has_query = *p == '?';
+		__xdata uint8_t * __xdata query_args = *p == '?' ? p + 1 : 0;
 		*p = NUL;
 		dbg_string_x(q);
 		dbg_char('\n');
@@ -1038,18 +1055,22 @@ newdata:
 			dbg_string("Not file entry\n");
 			if (!strcmp(q, "/ports.json")) {
 				send_ports();
+			} else if (!strcmp(q, "/sfp.json")) {
+				send_sfp_modules();
 			} else if (!strcmp(q, "/traffic.json")) {
-				send_traffic();
+				send_traffic(!query_args || !is_word(query_args, "errors=0"));
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
 			} else if (!strcmp(q, "/vlan.json")) {
-				if (!has_query || !strstart(q + sizeof("/vlan.json"), "vid=") ||
-				    parse_short(q + sizeof("/vlan.json?vid=") - 1) || send_vlan(short_parsed))
+				if (!query_args || !strstart(query_args, "vid=") ||
+				    parse_short(query_args + sizeof("vid=") - 1) || send_vlan(short_parsed))
 					send_bad_request();
 			} else if (is_word(q, "/counters.json")) {
 				uint8_t cport = q[20] - '0';
 				if (send_counters(cport))
 					send_bad_request();
+			} else if (is_word(q, "/dot1x.json")) {
+				send_dot1x();
 			} else if (is_word(q, "/eee.json")) {
 				send_eee();
 			} else if (is_word(q, "/bandwidth.json")) {
@@ -1062,6 +1083,24 @@ newdata:
 				send_cabletest();
 			} else if (!strcmp(q, "/dhcp_bindings.json")) {
 				send_dhcp_bindings();
+			} else if (!strcmp(q, "/acl.json")) {
+				send_acl();
+			} else if (is_word(q, "/aclrule.json")) {
+				if (acl_query(query_args, "idx=", 1, 64))
+					send_acl_rules(short_parsed);
+				else send_bad_request();
+			} else if (is_word(q, "/aclrange.json")) {
+				if (acl_query(query_args, "kind=", 0, 2))
+					send_acl_ranges(short_parsed);
+				else send_bad_request();
+			} else if (is_word(q, "/aclmeter.json")) {
+				if (acl_query(query_args, "idx=", 0, 63))
+					send_acl_meters(short_parsed);
+				else send_bad_request();
+			} else if (!strcmp(q, "/aclfield.json")) {
+				send_acl_fields();
+			} else if (!strcmp(q, "/aclcounter.json")) {
+				send_acl_counters();
 			} else if (is_word(q, "/l2.json")) {
 				parse_short(q + 13); // e.g.: /l2.json?idx=10
 				send_l2(short_parsed);
@@ -1082,6 +1121,8 @@ newdata:
 				send_stp_counters();
 			} else if (is_word(q, "/vlanlist.json")) {
 				send_vlanlist();
+			} else if (is_word(q, "/snmp_config")) {
+				snmp_export_config();
 			} else if (is_word(q, "/config")) {
 				send_config();
 			} else if (is_word(q, "/cmd_log")) {

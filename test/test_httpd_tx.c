@@ -24,6 +24,7 @@
 
 #include "httpd.h"
 #include "uip.h"
+#include "uip_arp.h"
 #include "rtl837x_common.h"
 #include "rtl837x_regs.h"
 #include "rtl837x_flash.h"
@@ -205,7 +206,7 @@ bool strstart_x(const uint8_t *a, const uint8_t *b) { return strstart(a, b); }
 
 bool send_counters(uint8_t phys_port) { (void)phys_port; return false; }
 void send_ports(void) { }
-void send_traffic(void) { }
+void send_traffic(bool include_errors) { (void)include_errors; }
 bool send_vlan(uint16_t vlan) { return vlan >= 4095; }
 bool vlan_cpu_update(uint16_t vlan, bool join) { (void)join; return vlan == 7 || vlan == 8; }
 void send_basic_info(void) { }
@@ -216,16 +217,37 @@ void send_eee(void) { }
 void send_l2(uint16_t idx) { (void)idx; }
 void send_ping(void) __reentrant { }
 void send_cabletest(void) { }
+void send_sfp_modules(void) { }
 void send_dhcp_bindings(void) { }
 void l2_delete(uint16_t idx) { (void)idx; }
 void send_mirror(void) { }
 void send_config(void) { }
+#ifndef TEST_REAL_SNMP
+void snmp_export_config(void) { }
+#endif
 void send_cmd_log(void) { }
 void send_lag(void) { }
 void send_stp(void) { }
 void send_stp_counters(void) { }
 void send_vlanlist(void) { }
 void send_lldp(void) {}
+void send_dot1x(void) {}
+
+static unsigned acl_endpoint, acl_argument;
+extern uint8_t outbuf[];
+extern uint16_t slen;
+static void acl_stub(unsigned endpoint, unsigned argument)
+{
+	acl_endpoint = endpoint;
+	acl_argument = argument;
+	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}");
+}
+void send_acl(void) { acl_stub(1, 0); }
+void send_acl_rules(uint8_t idx) { acl_stub(2, idx); }
+void send_acl_ranges(uint8_t kind) { acl_stub(3, kind); }
+void send_acl_meters(uint8_t idx) { acl_stub(4, idx); }
+void send_acl_fields(void) { acl_stub(5, 0); }
+void send_acl_counters(void) { acl_stub(6, 0); }
 
 extern uint8_t authenticated;
 extern char session_id[];
@@ -321,6 +343,9 @@ static int harvest(void)
 	return plen;
 }
 
+static uint16_t client_subnet = 0x0a00;
+static uint16_t server_host = 0x0001;
+
 static void client_send(uint8_t flags, const char *payload, int plen)
 {
 	int hlen = 20;
@@ -339,8 +364,8 @@ static void client_send(uint8_t flags, const char *payload, int plen)
 	TCPH->ttl = 64;
 	TCPH->proto = UIP_PROTO_TCP;
 	TCPH->ipchksum = 0;
-	TCPH->srcipaddr[0] = hton16(0x0a00); TCPH->srcipaddr[1] = hton16(0x0002);
-	TCPH->destipaddr[0] = hton16(0x0a00); TCPH->destipaddr[1] = hton16(0x0001);
+	TCPH->srcipaddr[0] = hton16(client_subnet); TCPH->srcipaddr[1] = hton16((server_host & 0xff00) | 2);
+	TCPH->destipaddr[0] = hton16(client_subnet); TCPH->destipaddr[1] = hton16(server_host);
 	TCPH->srcport = hton16(40000);
 	TCPH->destport = hton16(80);
 	wr32(TCPH->seqno, cli_seq);
@@ -917,6 +942,7 @@ static void put_udp(uint16_t total_len)
 	UDPH->destipaddr[0] = hton16(0x0a00); UDPH->destipaddr[1] = hton16(0x0001);
 	UDPH->srcport = hton16(40000);
 	UDPH->destport = hton16(5353);
+	UDPH->udplen = hton16(12);
 	uip_len = UIP_LLH_LEN + 20 + 8 + 4;
 }
 
@@ -1366,6 +1392,43 @@ static void scenario_fragmented_get_cookie(void)
 	      "fragmented GET cookie: protected index is served");
 	CHECK(!stream_contains("Location: login.html\r\n"),
 	      "fragmented GET cookie: session is not lost on the redirected GET");
+}
+
+static void scenario_acl_routes(void)
+{
+	static const struct {
+		const char *path;
+		unsigned endpoint, argument;
+	} requests[] = {
+		{"/acl.json", 1, 0}, {"/aclrule.json?idx=1", 2, 1},
+		{"/aclrule.json?idx=64", 2, 64}, {"/aclrange.json?kind=0", 3, 0},
+		{"/aclrange.json?kind=2", 3, 2}, {"/aclmeter.json?idx=0", 4, 0},
+		{"/aclmeter.json?idx=63", 4, 63}, {"/aclfield.json", 5, 0},
+		{"/aclcounter.json", 6, 0},
+		{"/aclrule.json", 0, 0}, {"/aclrule.json?idx=", 0, 0},
+		{"/aclrule.json?idx=0", 0, 0}, {"/aclrule.json?idx=65", 0, 0},
+		{"/aclrule.json?idx=6553601", 0, 0}, {"/aclrule.json?idx=1x", 0, 0},
+		{"/aclrange.json?kind=3", 0, 0}, {"/aclmeter.json?idx=64", 0, 0},
+	};
+	char get[200], label[180];
+	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {
+		session_start(MSS_FULL);
+		strcpy(session_id, "0123456789ab");
+		acl_endpoint = acl_argument = 0;
+		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n", requests[i].path);
+		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
+		snprintf(label, sizeof label, "ACL route validates %s", requests[i].path);
+		CHECK(acl_endpoint == requests[i].endpoint && acl_argument == requests[i].argument
+		      && stream_contains(requests[i].endpoint ? "HTTP/1.1 200 OK" : "HTTP/1.1 400 Bad Request"), label);
+	}
+	/* Each new read endpoint must pass the existing session check. */
+	for (unsigned i = 0; i < 9; i++) {
+		session_start(MSS_FULL);
+		acl_endpoint = 0;
+		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\n\r\n", requests[i].path);
+		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
+		CHECK(!acl_endpoint && stream_contains("HTTP/1.1 401"), "ACL endpoint requires authentication");
+	}
 }
 
 static void scenario_fragmented_get_cookie_value(void)
@@ -1982,12 +2045,74 @@ static void scenario_upload_broken_matches(void)
 	      "upload: repeated partial delimiters are staged as payload");
 }
 
+static void scenario_secondary_ipv4(void)
+{
+	static const uint8_t client_mac[] = {2, 0, 0, 0, 0, 2};
+	static const uint8_t alias_ip[] = {192, 168, 10, 7};
+	static const uint8_t client_ip[] = {192, 168, 10, 2};
+	static const uint8_t arp_header[] = {0, 1, 8, 0, 6, 4, 0, 1};
+	uint8_t *arp = uip_buf + UIP_LLH_LEN;
+	uip_ipaddr_t primary;
+	uip_ipaddr_copy(primary, uip_hostaddr);
+	memcpy(uip_secondary_addr, alias_ip, 4);
+	memcpy(uip_secondary_mask, (uint8_t[]){255, 255, 255, 0}, 4);
+	uip_hostaddr[0] = uip_hostaddr[1] = 0;
+
+	memset(uip_buf, 0, UIP_LLH_LEN + 28);
+	memcpy(arp, arp_header, sizeof(arp_header));
+	memcpy(arp + 8, client_mac, 6);
+	memcpy(arp + 14, client_ip, 4);
+	memcpy(arp + 24, alias_ip, 4);
+	uip_len = UIP_LLH_LEN + 28;
+	uip_arp_arpin();
+	arp = uip_buf + RTL_FRAME_DESC_SIZE + 14;
+	CHECK(uip_len == 42 && arp[7] == 2 && !memcmp(arp + 14, alias_ip, 4),
+	      "secondary IPv4 answers ARP before DHCP assigns a primary address");
+
+	memset(TCPH, 0, 28);
+	TCPH->vhl = 0x45;
+	TCPH->ttl = 64;
+	TCPH->proto = UIP_PROTO_ICMP;
+	TCPH->len[1] = 28;
+	memcpy(TCPH->srcipaddr, client_ip, 4);
+	memcpy(TCPH->destipaddr, alias_ip, 4);
+	((uint8_t *)TCPH)[20] = 8;
+	uip_len = UIP_LLH_LEN + 28;
+	uip_input();
+	CHECK(uip_len == 28 && ((uint8_t *)TCPH)[20] == 0 &&
+	      !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "ICMP echo replies use the addressed secondary IP");
+
+	client_subnet = 0xc0a8;
+	server_host = 0x0a07;
+	/* The client helper uses host 10.2 when the destination is the alias. */
+	session_start(SMALL_WINDOW);
+	CHECK(cli_rcv_nxt && !memcmp(uip_conns[0].lipaddr, alias_ip, 4),
+	      "TCP connects to the alias while primary DHCP is pending");
+	memcpy(uip_hostaddr, (uint8_t[]){192, 168, 9, 189}, 4);
+	request_file(SMALL_WINDOW);
+	CHECK(last_tx_len > 0 && !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "a pre-existing HTTP connection replies from the alias after DHCP assigns an address");
+	uip_conns[0].timer = 0;
+	for (int i = 0; i < UIP_RTO_PERIODS && !uip_len; ++i)
+		uip_periodic(0);
+	CHECK(uip_len > 0 && !memcmp(TCPH->srcipaddr, alias_ip, 4),
+	      "HTTP retransmission keeps the secondary source address");
+
+	uip_ipaddr_copy(uip_hostaddr, primary);
+	memset(uip_secondary_addr, 0, sizeof(uip_secondary_addr));
+	memset(uip_secondary_mask, 0, sizeof(uip_secondary_mask));
+	client_subnet = 0x0a00;
+	server_host = 0x0001;
+}
+
 int main(int argc, char **argv)
 {
 	if (argc > 1 && !strcmp(argv[1], "-v"))
 		verbose = 1;
 
 	printf("== httpd: accounting for the bytes actually sent ==\n");
+	scenario_secondary_ipv4();
 	scenario_steady_window();
 	scenario_request_with_handshake_ack();
 	scenario_shrinking_window();
@@ -2013,6 +2138,7 @@ int main(int argc, char **argv)
 	scenario_fragmented_missing_content_length();
 	scenario_reset_after_ack();
 	scenario_fragmented_get_cookie();
+	scenario_acl_routes();
 	scenario_fragmented_get_cookie_value();
 	scenario_cookie_with_longer_name();
 	scenario_split_get_header_terminator();

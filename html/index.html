@@ -291,6 +291,19 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #ttitle{flex:1}
   #strip{order:3;flex-basis:100%}
 }
+.sfp-fields{display:grid;grid-template-columns:1fr;margin:0}
+.sfp-fields div{display:grid;grid-template-columns:minmax(100px, 38%) minmax(0, 1fr);border-bottom:1px solid var(--bd)}
+.sfp-fields dt,.sfp-fields dd{padding:6px 8px;overflow-wrap:anywhere}
+.sfp-fields dt{color:var(--fg2)}
+.sfp-fields dd{margin:0}
+.acl-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
+.acl-line select{max-width:100%}
+.acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.acl-picks label{display:inline-flex;gap:5px;align-items:center}
+.acl-expression{white-space:pre-wrap;overflow-wrap:anywhere;max-width:460px}
+#acl-rules td:last-child button+button{margin-inline-start:6px}
+.acl-error{color:var(--bad);margin:8px 0;white-space:pre-wrap}
+#sy-snmp[hidden],#access-tabs[hidden]{display:none}
 </style>
 <script>
 var selectedTheme;
@@ -510,6 +523,84 @@ applyTheme();
       </div>
     </section>
 
+    <div id="access-tabs" class="card actions" hidden aria-label="Access control">
+      <button class="ctl" type="button" data-access="acl" aria-controls="tab-acl">ACL</button>
+      <button class="ctl" type="button" data-access="dot1x" aria-controls="tab-dot1x">802.1X</button>
+    </div>
+    <section class="tab" id="tab-acl">
+      <div class="card"><h2 data-i18n="acl_rules">ACL rules</h2>
+        <p class="small mut" data-i18n="acl_intro">Rules apply immediately. Use Save to flash to keep changes after reboot.</p>
+        <div class="acl-line"><button class="ctl" id="acl-refresh" data-i18n="c_refresh">Refresh</button><span class="small mut" id="acl-state" role="status"></span></div>
+        <p class="acl-error" id="acl-error" role="alert"></p>
+        <div class="scrollx"><table class="t" id="acl-rules"><thead><tr>
+          <th data-i18n="acl_rule">Rule</th><th data-i18n="acl_mode">Mode</th><th data-i18n="acl_ingress">Ingress ports</th><th data-i18n="acl_matches">Match all</th><th data-i18n="acl_actions">Actions</th><th data-i18n="acl_template">Template</th><th></th>
+        </tr></thead><tbody></tbody></table></div>
+        <p class="small mut" data-i18n="acl_order">Lower numbered rules win for each action type. AND entries extend the preceding rule.</p>
+      </div>
+      <form class="card" id="acl-editor">
+        <h2 data-i18n="acl_editor">Add or replace a rule</h2>
+        <div class="acl-line"><label><span data-i18n="acl_rule">Rule</span> <input class="in sm" id="acl-id" type="number" min="1" max="64" value="1" required></label>
+          <label><span data-i18n="acl_mode">Mode</span> <select class="in" id="acl-mode"><option value="normal" data-i18n="acl_normal">Normal</option><option value="not" data-i18n="acl_not">Invert match (NOT)</option><option value="and" data-i18n="acl_and">Join previous (AND)</option></select></label>
+        </div>
+        <p class="small mut" data-i18n="acl_ingress_note">Ingress ports: leave all unchecked to apply to every front panel port.</p>
+        <div class="acl-picks" id="acl-ports"></div>
+        <h2 style="margin-top:16px" data-i18n="acl_matches">Match all</h2><div id="acl-matches"></div>
+        <button class="ctl" type="button" id="acl-add-match" data-i18n="acl_add_match">Add match</button>
+        <div id="acl-action-section"><h2 style="margin-top:16px" data-i18n="acl_actions">Actions</h2><div id="acl-actions"></div>
+          <button class="ctl" type="button" id="acl-add-action" data-i18n="acl_add_action">Add action</button>
+          <p class="small mut" style="margin-top:8px" data-i18n="acl_interrupt_note">A rule with only interrupt or GPIO actions drops matching frames. Add Permit to keep forwarding.</p></div>
+        <p class="small mut" style="margin-top:12px" data-i18n="acl_limits">Each entry allows 14 words and 126 bytes. Split larger matches into following AND entries; incompatible templates also require AND.</p>
+        <div class="acl-expression mono" id="acl-preview" style="margin-top:8px"></div>
+        <p class="acl-error" id="acl-form-error" role="alert"></p>
+        <div class="acl-line"><button class="ctl pri" type="submit" id="acl-apply" data-i18n="c_apply">Apply</button><button class="ctl" type="button" id="acl-new" data-i18n="acl_new">New rule</button></div>
+      </form>
+      <div class="card" id="acl-default-card"><h2 data-i18n="acl_default">Unmatched traffic</h2>
+        <select class="in" id="acl-default"><option value="permit" data-i18n="acl_default_permit">Permit on all ports</option><option value="drop" data-i18n="acl_default_drop">Drop on selected ingress ports</option></select>
+        <div class="acl-picks" id="acl-default-ports" style="margin:12px 0"></div>
+        <p class="small mut" data-i18n="acl_default_note">Any matching rule allows traffic through the default policy. Allow management traffic before dropping unmatched traffic on your management port.</p>
+        <button class="ctl pri" id="acl-default-apply" style="margin-top:10px" data-i18n="c_apply">Apply</button>
+      </div>
+      <div class="grid2">
+        <div class="card" id="acl-meter-card"><h2 data-i18n="acl_meters">Meters</h2><div id="acl-meter-form"></div><p class="small mut" data-i18n="acl_meter_note">Rate 0–16777215; burst 0–268435455 bytes (kbps) or packets (pps). A zero burst passes nothing. IFG includes preamble and inter-frame gap.</p></div>
+        <div class="card" id="acl-field-card"><h2 data-i18n="acl_selectors">Field selectors</h2><div id="acl-field-form"></div><p class="small mut" data-i18n="acl_field_note">Select 16 bits at a byte offset (0–255) into the selected header or payload.</p></div>
+      </div>
+      <div class="card" style="margin-top:16px" id="acl-counter-card"><h2 data-i18n="acl_counters">Counters</h2>
+        <p class="small mut" data-i18n="acl_counter_note">Mode and width apply to each adjacent pair. 64 bit mode combines both counters.</p><div id="acl-counter-form"></div>
+        <div class="acl-line"><button class="ctl" id="acl-counter-refresh" data-i18n="c_refresh">Refresh</button><button class="ctl" id="acl-counter-reset" data-i18n="acl_reset">Reset all counters</button></div>
+        <div class="scrollx"><table class="t" id="acl-counters"><thead><tr><th data-i18n="acl_counter">Counter</th><th data-i18n="acl_counter_mode">Mode</th><th data-i18n="acl_width">Width</th><th class="num" data-i18n="st_value">Value</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="card" id="acl-gpio-card"><h2 data-i18n="acl_gpio">ACL GPIO</h2><p class="small mut" data-i18n="acl_gpio_note">Taking over GPIO 52, 53, 54 or 30 removes its board function. Check the board wiring before enabling a pin.</p><div id="acl-gpio-form"></div></div>
+      <div class="card"><h2 data-i18n="acl_status">Hardware status</h2><div id="acl-status" class="mono acl-expression"></div><p class="small mut" data-i18n="acl_status_note">Meter exceeded flags remain set until cleared by the CLI.</p></div>
+    </section>
+
+    <section class="tab" id="tab-dot1x">
+      <div class="card" id="dot1x-panel"><h2 data-i18n="x_title">802.1X port authentication</h2>
+        <label class="row"><span class="lb" data-i18n="x_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="x_en"><i></i></span>
+        </label>
+        <label class="row"><span class="lb" data-i18n="x_guest">Guest VLAN</span>
+          <input class="in sm" id="x_guest" type="number" min="0" max="4094">
+          <button class="ctl" id="x_guest_apply" data-i18n="c_apply">Apply</button>
+        </label>
+        <label class="row"><span class="lb" data-i18n="x_server">RADIUS server</span>
+          <input class="in" id="x_server" size="15" placeholder="10.0.0.1">
+          <input class="in sm" id="x_sport" type="number" min="1" max="65535" placeholder="1812">
+          <input class="in" id="x_secret" type="password" size="16" maxlength="32" autocomplete="new-password" data-i18n-p="x_secret_p">
+          <button class="ctl" id="x_server_apply" data-i18n="c_apply">Apply</button>
+        </label>
+        <div class="scrollx"><table class="t" id="x_table">
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="x_mode">Mode</th><th data-i18n="x_action">Unauthorized traffic</th><th data-i18n="x_mab">MAC bypass</th><th data-i18n="x_status">Status</th><th data-i18n="x_supplicant">Supplicant</th><th data-i18n="x_counts">OK / fail</th></tr></thead>
+          <tbody></tbody></table></div>
+        <p class="small mut" style="margin-top:8px" data-i18n="x_note">auto waits for a supplicant on the port, force-auth and force-unauth set the state by hand. Unauthorized traffic is dropped or moved to the guest VLAN (0 = none).</p>
+      </div>
+    </section>
+
+    <section class="tab" id="tab-sfp">
+      <div class="card actions"><button class="ctl" id="sfp-refresh" data-i18n="c_refresh">Refresh</button>
+        <span class="small mut" id="sfp-status" role="status"></span></div>
+      <div id="sfp-cards"></div>
+    </section>
+
     <section class="tab" id="tab-bw">
       <div class="card"><h2><span data-i18n="bw_title">Bandwidth limits</span> <span class="hint" data-i18n="bw_h">Mbit/s, 0.016-10000</span></h2>
         <div class="scrollx"><table class="t with-actions" id="btable">
@@ -551,6 +642,9 @@ applyTheme();
           <label class="row"><span class="lb" data-i18n="sy_dns1">Primary DNS</span><input class="in" id="sy-dns1" size="15"></label>
           <label class="row"><span class="lb" data-i18n="sy_dns2">Secondary DNS</span><input class="in" id="sy-dns2" size="15"></label>
           <p class="small mut" id="sy-dnsdhcp"></p>
+          <label class="row"><span class="lb" data-i18n="sy_ip2">Secondary IP</span><input class="in" id="sy-ip2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="sy_mask2">Secondary netmask</span><input class="in" id="sy-mask2" size="15"></label>
+          <label class="row"><span class="lb" data-i18n="wol_mac">MAC address</span><input class="in mono" id="sy-mac" maxlength="17" size="17" spellcheck="false"></label>
           <div style="display:flex;gap:10px;margin-top:12px">
             <button class="ctl pri" id="sy-apply" data-i18n="c_apply">Apply</button>
           </div>
@@ -565,6 +659,19 @@ applyTheme();
           <label class="row"><span class="lb" data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
+        </div>
+      <div class="card" id="sy-snmp" hidden><h2>SNMPv2c <span class="hint" data-i18n="snmp_read_only">Read-only</span></h2>
+        <div class="row"><span class="lb" id="sy-snmp-label" data-i18n="snmp_agent">SNMP agent</span><span id="sy-snmp-enabled"></span>
+          <label class="switch" style="margin-left:auto"><input type="checkbox" id="sy-snmp-toggle" aria-labelledby="sy-snmp-label"><i></i></label></div>
+        <label class="row"><span class="lb" data-i18n="snmp_manager">Allowed manager</span><input class="in mono" id="sy-snmp-manager" maxlength="18" placeholder="192.0.2.250/32" aria-describedby="sy-snmp-manager-note"></label>
+        <p class="small mut" id="sy-snmp-manager-note" data-i18n="snmp_manager_note">Manager IP or network in CIDR notation. Use /32 for one host.</p>
+        <label class="row"><span class="lb" data-i18n="snmp_community">Community</span><input class="in" id="sy-snmp-secret" type="password" maxlength="32" autocomplete="new-password" aria-describedby="sy-snmp-community"></label>
+        <p class="small mut" id="sy-snmp-community"></p>
+        <div style="display:flex;gap:10px;margin:12px 0">
+          <button class="ctl pri" id="sy-snmp-apply" data-i18n="c_apply">Apply</button>
+          <button class="ctl" id="sy-snmp-refresh" data-i18n="c_refresh">Refresh</button>
+        </div>
+        <p class="small mut" data-i18n="snmp_save_note">Use Save to flash to keep these settings after reboot.</p>
         </div>
         <div class="card match-select-width" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>
@@ -596,6 +703,10 @@ applyTheme();
           </div>
         </div>
         <div class="card match-select-width"><h2 data-i18n="sy_display">Display</h2>
+          <label class="row"><span class="lb" data-i18n="sy_led_panel">Panel LEDs</span>
+            <span class="switch"><input type="checkbox" id="led-panel" disabled><i></i></span></label>
+          <label class="row"><span class="lb" data-i18n="sy_led_ports">Port LEDs</span>
+            <span class="switch"><input type="checkbox" id="led-ports" disabled><i></i></span></label>
           <label class="row"><span class="lb" data-i18n="sy_lang">Language</span>
             <select class="in" id="langSel">
               <option value="en">English</option>

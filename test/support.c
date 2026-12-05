@@ -49,6 +49,7 @@ static void out_putc(char c) {
 
 /* --- mocked print helpers (signatures match rtl837x_common.h post-shim) ---- */
 void write_char(char c)            { out_putc(c); }
+void write_char_no_syslog(char c)  { out_putc(c); }
 void print_string(const char *p)   { while (*p) out_putc(*p++); }
 void print_string_x(char *p)       { while (*p) out_putc(*p++); }
 void print_cmd_prompt(void)        { print_string((char *)"> "); }
@@ -116,3 +117,6 @@ void watchdog_disarm(void) { alarm(0); }
 
 /* -------------------------------- framework -------------------------------- */
 int tests_run, tests_failed;
+
+void itoa_no_syslog(uint8_t value) { itoa(value); }
+void print_string_no_syslog(const char *value) { print_string(value); }

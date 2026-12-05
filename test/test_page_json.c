@@ -322,10 +322,10 @@ static void t_status_macs(void)
 {
 	const char *p1, *end, *mac;
 
-	printf("[test] /status.json reports the MAC addresses learned on each port\n");
+	printf("[test] /traffic.json reports the MAC addresses learned on each port\n");
 	hw_reset(); out_reset();
 	hw_reg_set(RTL837X_L2_LRN_PORT_CONSTRT_CNT + (1 << 2), 0x21);
-	send_traffic();
+	send_traffic(true);
 	p1 = strstr(body(), "\"port\":2,");
 	end = p1 ? strchr(p1, '}') : NULL;
 	mac = p1 ? strstr(p1, "\"macs\":\"0x21\"") : NULL;
@@ -345,7 +345,7 @@ static void t_traffic_link(void)
 	test_phy_status[0] = 0x0010; // 100M half duplex
 	test_phy_status[1] = 0x0010 | PHYSR_FULL_DUPLEX;
 	test_phy_status[2] = 0xffff; // unresolved PHY status with MAC reporting 2.5G
-	send_traffic();
+	send_traffic(true);
 	CHECK(has("\"port\":1,\"link\":\"100M\",\"full_duplex\":false"), "100M half duplex comes from the PHY");
 	CHECK(has("\"port\":2,\"link\":\"100M\",\"full_duplex\":true"), "100M full duplex comes from the PHY");
 	CHECK(has("\"port\":3,\"link\":\"2.5G\",\"txG\":"), "omit duplex while the PHY status is unresolved");
@@ -357,15 +357,23 @@ static void t_traffic_link(void)
 
 static void t_status_counters(void)
 {
-	printf("[test] /status.json prints 64-bit packet counters in full\n");
+	printf("[test] /traffic.json prints 64-bit packet counters in full\n");
 	hw_reset(); out_reset();
 	hw_counter_set(0, STAT_COUNTER_TX_PKTS, 0x100000005ULL);
 	hw_counter_set(0, STAT_COUNTER_RX_PKTS, 0x00000000000000ffULL);
 	hw_counter_set(1, STAT_COUNTER_TX_PKTS, 0x00000001ffffffffULL);
-	send_traffic();
+	send_traffic(true);
 	CHECK(has("\"txG\":\"0x100000005\""), "a counter past 2^32 keeps the zeros of its low word");
 	CHECK(has("\"rxG\":\"0xff\""), "a small counter stays short");
 	CHECK(has("\"txG\":\"0x1ffffffff\""), "a low word of all ones");
+	CHECK(has("\"txB\"") && has("\"rxB\""), "full traffic includes error counters");
+	unsigned long full_writes = hw_writes;
+	hw_reset(); out_reset();
+	send_traffic(false);
+	CHECK(!has("\"txB\"") && !has("\"rxB\"") && balanced(), "summary omits error counters");
+	CHECK(full_writes - hw_writes == MACHINE_MAX_PORT - MACHINE_MIN_PORT + 1,
+	      "summary skips one shared error counter read per port");
+	hw_counter_set(0, STAT_COUNTER_TX_PKTS, 0x100000005ULL);
 	out_reset();
 	send_counters(1);
 	CHECK(has("\"0x100000005\"") && has("\"0x0\""), "/counters.json prints them the same way");

@@ -330,6 +330,12 @@ Use **System → Maintenance → Restore factory settings** to apply the firmwar
 default startup configuration and reboot. Check the DHCP lease for the new
 management address when using the factory DHCP configuration.
 
+The **System** cards also handle the secondary management IPv4 address, the
+management MAC override, LED controls, and [read-only SNMPv2c](doc/snmp.md).
+Use **Access Control** for ACL rules and 802.1X port authentication with RADIUS.
+On supported models, **Optical Modules** shows installed SFP modules and their
+diagnostics.
+
 ## (9) The command line
 
 The command line is very rudimentary and mostly for testing purposes.

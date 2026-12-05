@@ -7,6 +7,9 @@
  */
 #include "stdint.h"
 #include "stdio.h"
+#include "snmp.h"
+#include <stdint.h>
+#include <stdio.h>
 
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
@@ -119,6 +122,7 @@ uint16_t lldp_logical_port_status;
 
 
 uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
+uip_ipaddr_t uip_secondary_addr, uip_secondary_mask;
 struct uip_eth_addr uip_ethaddr = { .addr = { 0x02, 0x11, 0x22, 0x33, 0x44, 0x55 } };
 
 /* ---- leaf calls into subsystems not under test ---- */
@@ -188,3 +192,5 @@ uint16_t lacp_lag_ports[LACP_NUM_LAGS];
 uint8_t  lacp_agg_sys[LACP_NUM_LAGS][MAC_ADDR_LEN];
 uint8_t  lacp_agg_valid[LACP_NUM_LAGS];
 uint16_t lacp_members_last[LACP_NUM_LAGS];
+__attribute__((weak)) void dot1x_to_html(void) {}
+void snmp_get_status(uint8_t *status) { memset(status, 0, SNMP_STATUS_SIZE); }

@@ -1,6 +1,28 @@
 "use strict";
 var LANG = {
     en: {
+        nav_acl: "Access control",
+        nav_sfp: "SFP modules",
+        snmp_read_only: "Read-only",
+        snmp_agent: "SNMP agent",
+        snmp_enabled: "Enabled",
+        snmp_disabled: "Disabled",
+        snmp_manager: "Allowed manager",
+        snmp_manager_note: "Enter an IPv4 address or network in CIDR notation. Use /32 for one host.",
+        snmp_community: "Community",
+        snmp_community_set: "Leave blank to keep the current community.",
+        snmp_community_unset: "Set a community to enable SNMP.",
+        snmp_save_note: "Save to flash to keep these settings after reboot.",
+        snmp_invalid_manager: "Enter an IPv4 address or network with a CIDR prefix from /1 to /32.",
+        snmp_invalid_community: "Use 1–32 printable ASCII characters without spaces.",
+        sy_ip2: "Secondary IPv4 address",
+        sy_mask2: "Secondary netmask",
+        sy_led_panel: "Panel LEDs",
+        sy_led_ports: "Port LEDs",
+        sy_network_reboot: "The switch will reboot after saving the network settings.",
+        sy_mac_error: "Enter a unicast MAC address or leave blank to use the factory address.",
+        sy_ip2_error: "Enter a unicast IPv4 address and a valid netmask for secondary management.",
+        feature_load_error: "Could not load this page. Select the page again to retry.",
         nav_dash: "Overview",
         nav_ports: "Ports",
         nav_stp: "Spanning tree",
@@ -488,6 +510,28 @@ var LANG = {
         fw_toosmall: "Updates via HTTP are not supported on flash sizes < 1MB"
     },
     zh: {
+        nav_acl: "访问控制",
+        nav_sfp: "光模块",
+        snmp_read_only: "只读",
+        snmp_agent: "SNMP 代理",
+        snmp_enabled: "已启用",
+        snmp_disabled: "已停用",
+        snmp_manager: "允许的管理端",
+        snmp_manager_note: "输入 CIDR 格式的 IPv4 地址或网段，单台主机使用 /32。",
+        snmp_community: "团体名",
+        snmp_community_set: "留空可保留当前团体名。",
+        snmp_community_unset: "请先设置团体名。",
+        snmp_save_note: "保存到闪存后，重启仍会保留这些设置。",
+        snmp_invalid_manager: "请输入有效的 IPv4 地址或网段，前缀长度为 /1 至 /32。",
+        snmp_invalid_community: "请输入 1 至 32 个不含空格的可打印 ASCII 字符。",
+        sy_ip2: "第二管理 IPv4 地址",
+        sy_mask2: "第二管理子网掩码",
+        sy_led_panel: "面板指示灯",
+        sy_led_ports: "端口指示灯",
+        sy_network_reboot: "保存网络设置后交换机将重启。",
+        sy_mac_error: "请输入单播 MAC 地址，留空时恢复出厂地址。",
+        sy_ip2_error: "请输入第二管理地址及有效的子网掩码。",
+        feature_load_error: "页面加载失败，请重新选择该页面。",
         nav_dash: "首页",
         nav_ports: "端口",
         nav_stp: "生成树",
@@ -1165,6 +1209,12 @@ function getText(p) {
 }
 
 var CONF_CMDS = [
+    /^ip2\s+(off|(\d{1,3}\.){3}\d{1,3}\s+(\d{1,3}\.){3}\d{1,3})$/,
+    /^mac\s+[0-9a-f]{2}(:[0-9a-f]{2}){5}$/i,
+    /^led\s+(panel|ports)\s+(on|off)$/,
+    /^snmp\s+(on|off|changed|manager\s+\S+|community\s+[!-~]{1,32})$/,
+    /^dot1x\s+(on|off|guest\s+\d{1,4}|server\s+\S+(\s+\d{1,5})?|secret\s+[!-~]{1,32})$/,
+    /^port\s+\d{1,2}\s+dot1x\s+(off|auto|force-auth|force-unauth|action\s+(drop|guest)|mab\s+(on|off))$/,
     /^ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^ip\s+dhcp$/,
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
@@ -1250,16 +1300,16 @@ function postCmd(cmd, quiet) {
         body: cmd
     }).then(function(r) {
         if (!r.ok) throw new Error(((r.body || "").split("\n")[0]) || t("t_rejected", {
-            c: cmd
+            c: redactSecrets(cmd)
         }));
         if (configLog(cmd)) setDirty(true);
         if (!quiet) toast(t("t_applied", {
-            c: cmd
+            c: redactSecrets(cmd)
         }), "ok");
         return r;
     }, function(e) {
         toast(e.message || t("t_failed", {
-            c: cmd
+            c: redactSecrets(cmd)
         }), "err");
         throw e;
     });
@@ -1382,6 +1432,14 @@ var TABS = [{
         icon: "M11 12a1 1 0 002 0 1 1 0 00-2 0M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"
     },
     {
+        id: "acl",
+        icon: "M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-4"
+    },
+    {
+        id: "sfp",
+        icon: "M3 8h18v8H3zM6 10v4m4-4v4m4-4v4m4-4v4"
+    },
+    {
         id: "eee",
         icon: "M13 2L4 14h6l-1 8 9-12h-6z"
     },
@@ -1417,7 +1475,7 @@ var tabAliases = new Map([
 
 function tabFromHash() {
     var id = location.hash.slice(1);
-    return tabAliases.has(id) || TABS.some(function(tab) { return tab.id === id; }) ? id : "dash";
+    return id === "dot1x" || tabAliases.has(id) || TABS.some(function(tab) { return tab.id === id; }) ? id : "dash";
 }
 
 function showTab(id) {
@@ -1426,11 +1484,19 @@ function showTab(id) {
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
     curTab = id;
+    var access = id === "acl" || id === "dot1x";
     TABS.forEach(function(tb) {
         $("tab-" + tb.id).classList.toggle("act", tb.id === id);
-        $("nv-" + tb.id).classList.toggle("act", tb.id === id);
+        $("nv-" + tb.id).classList.toggle("act", tb.id === (access ? "acl" : id));
     });
-    $("ttitle").textContent = t("nav_" + id);
+    $("tab-dot1x").classList.toggle("act", id === "dot1x");
+    $("access-tabs").hidden = !access;
+    document.querySelectorAll("[data-access]").forEach(function(button) {
+        var active = button.dataset.access === id;
+        button.classList.toggle("pri", active);
+        button.setAttribute("aria-pressed", active);
+    });
+    $("ttitle").textContent = t("nav_" + (access ? "acl" : id));
     document.querySelector("main").scrollTop = 0;
     $("nav").classList.remove("open");
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
@@ -1454,6 +1520,46 @@ TABS.forEach(function(tb) {
     ]);
     $("navlist").appendChild(li);
 });
+document.querySelectorAll("[data-access]").forEach(function(button) {
+    button.addEventListener("click", function() { showTab(button.dataset.access); });
+});
+
+function loadFeature(id, initialize) {
+    var loading;
+    return {
+        enter: function() {
+            if (!loading) {
+                loading = initialize().then(function() {
+                    if (curTab === id) tabHooks[id].enter();
+                }).catch(function() {
+                    loading = null;
+                    if (curTab === id) toast(t("feature_load_error"), "err");
+                });
+            }
+        }
+    };
+}
+
+tabHooks.acl = loadFeature("acl", async function() {
+    var page = await import("/acl.js");
+    page.setupAcl();
+});
+tabHooks.dot1x = loadFeature("dot1x", async function() {
+    var page = await import("/dot1x.js");
+    tabHooks.dot1x = page.initDot1x();
+});
+
+async function loadSfpPage() {
+    try {
+        var page = await import("/sfp.js");
+        if (curTab === "sfp") await page.refresh();
+    } catch (error) {
+        $("sfp-status").textContent = t("feature_load_error");
+    }
+}
+tabHooks.sfp = { enter: loadSfpPage };
+$("sfp-refresh").addEventListener("click", loadSfpPage);
+
 $("burger").addEventListener("click", function() {
     $("nav").classList.toggle("open")
 });
@@ -1659,6 +1765,35 @@ function dBm(mw) {
     return 10 * Math.log10(Math.max(mw, 1e-4))
 }
 
+function hasSfpWord(value) {
+    return /^0x[0-9a-f]{4}$/i.test(value);
+}
+
+function sfpDiagnosticRows(p) {
+    var rows = [];
+    var ext = p.sfp_options & 0x40;
+    var hasState = ext && /^0x[0-9a-f]{2}$/i.test(p.sfp_state);
+    if (ext) {
+        var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
+        var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
+        if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
+        if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
+        if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
+        if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
+        if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
+        if (hasState) rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
+        if (hasState) rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
+    }
+    var losPin = (p.sfp_los != null) ? !!Number(p.sfp_los) : null;
+    var losMod = hasState ? !!(Number(p.sfp_state) & 0x2) : null;
+    if (losPin != null || losMod != null) {
+        var v = (losMod != null && losPin != null && losMod !== losPin) ?
+            ("pin=" + losPin + " mod=" + losMod + " !") : t((losMod != null ? losMod : losPin) ? "c_yes" : "c_no");
+        rows.push([t("p_rxlos"), v]);
+    }
+    return rows;
+}
+
 function portRows(p) {
     var rows = [
         [t("c_port"), String(p.port)],
@@ -1672,25 +1807,7 @@ function portRows(p) {
     rows.push([t("st_rxb"), BigInt(p.rxB) + " " + t("p_pkts")]);
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
-        var ext = p.sfp_options & 0x40;
-        if (ext) {
-            var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
-            var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
-            rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
-            rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-            rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-            rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
-            rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
-            rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
-            rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
-        }
-        var losPin = (p.sfp_los != null) ? !!Number(p.sfp_los) : null;
-        var losMod = ext ? !!(Number(p.sfp_state) & 0x2) : null;
-        if (losPin != null || losMod != null) {
-            var v = (losMod != null && losPin != null && losMod !== losPin) ?
-                ("pin=" + losPin + " mod=" + losMod + " !") : t((losMod != null ? losMod : losPin) ? "c_yes" : "c_no");
-            rows.push([t("p_rxlos"), v]);
-        }
+        rows.push(...sfpDiagnosticRows(p));
     } else if (p.adv) {
         rows.push([t("p_adv"), p.adv.join(", ").replaceAll("-HD"," " + t("c_half")).replaceAll("-FD"," " + t("c_full")) || "-"]);
     }
@@ -3836,6 +3953,19 @@ function okIp(s) {
     });
 }
 
+function unicastIp(value) {
+    var first = Number(value.split(".")[0]);
+    return okIp(value) && first > 0 && first !== 127 && first < 224;
+}
+
+function validNetmask(value) {
+    if (!okIp(value)) return false;
+    var bits = value.split(".").map(function(octet) {
+        return Number(octet).toString(2).padStart(8, "0");
+    }).join("");
+    return /^1+0*$/.test(bits);
+}
+
 function sysLoad() {
     cfgReload();
     return Promise.all([dnsLoad(), pollInfo().then(function() {
@@ -3844,6 +3974,10 @@ function sysLoad() {
         $("sy-mask").value = S.info.ip_netmask || "";
         $("sy-gw").value = S.info.ip_gateway || "";
         $("sy-host").value = S.info.hostname || "";
+        $("sy-ip2").value = S.info.ip2_address === "0.0.0.0" ? "" : S.info.ip2_address || "";
+        $("sy-mask2").value = S.info.ip2_netmask === "0.0.0.0" ? "" : S.info.ip2_netmask || "";
+        $("sy-mac").placeholder = S.info.mac_address || "";
+        renderSnmp();
         $("sy-mode").value = S.info.ip_source === "dhcp" ? "dhcp" : "static";
         syModeUi();
         var sl = (S.info.syslog_server || "").split(":");
@@ -4044,6 +4178,9 @@ function dnsLoad() {
 }
 
 function cfgParseKnown(txt) {
+    var mac = /^mac\s+([0-9a-f:]+)$/im.exec(txt);
+    $("sy-mac").defaultValue = mac ? mac[1] : "";
+    $("sy-mac").value = $("sy-mac").defaultValue;
     var syslog = false;
     txt.split(/\r?\n/).forEach(function(l) {
         l = l.trim();
@@ -4060,7 +4197,6 @@ function syModeUi() {
 }
 $("sy-mode").addEventListener("change", syModeUi);
 $("sy-apply").addEventListener("click", function() {
-    var apply = this;
     var dhcp = $("sy-mode").value === "dhcp",
         ip = $("sy-ip").value.trim(),
         mask = $("sy-mask").value.trim(),
@@ -4096,23 +4232,24 @@ $("sy-apply").addEventListener("click", function() {
             network.push("dns server " + (d1 || "0.0.0.0") + (d2 ? " " + d2 : ""));
         if (network.length) cmds.push(network.join("\n"));
     }
-    if (!cmds.length) return;
-    var changingIp = !dhcp && ip !== S.info.ip_address;
-    confirmModal(toDhcp ? t("sy_dhcp_q") : t("sy_net_q"), toDhcp ? t("sy_dhcp_d") : changingIp ? t("sy_net_d", {
-        ip: ip
-    }) : "", function() {
-        apply.disabled = true;
-        postCmds(cmds).then(function() {
-            if (changingIp) toast(t("sy_ip_changed", {
-                ip: ip
-            }), "ok");
-            else return sysLoad();
-        }).catch(function(error) {
-            toast(error.message, "err");
-        }).finally(function() {
-            apply.disabled = false;
-        });
-    });
+    var ip2 = $("sy-ip2").value.trim(), mask2 = $("sy-mask2").value.trim();
+    if ((ip2 || mask2) && (!unicastIp(ip2) || !validNetmask(mask2))) {
+        toast(t("sy_ip2_error"), "err");
+        return;
+    }
+    if ((ip2 || "0.0.0.0") !== S.info.ip2_address ||
+        (mask2 || "0.0.0.0") !== S.info.ip2_netmask) {
+        cmds.push(ip2 ? "ip2 " + ip2 + " " + mask2 : "ip2 off");
+    }
+    var mac = $("sy-mac").value.trim().toLowerCase();
+    if (mac && (!/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(mac) ||
+        (parseInt(mac, 16) & 1) || mac.startsWith("00:00:00:"))) {
+        toast(t("sy_mac_error"), "err");
+        return;
+    }
+    var macChanged = mac !== $("sy-mac").defaultValue.toLowerCase();
+    if (cmds.length || macChanged)
+        saveRunningConfig(cmds, macChanged ? mac : undefined);
 });
 var multicastRefresh = ["igmp", "mld"].map(function(protocol) {
     var input = $(protocol + "-enabled");
@@ -4229,14 +4366,14 @@ function sysConsole() {
         body: c
     }).then(function(r) {
         var body = r.body.replace(/\s+$/, "");
-        out.textContent += "> " + c + "\n";
-        if (body) out.textContent += body + "\n";
+        out.textContent += "> " + redactSecrets(c) + "\n";
+        if (body) out.textContent += redactSecrets(body) + "\n";
         else out.textContent += (r.ok ? "OK" : "ERROR " + r.status) + "\n";
         if (out.textContent.length > 20000) out.textContent = out.textContent.slice(-16000);
         out.scrollTop = out.scrollHeight;
         if (r.ok && configLog(c)) setDirty(true);
     }).catch(function(e) {
-        out.textContent += "> " + c + "\n" + e + "\n"
+        out.textContent += "> " + redactSecrets(c) + "\n" + e + "\n"
     });
     $("sy-cmd").value = "";
 }
@@ -4267,10 +4404,39 @@ $("sy-factory-reset").addEventListener("click", function() {
     });
 });
 
+var SECRET_LINE = /^([ \t]*(?:passwd|snmp[ \t]+community|dot1x[ \t]+secret)[ \t]+)(\S+)[ \t]*$/gim;
+
+function redactSecrets(text) {
+    return text.replace(SECRET_LINE, "$1••••");
+}
+
+function maskConfig(text) {
+    var secrets = [];
+    return {
+        text: text.replace(SECRET_LINE, function(line, prefix) {
+            secrets.push(line);
+            return prefix + "[••••" + secrets.length + "]";
+        }),
+        secrets: secrets
+    };
+}
+
+function unmaskConfig(text, secrets) {
+    return text.replace(/^[ \t]*(?:passwd|snmp[ \t]+community|dot1x[ \t]+secret)[ \t]+\[••••(\d+)\][ \t]*$/gim,
+        function(line, number) { return secrets[Number(number) - 1] || line; });
+}
+
+var configSecrets = [];
+function setConfigText(text) {
+    var masked = maskConfig(text);
+    configSecrets = masked.secrets;
+    $("cfgedit").value = masked.text;
+}
+
 function cfgReload() {
     return getText("/config").then(function(x) {
         x = x.replace(/\0[\s\S]*$/, "");
-        $("cfgedit").value = x;
+        setConfigText(x);
         cfgBytes();
         cfgParseKnown(x);
     }).catch(function() {});
@@ -4289,7 +4455,7 @@ function cfgLongLine(v) {
 }
 
 function cfgBytes() {
-    var v = $("cfgedit").value,
+    var v = unmaskConfig($("cfgedit").value, configSecrets),
         n = new Blob([v]).size;
     var el = $("cfgbytes");
     el.textContent = n + " / 4095 " + t("sy_bytes");
@@ -4299,7 +4465,7 @@ function cfgBytes() {
 $("cfgedit").addEventListener("input", cfgBytes);
 $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
-    writeConfig($("cfgedit").value, t("cw_title"));
+    writeConfig(unmaskConfig($("cfgedit").value, configSecrets), t("cw_title"));
 });
 function tzText(m) {
     var a = Math.abs(m);
@@ -4378,10 +4544,96 @@ $("sy-browser-sync").addEventListener("click", function() {
         button.disabled = false;
     });
 });
+function snmpManager(status) {
+    var prefix = status.slice(6).reduce(function(bits, octet) {
+        return bits + octet.toString(2).replace(/0/g, "").length;
+    }, 0);
+    return prefix ? status.slice(2, 6).join(".") + "/" + prefix : "";
+}
+
+function renderSnmp() {
+    var status = S.info.snmp;
+    $("sy-snmp").hidden = !Array.isArray(status);
+    if (!Array.isArray(status)) return;
+    $("sy-snmp-toggle").checked = !!status[0];
+    $("sy-snmp-enabled").textContent = t(status[0] ? "snmp_enabled" : "snmp_disabled");
+    $("sy-snmp-manager").value = snmpManager(status);
+    $("sy-snmp-community").textContent = t(status[1] ? "snmp_community_set" : "snmp_community_unset");
+}
+
+async function refreshSnmp() {
+    await pollInfo();
+    renderSnmp();
+}
+
+$("sy-snmp-refresh").addEventListener("click", function() {
+    refreshSnmp().catch(function(error) { toast(error.message, "err"); });
+});
+$("sy-snmp-apply").addEventListener("click", async function() {
+    var status = S.info.snmp, manager = $("sy-snmp-manager").value.trim(),
+        community = $("sy-snmp-secret").value, enabled = $("sy-snmp-toggle").checked;
+    var fields = manager.split("/");
+    if ((manager || enabled) && (fields.length !== 2 || !unicastIp(fields[0]) ||
+        !/^([1-9]|[12][0-9]|3[0-2])$/.test(fields[1]))) {
+        toast(t("snmp_invalid_manager"), "err");
+        return;
+    }
+    if ((community && !/^[!-~]{1,32}$/.test(community)) || (enabled && !community && !status[1])) {
+        toast(t("snmp_invalid_community"), "err");
+        return;
+    }
+    var current = snmpManager(status);
+    var configure = community || (manager && manager !== current);
+    var commands = [];
+    if (status[0] && (configure || !enabled)) commands.push("snmp off");
+    if (manager && manager !== current) commands.push("snmp manager " + manager);
+    if (community) commands.push("snmp community " + community);
+    if (enabled && (configure || !status[0])) commands.push("snmp on");
+    if (!commands.length) return;
+
+    var apply = this;
+    apply.disabled = $("saveBtn").disabled = true;
+    try {
+        await postCmds(commands);
+        $("sy-snmp-secret").value = "";
+    } catch (error) {
+        toast(redactSecrets(error.message), "err");
+    } finally {
+        await refreshSnmp().catch(function(error) { toast(error.message, "err"); });
+        apply.disabled = $("saveBtn").disabled = false;
+    }
+});
+
+async function updateLeds(command) {
+    var panel = $("led-panel"), ports = $("led-ports");
+    panel.disabled = ports.disabled = true;
+    try {
+        if (command) await postCmd(command, true);
+        var response = await postCmd("led", true);
+        var status = /panel (on|off)\s+ports (on|off)/.exec(response.body);
+        if (!status && !command) return;
+        if (!status) throw new Error(t("feature_load_error"));
+        panel.checked = status[1] === "on";
+        ports.checked = panel.checked && status[2] === "on";
+        panel.disabled = false;
+        ports.disabled = !panel.checked;
+    } catch (error) {
+        toast(error.message, "err");
+        if (command) await updateLeds();
+    }
+}
+
+["panel", "ports"].forEach(function(name) {
+    $("led-" + name).addEventListener("change", function() {
+        updateLeds("led " + name + (this.checked ? " on" : " off"));
+    });
+});
+
 tabHooks.system = {
     enter: function() {
         sysLoad();
         ntpLoad();
+        updateLeds();
         startClock();
     },
     leave: function() {
@@ -4391,12 +4643,15 @@ tabHooks.system = {
 
 var CONF_OVERWRITE = [
     /^dhcpd\s+pool\b/, /^dhcpd\s+settings\b/,
+    /^ip2\b/, /^mac\b/, /^led\s+(panel|ports)\b/,
+    /^snmp\s+(manager|community)\b/, /^dot1x\s+(guest|server|secret)\b/,
+    /^port\s+\d{1,2}\s+dot1x\s+(action|mab)\b/,
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
-    /^port\s+\d{1,2}(?!\s+(name|lldp)\b)/, /^port\s+\d{1,2}\s+name\b/,
+    /^port\s+\d{1,2}(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,
     /^sfp\s+\d{1,2}\b/,
     /^mirror\b/,
     /^lag\s+\d\b/, /^laghash\s+\d\b/, /^isolate\s+\d{1,2}\b/,
@@ -4405,7 +4660,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();
@@ -4452,6 +4707,11 @@ function mergeConf(base, texts) {
             }
             if ((m = line.match(/^(port \d{1,2} lldp) (permit|block)$/))) {
                 drop(new RegExp("^" + m[1] + " (permit|block)$"));
+                conf.push(line);
+                return;
+            }
+            if ((m = line.match(/^(port \d{1,2} dot1x) (off|auto|force-auth|force-unauth)$/))) {
+                drop(new RegExp("^" + m[1] + " (off|auto|force-auth|force-unauth)$"));
                 conf.push(line);
                 return;
             }
@@ -4558,7 +4818,7 @@ function mergeConf(base, texts) {
     }).concat(dhcpd);
 }
 
-function writeConfig(txt, title, savedLog) {
+function writeConfig(txt, title, savedLog, reboot) {
     var info = h("p", {
             class: "small mut"
         }),
@@ -4571,18 +4831,19 @@ function writeConfig(txt, title, savedLog) {
         placeholder: t("cw_empty"),
         style: "min-height:45vh"
     });
-    ed.value = txt.replace(/\r\n/g, "\n");
+    var masked = maskConfig(txt.replace(/\r\n/g, "\n"));
+    ed.value = masked.text;
     var ok = h("button", {
         class: "ctl pri",
         text: t("sy_write"),
         onclick: function() {
             closeModal();
-            doWriteConfig(cfgText(ed.value), savedLog)
+            doWriteConfig(cfgText(unmaskConfig(ed.value, masked.secrets)), savedLog, reboot)
         }
     });
 
     function refresh() {
-        var v = cfgText(ed.value),
+        var v = cfgText(unmaskConfig(ed.value, masked.secrets)),
             bytes = new Blob([v]).size,
             long = cfgLongLine(v);
         var unknown = v.split("\n").filter(function(l) {
@@ -4593,11 +4854,13 @@ function writeConfig(txt, title, savedLog) {
         });
         ok.disabled = bytes > 4095 || !!long;
         warn.style.color = ok.disabled ? "var(--bad)" : "var(--warn)";
-        warn.textContent = bytes > 4095 ? t("cw_toolarge") : long ? t("cw_longline", long) : (unknown.length ? t("cw_unknown") + unknown.join(" | ") : "");
+        warn.textContent = bytes > 4095 ? t("cw_toolarge") : long ? t("cw_longline", long) : (unknown.length ? t("cw_unknown") + redactSecrets(unknown.join("\n")).replaceAll("\n", " | ") : "");
     }
     ed.addEventListener("input", refresh);
     refresh();
-    modal(title, h("div", null, [info, warn, ed]), [h("button", {
+    var fields = [info, warn, ed];
+    if (reboot) fields.unshift(h("p", {class: "small", text: t("sy_network_reboot")}));
+    modal(title, h("div", null, fields), [h("button", {
         class: "ctl",
         text: t("c_cancel"),
         onclick: closeModal
@@ -4621,7 +4884,7 @@ function showPendingChanges(log) {
     if (log) body.appendChild(h("pre", {
         class: "cfg",
         style: "margin-top:10px",
-        text: log.replace(/^passwd\s+.*$/gm, "passwd ••••")
+        text: redactSecrets(log)
     }));
     var discard = h("button", {
         class: "ctl danger",
@@ -4661,7 +4924,7 @@ $("dirty").addEventListener("click", function() {
     });
 });
 
-function doWriteConfig(txt, savedLog) {
+function doWriteConfig(txt, savedLog, reboot) {
     var form = new FormData();
     form.append("configuration", new Blob([txt], {
         type: "application/octet-stream"
@@ -4689,30 +4952,41 @@ function doWriteConfig(txt, savedLog) {
         });
     }).then(function(cleared) {
         if (savedLog !== undefined) setDirty(!cleared);
-        $("cfgedit").value = txt;
+        setConfigText(txt);
         cfgBytes();
         cfgParseKnown(txt);
         toast(t(cleared ? "cw_saved" : "cw_log_pending"), cleared ? "ok" : "warn");
+        if (reboot && cleared) return rebootSwitch();
     }).catch(function(e) {
         toast(e.message || String(e), "err")
     });
 }
-$("saveBtn").addEventListener("click", function() {
+function saveRunningConfig(network, mac) {
     toast(t("cw_collect"));
-    Promise.all([
-        getText("/config"),
-        readPendingChanges(),
-    ]).then(function(r) {
-        var cur = r[0].replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(l) {
-            return l.trim().replace(/\s+/g, " ")
+    Promise.all([getText("/config"), readPendingChanges(), api("/snmp_config")]).then(function(results) {
+        var lines = results[0].replace(/\0[\s\S]*$/, "").split(/\r?\n/).map(function(line) {
+            return line.trim().replace(/\s+/g, " ");
         }).filter(Boolean);
-        var savedLog = r[1];
-        var merged = mergeConf(cur, [savedLog]);
-        writeConfig(merged.join("\n"), t("cw_save_title"), savedLog);
-    }).catch(function(e) {
-        toast(e.message || String(e), "err")
+        var savedLog = results[1];
+        var merged = mergeConf(lines, [savedLog].concat(network || []));
+        var snmpResponse = results[2];
+        if (snmpResponse.ok) {
+            merged = merged.filter(function(line) { return !/^snmp\b/.test(line); });
+            var snmp = snmpResponse.body.trim();
+            if (snmp && snmp !== "snmp off") merged = merged.concat(snmp.split(/\r?\n/));
+        } else if (snmpResponse.status !== 404 || Array.isArray(S.info.snmp)) {
+            throw new Error("/snmp_config " + snmpResponse.status);
+        }
+        if (mac !== undefined) {
+            merged = merged.filter(function(line) { return !/^mac\b/.test(line); });
+            if (mac) merged.push("mac " + mac);
+        }
+        writeConfig(merged.join("\n"), t(network ? "sy_net_q" : "cw_save_title"), savedLog, !!network);
+    }).catch(function(error) {
+        toast(error.message, "err");
     });
-});
+}
+$("saveBtn").addEventListener("click", function() { saveRunningConfig(); });
 
 var fwBuf = null,
     fwOther = false;

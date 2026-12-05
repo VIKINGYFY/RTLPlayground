@@ -123,6 +123,8 @@ __xdata uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
 
 __xdata uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
 
+__xdata uip_ipaddr_t uip_secondary_addr, uip_secondary_mask;
+
 static __code const uip_ipaddr_t all_ones_addr =
 #if UIP_CONF_IPV6
   {0xffff,0xffff,0xffff,0xffff,0xffff,0xffff,0xffff,0xffff};
@@ -472,6 +474,7 @@ uip_connect(__xdata uip_ipaddr_t *ripaddr, __xdata u16_t rport) __banked
   conn->lport = htons(lastport);
   conn->rport = rport;
   uip_ipaddr_copy(&conn->ripaddr, ripaddr);
+  uip_ipaddr_copy(conn->lipaddr, uip_hostaddr);
   
   return conn;
 }
@@ -738,10 +741,34 @@ process_tcp_options(__xdata struct uip_conn *conn)
   }
 }
 /*---------------------------------------------------------------------------*/
+#if !UIP_CONF_IPV6
+/* Keep packet address checks outside uip_process to limit 8051 register spills. */
+static uint8_t secondary_input(void)
+{
+  return uip_secondary_matches(BUF->destipaddr);
+}
+
+static void swap_reply_ips(void)
+{
+  tmp16 = BUF->destipaddr[0];
+  BUF->destipaddr[0] = BUF->srcipaddr[0];
+  BUF->srcipaddr[0] = tmp16;
+  tmp16 = BUF->destipaddr[1];
+  BUF->destipaddr[1] = BUF->srcipaddr[1];
+  BUF->srcipaddr[1] = tmp16;
+}
+#endif
+
+static uint8_t tcp_matches_peer(const __xdata struct uip_conn *conn)
+{
+  return uip_ipaddr_cmpx(BUF->srcipaddr, conn->ripaddr) &&
+         uip_ipaddr_cmpx(BUF->destipaddr, conn->lipaddr);
+}
+
 void
 uip_process(u8_t flag) __banked
 {
-  __xdata struct uip_conn *uip_connr = uip_conn;
+  __xdata struct uip_conn * __xdata uip_connr = uip_conn;
 
 #if UIP_UDP
   if(flag == UIP_UDP_SEND_CONN) {
@@ -1000,7 +1027,18 @@ uip_process(u8_t flag) __banked
   }
 #endif /* UIP_CONF_IPV6 */
 
-  if(uip_ipaddr_cmpc(uip_hostaddr, all_zeroes_addr)) {
+#if !UIP_CONF_IPV6
+  if(secondary_input() &&
+     ((BUF->proto != UIP_PROTO_TCP && BUF->proto != UIP_PROTO_ICMP) ||
+      !uip_ipaddr_maskcmp(BUF->srcipaddr, uip_secondary_addr, uip_secondary_mask))) {
+    goto drop;
+  }
+#endif
+  if(uip_ipaddr_cmpc(uip_hostaddr, all_zeroes_addr)
+#if !UIP_CONF_IPV6
+     && uip_ipaddr_cmpc(uip_secondary_addr, all_zeroes_addr)
+#endif
+    ) {
     /* If we are configured to use ping IP address configuration and
        hasn't been assigned an IP address yet, we accept all ICMP
        packets. */
@@ -1033,7 +1071,8 @@ uip_process(u8_t flag) __banked
          (UDPBUF->destport == HTONS(DHCPC_CLIENT_PORT) ||
           (UDPBUF->destport == HTONS(DHCPC_SERVER_PORT) &&
            uip_ipaddr_cmpc(BUF->destipaddr, all_ones_addr))))) {
-      if(!uip_ipaddr_cmpx(BUF->destipaddr, uip_hostaddr)) {
+      if(!uip_ipaddr_cmpx(BUF->destipaddr, uip_hostaddr) &&
+         !secondary_input()) {
         UIP_STAT(++uip_stat.ip.drop);
         goto drop;
       }
@@ -1111,9 +1150,8 @@ uip_process(u8_t flag) __banked
 
   ICMPBUF->type = ICMP_ECHO_REPLY;
 
-  /* Swap IP addresses. */
-  uip_ipaddr_copy(BUF->destipaddr, BUF->srcipaddr);
-  uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
+  /* Reply from the address used by the incoming packet. */
+  swap_reply_ips();
 
   UIP_STAT(++uip_stat.icmp.sent);
   goto send;
@@ -1200,8 +1238,7 @@ uip_process(u8_t flag) __banked
     UIP_LOG("udp: too short.");
     goto drop;
   }
-  if(UDPBUF->destport == HTONS(DHCPC_SERVER_PORT) &&
-     HTONS(UDPBUF->udplen) != uip_len - UIP_IPH_LEN) {
+  if(HTONS(UDPBUF->udplen) != uip_len - UIP_IPH_LEN) {
     goto drop;
   }
 #if UIP_UDP_CHECKSUMS
@@ -1275,11 +1312,19 @@ uip_process(u8_t flag) __banked
   UDPBUF->udplen = HTONS(uip_slen + UIP_UDPH_LEN);
   UDPBUF->udpchksum = 0;
 
-  BUF->srcport  = uip_udp_conn->lport;
-  BUF->destport = uip_udp_conn->rport;
-
+  if(uip_udp_conn->rport == 0) {
+    /* Reply only to the current datagram on a wildcard socket. */
+    if(!(uip_flags & UIP_NEWDATA) || UDPBUF->srcport == 0) {
+      goto drop;
+    }
+    BUF->destport = UDPBUF->srcport;
+    uip_ipaddr_copy(BUF->destipaddr, BUF->srcipaddr);
+  } else {
+    BUF->destport = uip_udp_conn->rport;
+    uip_ipaddr_copy(BUF->destipaddr, uip_udp_conn->ripaddr);
+  }
+  BUF->srcport = uip_udp_conn->lport;
   uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
-  uip_ipaddr_copy(BUF->destipaddr, uip_udp_conn->ripaddr);
   /* A DHCP renewal can send one unicast reply from the broadcast socket. */
   if(uip_udp_conn->lport == HTONS(DHCPC_SERVER_PORT)) {
     uip_udp_conn->ripaddr[0] = uip_udp_conn->ripaddr[1] = 0xffff;
@@ -1319,7 +1364,7 @@ uip_process(u8_t flag) __banked
     if(uip_connr->tcpstateflags != UIP_CLOSED &&
        BUF->destport == uip_connr->lport &&
        BUF->srcport == uip_connr->rport &&
-       uip_ipaddr_cmpx(BUF->srcipaddr, uip_connr->ripaddr)) {
+       tcp_matches_peer(uip_connr)) {
       goto found;
     }
   }
@@ -1387,9 +1432,14 @@ uip_process(u8_t flag) __banked
   BUF->srcport = BUF->destport;
   BUF->destport = tmp16;
   
+#if !UIP_CONF_IPV6
+  /* Reply from the address used by the incoming packet. */
+  swap_reply_ips();
+#else
   /* Swap IP addresses. */
   uip_ipaddr_copy(BUF->destipaddr, BUF->srcipaddr);
   uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
+#endif
   
   /* And send out the RST packet! */
   goto tcp_send_noconn;
@@ -1436,6 +1486,7 @@ uip_process(u8_t flag) __banked
   uip_connr->lport = BUF->destport;
   uip_connr->rport = BUF->srcport;
   uip_ipaddr_copy(uip_connr->ripaddr, BUF->srcipaddr);
+  uip_ipaddr_copy(uip_connr->lipaddr, BUF->destipaddr);
   uip_connr->tcpstateflags = UIP_SYN_RCVD;
 
   uip_connr->snd_nxt[0] = iss[0];
@@ -1923,7 +1974,7 @@ uip_process(u8_t flag) __banked
   BUF->srcport  = uip_connr->lport;
   BUF->destport = uip_connr->rport;
 
-  uip_ipaddr_copy(BUF->srcipaddr, uip_hostaddr);
+  uip_ipaddr_copy(BUF->srcipaddr, uip_connr->lipaddr);
   uip_ipaddr_copy(BUF->destipaddr, uip_connr->ripaddr);
 
   if(uip_connr->tcpstateflags & UIP_STOPPED) {

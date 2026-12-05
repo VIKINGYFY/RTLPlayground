@@ -21,7 +21,7 @@ void itoa16_html(uint16_t v);
 
 bool send_counters(uint8_t phys_port);
 void send_ports(void);
-void send_traffic(void);
+void send_traffic(bool include_errors);
 bool send_vlan(uint16_t vlan);
 void send_basic_info(void);
 void send_bandwidth(void);
@@ -30,6 +30,7 @@ void send_eee(void);
 void send_l2(uint16_t idx);
 void send_ping(void) __reentrant;
 void send_cabletest(void);
+void send_sfp_modules(void);
 void send_dhcp_bindings(void);
 void l2_delete(uint16_t idx);
 void send_mirror(void);
@@ -40,6 +41,13 @@ void send_lag(void);
 void send_stp(void) __banked;
 void send_lldp(void);
 void send_stp_counters(void) __banked;
+void send_acl(void) __banked;
+void send_acl_rules(uint8_t idx) __banked __reentrant;
+void send_acl_ranges(uint8_t kind) __banked __reentrant;
+void send_acl_meters(uint8_t idx) __banked;
+void send_acl_fields(void) __banked;
+void send_acl_counters(void) __banked;
+void send_dot1x(void);
 void send_vlanlist(void);
 
 /*  Convert only the lower nibble to ascii HEX char.
