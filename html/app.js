@@ -1383,7 +1383,7 @@ function toast(msg, cls) {
 }
 
 function modal(title, bodyEl, buttons) {
-    S.detail = null;
+    closeModal();
     portTip(); // Hide if open
     $("mtitle").textContent = title;
     var b = $("mbody");
@@ -1607,7 +1607,8 @@ $("nav-overlay").addEventListener("click", function() {
 
 var AUTO_REFRESH_MS = 3000,
     IDLE_STOP_MS = 600000,
-    lastInput = Date.now();
+    lastInput = Date.now(),
+    activePollers = new Set();
 ["mousemove", "mousedown", "keydown", "touchstart", "wheel"].forEach(function(ev) {
     addEventListener(ev, function() {
         lastInput = Date.now()
@@ -1618,30 +1619,29 @@ var AUTO_REFRESH_MS = 3000,
 
 function Poller(fn) {
     this.fn = fn;
-    this.on = false;
-    this.t = null
+    this.pending = false;
 }
 Poller.prototype.start = function() {
-    if (this.on) return;
-    this.on = true;
-    this.gen = (this.gen || 0) + 1;
-    this.tick(this.gen)
+    if (activePollers.has(this)) return;
+    activePollers.add(this);
+    this.tick();
 };
 Poller.prototype.stop = function() {
-    this.on = false;
-    clearTimeout(this.t)
+    activePollers.delete(this);
 };
-Poller.prototype.tick = function(gen) {
+Poller.prototype.tick = function() {
+    if (this.pending || document.hidden || Date.now() - lastInput > IDLE_STOP_MS) return;
     var self = this;
-    if (!self.on || gen !== self.gen) return;
-    var quiet = document.hidden || Date.now() - lastInput > IDLE_STOP_MS;
-    var run = quiet ? Promise.resolve() : Promise.resolve().then(self.fn).catch(function() {});
-    run.then(function() {
-        if (self.on && gen === self.gen) self.t = setTimeout(function() {
-            self.tick(gen)
-        }, AUTO_REFRESH_MS);
+    this.pending = true;
+    Promise.resolve().then(function() {
+        if (activePollers.has(self)) return self.fn();
+    }).catch(function() {}).finally(function() {
+        self.pending = false;
     });
 };
+setInterval(function() {
+    activePollers.forEach(function(poller) { poller.tick(); });
+}, AUTO_REFRESH_MS);
 
 function byPort(a) {
     return a.sort(function(x, y) {
@@ -2597,8 +2597,10 @@ function showCounters(port) {
     body.appendChild(bar);
     body.appendChild(wrap);
 
+    var request;
     function load() {
-        return getJSON("/counters.json?port=" + port).then(function(s) {
+        if (request) return request;
+        request = getJSON("/counters.json?port=" + port).then(function(s) {
             var rows = decodeCounters(s);
             var tb = h("table", {
                 class: "t"
@@ -2622,12 +2624,11 @@ function showCounters(port) {
             wrap.appendChild(tb);
         }).catch(function() {
             wrap.textContent = t("st_fail");
-        });
+        }).finally(function() { request = null; });
+        return request;
     }
     nz.addEventListener("change", load);
-    if (ctrPoll) ctrPoll.stop();
     var poller = new Poller(load);
-    ctrPoll = poller;
     auto.addEventListener("change", function() {
         if (auto.checked) poller.start();
         else poller.stop();
@@ -2647,6 +2648,7 @@ function showCounters(port) {
                 onclick: closeModal
             })
         ]);
+    ctrPoll = poller;
 }
 
 function rangeStr(list) {
@@ -3351,9 +3353,7 @@ $("l2refresh").addEventListener("click", function() {
 });
 $("l2flush").addEventListener("click", function() {
     confirmModal(t("l2_flush_q"), "", function() {
-        postCmd("l2 forget").then(function() {
-            setTimeout(l2Fetch, 500)
-        }).catch(function() {});
+        postCmd("l2 forget").then(l2Fetch).catch(function() {});
     });
 });
 tabHooks.l2 = {
@@ -3753,9 +3753,7 @@ function lldpLoad() {
                     type: "checkbox",
                     onchange: function() {
                         postCmd("port " + p.port + " lldp " + (this.checked ? "permit" : "block"))
-                            .then(function() {
-                                setTimeout(lldpLoad, 300)
-                            }).catch(function() {});
+                            .then(lldpLoad).catch(function() {});
                     }
                 }), h("i")
             ]);
@@ -3776,33 +3774,40 @@ tabHooks.lldp = {
 };
 
 function eeeLoad() {
+    if (curTab !== "ports") return;
     return getJSON("/eee.json").then(function(s) {
+        if (curTab !== "ports") return;
         var tb = $("etable").tBodies[0];
-        tb.innerHTML = "";
-        byPort(s).forEach(function(p) {
-            var tr = tb.insertRow();
-            tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
-            if (p.isSFP) {
+        byPort(s);
+        var layout = JSON.stringify(s.map(function(p) { return [p.port, p.isSFP]; }));
+        if (tb.dataset.ports !== layout) {
+            tb.dataset.ports = layout;
+            tb.replaceChildren();
+            s.forEach(function(p) {
+                var tr = tb.insertRow();
+                tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
                 for (var c = 0; c < 4; c++) tr.insertCell().textContent = "-";
-                return;
-            }
-            tr.insertCell().textContent = p.advertised.join(", ");
-            tr.insertCell().textContent = p.linkPartner.join(", ");
-            tr.insertCell().innerHTML = p.active ? badge(t("e_active"), "ok") : badge(t("e_idle"));
-            var on = p.advertised.length != 0;
-            var sw = h("label", { class: "switch" }, [
-                h("input", {
-                    type: "checkbox",
-                    onchange: function() {
-                        postCmd("eee " + (this.checked ? "on" : "off") + " " + p.port)
-                            .then(function() {
-                                setTimeout(eeeLoad, 300)
-                            }).catch(function() {});
-                    }
-                }), h("i")
-            ]);
-            sw.firstChild.checked = on;
-            tr.insertCell().appendChild(sw);
+                if (p.isSFP) return;
+                tr.cells[4].replaceChildren(h("label", {class: "switch"}, [
+                    h("input", {type: "checkbox", onchange: function() {
+                        var el = this;
+                        el.disabled = true;
+                        postCmd("eee " + (el.checked ? "on" : "off") + " " + p.port)
+                            .catch(function() { el.checked = !el.checked; })
+                            .finally(function() { el.disabled = false; })
+                            .then(eeeLoad).catch(function() {});
+                    }}), h("i")
+                ]));
+            });
+        }
+        s.forEach(function(p, i) {
+            if (p.isSFP) return;
+            var cells = tb.rows[i].cells,
+                toggle = cells[4].querySelector("input");
+            cells[1].textContent = p.advertised.join(", ");
+            cells[2].textContent = p.linkPartner.join(", ");
+            cells[3].innerHTML = p.active ? badge(t("e_active"), "ok") : badge(t("e_idle"));
+            if (!toggle.disabled) toggle.checked = p.advertised.length > 0;
         });
     });
 }

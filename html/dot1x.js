@@ -72,11 +72,11 @@ export function initDot1x() {
         ["guest", "x_gvlan"]
     ];
 
-    function xSel(opts, cur, fn) {
+    function xSel(opts, fn) {
         var s = h("select", {
             class: "in",
             onchange: function() {
-                fn(this.value)
+                fn(this)
             }
         });
         opts.forEach(function(o) {
@@ -85,8 +85,14 @@ export function initDot1x() {
                 text: t(o[1])
             }))
         });
-        s.value = cur;
         return s;
+    }
+
+    function xApply(control, cmd) {
+        control.disabled = true;
+        postCmd(cmd).catch(function() {}).finally(function() {
+            control.disabled = false;
+        }).then(dot1xLoad).catch(function() {});
     }
 
     var editingServer = false, editingGuest = false;
@@ -98,43 +104,48 @@ export function initDot1x() {
     function dot1xLoad() {
         if (curTab !== "dot1x") return;
         return getJSON("/dot1x.json").then(function(s) {
-            $("x_en").checked = !!s.on;
+            if (curTab !== "dot1x") return;
+            if (!$("x_en").disabled) $("x_en").checked = !!s.on;
             if (!editingGuest) $("x_guest").value = s.guest;
             var tb = $("x_table").tBodies[0];
-            tb.innerHTML = "";
-            s.ports.sort(function(a, b) { return a.portNum - b.portNum; }).forEach(function(p) {
-                var tr = tb.insertRow();
-                tr.insertCell().textContent = p.portNum;
-                tr.insertCell().appendChild(xSel(X_MODES, p.mode, function(v) {
-                    postCmd("port " + p.portNum + " dot1x " + v).then(function() {
-                        setTimeout(dot1xLoad, 300)
-                    }).catch(function() {});
-                }));
-                tr.insertCell().appendChild(xSel(X_ACTS, p.action, function(v) {
-                    postCmd("port " + p.portNum + " dot1x action " + v).then(function() {
-                        setTimeout(dot1xLoad, 300)
-                    }).catch(function() {});
-                }));
-                var mc = tr.insertCell();
-                if (p.mode === "auto") {
-                    var mb = h("label", {
-                        class: "switch"
-                    }, [h("input", {
-                        type: "checkbox",
-                        onchange: function() {
-                            postCmd("port " + p.portNum + " dot1x mab " + (this.checked ? "on" : "off")).then(function() {
-                                setTimeout(dot1xLoad, 300)
-                            }).catch(function() {});
-                        }
-                    }), h("i")]);
-                    mb.firstChild.checked = !!p.mab;
-                    mc.appendChild(mb);
-                } else mc.textContent = "-";
-                var st = tr.insertCell();
-                if (!s.on || p.mode === "off") st.innerHTML = badge(t("x_open"));
-                else st.innerHTML = p.authorized ? badge(t("x_auth"), "ok") : badge(t("x_unauth"), "bad");
-                tr.insertCell().textContent = p.state ? (p.identity ? p.identity + (p.viaMab ? " " + t("x_by_mac") : "") + " (" + p.state + ")" : p.state) : "-";
-                tr.insertCell().textContent = p.state ? p.ok + " / " + p.fail : "-";
+            s.ports.sort(function(a, b) { return a.portNum - b.portNum; });
+            var ports = s.ports.map(function(p) { return p.portNum; }).join(",");
+            if (tb.dataset.ports !== ports) {
+                tb.dataset.ports = ports;
+                tb.replaceChildren();
+                s.ports.forEach(function(p) {
+                    var tr = tb.insertRow(),
+                        cmd = "port " + p.portNum + " dot1x ";
+                    tr.insertCell().textContent = p.portNum;
+                    tr.insertCell().appendChild(xSel(X_MODES, function(el) {
+                        xApply(el, cmd + el.value);
+                    }));
+                    tr.insertCell().appendChild(xSel(X_ACTS, function(el) {
+                        xApply(el, cmd + "action " + el.value);
+                    }));
+                    var mb = h("label", {class: "switch", hidden: ""}, [
+                        h("input", {type: "checkbox", onchange: function() {
+                            xApply(this, cmd + "mab " + (this.checked ? "on" : "off"));
+                        }}), h("i")
+                    ]);
+                    tr.insertCell().append(mb, h("span", {text: "-"}));
+                    for (var i = 0; i < 3; i++) tr.insertCell();
+                });
+            }
+            s.ports.forEach(function(p, i) {
+                var cells = tb.rows[i].cells,
+                    mode = cells[1].firstChild,
+                    action = cells[2].firstChild,
+                    mb = cells[3].firstChild;
+                if (!mode.disabled && document.activeElement !== mode) mode.value = p.mode;
+                if (!action.disabled && document.activeElement !== action) action.value = p.action;
+                mb.hidden = p.mode !== "auto";
+                mb.nextSibling.hidden = !mb.hidden;
+                if (!mb.firstChild.disabled) mb.firstChild.checked = !!p.mab;
+                if (!s.on || p.mode === "off") cells[4].innerHTML = badge(t("x_open"));
+                else cells[4].innerHTML = p.authorized ? badge(t("x_auth"), "ok") : badge(t("x_unauth"), "bad");
+                cells[5].textContent = p.state ? (p.identity ? p.identity + (p.viaMab ? " " + t("x_by_mac") : "") + " (" + p.state + ")" : p.state) : "-";
+                cells[6].textContent = p.state ? p.ok + " / " + p.fail : "-";
             });
             if (!editingServer) {
                 $("x_server").value = s.server === "0.0.0.0" ? "" : s.server;
@@ -166,12 +177,7 @@ export function initDot1x() {
         }).catch(function() {});
     });
     $("x_en").addEventListener("change", function() {
-        var el = this;
-        postCmd("dot1x " + (el.checked ? "on" : "off")).then(function() {
-            setTimeout(dot1xLoad, 300)
-        }).catch(function() {
-            el.checked = !el.checked
-        });
+        xApply(this, "dot1x " + (this.checked ? "on" : "off"));
     });
     $("x_guest_apply").addEventListener("click", function() {
         postCmd("dot1x guest " + ($("x_guest").value || 0)).then(function() {
@@ -179,7 +185,7 @@ export function initDot1x() {
             return dot1xLoad();
         }).catch(function() {});
     });
-    var dot1xPoller = new Poller(dot1xLoad, 3000);
+    var dot1xPoller = new Poller(dot1xLoad);
     return {
         enter: function() {
             dot1xPoller.start()

@@ -28,7 +28,7 @@ var ACL_LABELS = {
             "A rule with only interrupt or GPIO actions drops matching frames. Add Permit to keep forwarding.",
         acl_default: "Unmatched traffic",
         acl_default_permit: "Permit on all ports",
-        acl_default_drop: "Drop on selected ingress ports",
+        acl_default_drop: "Drop on selected ports",
         acl_default_note:
             "Any matching rule allows traffic through the default policy. Allow management traffic before dropping unmatched traffic on your management port.",
         acl_meters: "Meters",
@@ -156,7 +156,7 @@ var ACL_LABELS = {
         acl_tag: "Add C-tag",
         acl_untag: "Remove C-tag",
         acl_keeptag: "Keep received C-tag",
-        acl_keepremark: "Keep C-tag with PCP remark",
+        acl_keepremark: "Keep C-tag, remark PCP",
         acl_priority: "Internal priority",
         acl_pcp: "Remark PCP",
         acl_dscp: "Remark DSCP",
@@ -1242,6 +1242,10 @@ export function setupAcl() {
         for (var i = 0; i < 4; i++)
             $("acl-gpio-" + i).checked = !!(g.gpio & (1 << i));
         $("acl-polarity").value = g.polarity ? "high" : "low";
+        aclRenderStatus();
+    }
+    function aclRenderStatus() {
+        var g = S.acl.global;
         var exceeded = [];
         g.exceeded.forEach(function (word, i) {
             var v = parseInt(word, 16);
@@ -1290,6 +1294,20 @@ export function setupAcl() {
             aclRenderCounters();
         });
     }
+    var aclPoller = new Poller(function () {
+        if (!S.acl.loaded || S.acl.busy) return;
+        return Promise.all([getJSON("/acl.json"), getJSON("/aclcounter.json")]).then(function ([global, counters]) {
+            if (curTab !== "acl" || S.acl.busy) return;
+            var previous = S.acl.global;
+            S.acl.global = global;
+            aclRenderStatus();
+            if (previous.counterMode !== global.counterMode || previous.counterWidth !== global.counterWidth ||
+                counters.some(function (value, i) { return value !== S.acl.counters[i]; })) {
+                S.acl.counters = counters;
+                aclRenderCounters();
+            }
+        });
+    });
     function aclSettings() {
         aclPicks($("acl-ports"));
         aclPicks($("acl-default-ports"));
@@ -1622,12 +1640,17 @@ export function setupAcl() {
     tabHooks.acl = {
         enter: function () {
             needPorts(function () {
+                if (curTab !== "acl") return;
                 if (!aclBuilt) {
                     aclSettings();
                     aclBuilt = true;
                 }
                 aclLoad();
+                aclPoller.start();
             });
+        },
+        leave: function () {
+            aclPoller.stop();
         },
     };
 }
