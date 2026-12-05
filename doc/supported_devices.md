@@ -115,3 +115,10 @@ Build-verified board profiles awaiting hardware testing
 - [Lianguo LG-SG8T1 (WEB)](devices/SWTG018AS-A-V2.0.md)
 - [Sirivision SR-S25G1006-N](devices/S25G2006P-N-V1.1.md)
 - [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md#xikestor-sks3210-4e2x)
+
+LEDE board profiles awaiting local hardware verification:
+
+- [JOJOLINK JL-MS206F-25G](devices/SR-S25G2206F-N-V1.2.md)
+- [Lianguo HYWS-SGT0108S V1.03](devices/2G5F_10G_V1.03.md)
+- [Ruiying RY-5GT-1SX](devices/FG-5GT-1SX_V1.1.md)
+- [UGREEN CM753 A1](devices/UGREEN-CM753.md)

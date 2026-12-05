@@ -152,6 +152,11 @@
     "pcb": "IK_S3009MT"
   },
   {
+    "machine": "JOJOLINK_JL_MS206F_25G",
+    "friendly_name": "JOJOLINK JL-MS206F-25G",
+    "pcb": "SR_S25G2206F_N_V1_2"
+  },
+  {
     "machine": "KEEPLINK_KP_9000_6XHML_X2_V1_1",
     "friendly_name": "keepLiNK KP-9000-6XHML-X2",
     "pcb": "2M_PCB43_V1_1"
@@ -228,6 +233,11 @@
     "pcb": "2G5F_20G_V1_01"
   },
   {
+    "machine": "LIANGUO_HYWS_SGT0108S_V1_03",
+    "friendly_name": "Lianguo HYWS-SGT0108S V1.03",
+    "pcb": "2G5F_10G_V1_03"
+  },
+  {
     "machine": "LIANGUO_LG_SG4T2",
     "friendly_name": "Lianguo LG-SG4T2",
     "pcb": "PCB_SWTG024AS_A_V2_0_1_19650"
@@ -301,6 +311,11 @@
     "machine": "RUIYING_RY_4GT_2SX",
     "friendly_name": "Ruiying RY-4GT-2SX",
     "pcb": "FG_4GT_2SX_V2_0"
+  },
+  {
+    "machine": "RUIYING_RY_5GT_1SX",
+    "friendly_name": "Ruiying RY-5GT-1SX",
+    "pcb": "FG_5GT_1SX_V1_1"
   },
   {
     "machine": "RUIYING_RY_8GT_1SX",
@@ -387,6 +402,11 @@
     "machine": "TRENDNET_TEG_S562",
     "friendly_name": "Trendnet TEG-S562",
     "pcb": "270_NB1_MS206B004A1_REV_A1"
+  },
+  {
+    "machine": "UGREEN_CM753",
+    "friendly_name": "UGREEN CM753",
+    "pcb": "UGREEN_CM753_35048_A1"
   },
   {
     "machine": "VIMIN_S250402_N",
