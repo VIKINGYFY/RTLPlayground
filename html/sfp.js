@@ -1,6 +1,6 @@
 const fieldLabels = {
     en: {
-        presence: "Module presence", inserted: "Inserted", empty: "Empty slot",
+        field: "Field", presence: "Module presence", inserted: "Inserted", empty: "Empty slot",
         type: "Transceiver type", connector: "Connector", compliance: "Ethernet compliance",
         medium: "Medium", wavelength: "Wavelength", rate: "Nominal bit rate",
         oui: "Vendor OUI", vendor: "Vendor", model: "Part number", revision: "Revision",
@@ -9,7 +9,7 @@ const fieldLabels = {
         passive: "Passive copper cable", active: "Active copper cable", optical: "Optical fiber"
     },
     zh: {
-        presence: "模块状态", inserted: "已插入", empty: "未插入",
+        field: "项目", presence: "模块状态", inserted: "已插入", empty: "未插入",
         type: "收发器类型", connector: "连接器", compliance: "以太网合规代码",
         medium: "传输介质", wavelength: "波长", rate: "标称比特率",
         oui: "供应商 OUI", vendor: "供应商名称", model: "模块型号", revision: "模块修订",
@@ -56,31 +56,39 @@ function moduleFields(hex, label) {
     ].map(([name, value]) => [name, value || "–"]);
 }
 
-function moduleCard(port, identity, label) {
-    const present = port.enabled;
-    const rows = [
-        [label.presence, present ? label.inserted : label.empty],
-        [t("p_state"), port.enabled ? linkText(port, true) : t("p_disabled")]
-    ];
-    const fields = present ? moduleFields(identity[port.port], label) : [];
-    if (fields.length) {
-        rows.push(...fields);
-    } else if (present) {
-        rows.push(
-            [label.vendor, port.sfp_vendor || "–"],
-            [label.model, port.sfp_model || "–"],
-            [label.serial, port.sfp_serial || "–"]
-        );
-    }
-    if (present && port.enabled) rows.push(...sfpDiagnosticRows(port));
-    const children = [
-        h("h3", {text: t("c_port") + " " + port.port + " (SFP)"}),
-        h("dl", {class: "sfp-fields"}, rows.map(([name, value]) => h("div", null, [
-            h("dt", {text: name}), h("dd", {text: value})
-        ])))
-    ];
-    if (present && !fields.length) children.push(h("p", {class: "small mut", text: label.unreadable}));
-    return h("article", {class: "sfp-module"}, children);
+function renderModuleTable(ports, identity, label) {
+    const state = t("p_state");
+    const modules = ports.map(port => {
+        const fields = port.enabled ? moduleFields(identity[port.port], label) : [];
+        if (port.enabled && !fields.length) {
+            fields.push(
+                [label.vendor, port.sfp_vendor || "–"],
+                [label.model, port.sfp_model || "–"],
+                [label.serial, port.sfp_serial || "–"],
+                ["EEPROM", label.unreadable]
+            );
+        }
+        return {port, fields, diagnostics: port.enabled ? sfpDiagnosticRows(port) : []};
+    });
+    const rows = new Set([label.presence, state]);
+    modules.forEach(module => module.fields.forEach(([name]) => rows.add(name)));
+    modules.forEach(module => module.diagnostics.forEach(([name]) => rows.add(name)));
+    const values = modules.map(({port, fields, diagnostics}) => new Map([
+        [label.presence, port.enabled ? label.inserted : label.empty],
+        [state, port.enabled ? linkText(port, true) : t("p_disabled")],
+        ...fields, ...diagnostics
+    ]));
+    const heading = h("tr", null, [
+        h("th", {scope: "col", text: label.field}),
+        ...ports.map(port => h("th", {scope: "col", text: t("c_port") + " " + port.port + " (SFP)"}))
+    ]);
+    const body = Array.from(rows, name => h("tr", null, [
+        h("th", {scope: "row", text: name}),
+        ...values.map(column => h("td", {text: column.get(name) || "–"}))
+    ]));
+    const table = $("sfp-table");
+    table.style.setProperty("--sfp-slots", ports.length);
+    table.replaceChildren(h("thead", null, [heading]), h("tbody", null, body));
 }
 
 let moduleKey;
@@ -121,5 +129,5 @@ export async function refresh() {
     }
     if (curTab !== "ports" || key !== moduleKey) return;
     const current = S.ports.filter(port => port.isSFP);
-    $("sfp-cards").replaceChildren(...current.map(port => moduleCard(port, identity, label)));
+    renderModuleTable(current, identity, label);
 }

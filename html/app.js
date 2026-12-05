@@ -1137,10 +1137,12 @@ function inputLength(input) {
     return Number(input.getAttribute("size")) || (input.maxLength > 0 ? input.maxLength : input.size);
 }
 
-function fitCardControls(card) {
+function fitCardControls(card, selector) {
     if (!card.clientWidth) return;
     var inputWidth = 0, selectWidth = 0;
-    var fields = card.querySelectorAll(cardFields);
+    var fields = card.querySelectorAll(selector);
+    if (!fields.length) return;
+    var labels = card.querySelectorAll(".options label > span");
     fields.forEach(function(field) {
         if (field.matches("input")) field.style.setProperty("--input-content", inputLength(field) + "ch");
     });
@@ -1150,30 +1152,37 @@ function fitCardControls(card) {
         if (field.matches("select")) selectWidth = Math.max(width, selectWidth);
         else inputWidth = Math.max(width, inputWidth);
     });
+    var labelWidth = Math.ceil(Math.max(0, ...Array.from(labels, function(label) {
+        return label.getBoundingClientRect().width;
+    })));
     card.removeAttribute("data-measuring-controls");
-    // Similar controls share one width. Leave room for the longest label or input.
     var shorter = Math.min(inputWidth, selectWidth);
-    if (shorter && Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4))
+    var similar = Math.abs(inputWidth - selectWidth) <= Math.max(36, shorter / 4);
+    if (shorter && (similar || card.hasAttribute("data-align-controls")))
         inputWidth = selectWidth = Math.max(inputWidth, selectWidth);
     card.style.setProperty("--input-width", inputWidth ? inputWidth + "px" : "auto");
     card.style.setProperty("--select-width", selectWidth ? selectWidth + "px" : "auto");
+    if (labels.length)
+        card.style.setProperty("--option-width", Math.max(labelWidth, inputWidth, selectWidth) + "px");
 }
 
-document.querySelectorAll(".match-control-width").forEach(function(card) {
+document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(function(card) {
+    var selector = card.hasAttribute("data-fit-selects") ? "select.in" : cardFields;
+    var measured = selector + ", .options label > span";
     var frame;
     function resize() {
         if (!frame) frame = requestAnimationFrame(function() {
             frame = 0;
-            fitCardControls(card);
+            fitCardControls(card, selector);
         });
     }
     new ResizeObserver(resize).observe(card);
     new MutationObserver(function(changes) {
         if (changes.some(function(change) {
             var target = change.target.nodeType === 1 ? change.target : change.target.parentElement;
-            return (target && target.closest(cardFields)) ||
+            return (target && target.closest(measured)) ||
                 Array.from(change.addedNodes).concat(Array.from(change.removedNodes)).some(function(node) {
-                    return node.nodeType === 1 && (node.matches(cardFields) || node.querySelector(cardFields));
+                    return node.nodeType === 1 && (node.matches(measured) || node.querySelector(measured));
                 });
         })) resize();
     }).observe(card, {

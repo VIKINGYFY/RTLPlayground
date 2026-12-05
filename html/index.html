@@ -134,9 +134,10 @@ section.tab.act.grid2{display:grid}
 .actions>span:empty{display:none}
 .scrollx+.actions{margin-top:12px}
 .scrollx+.actions+.small:not(:empty){margin-top:6px}
-.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:10px;align-items:end}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10rem,var(--option-width,0px))),1fr));gap:10px;align-items:end}
 .options label{display:grid;gap:4px}
 .options :is(input.in,select.in){justify-self:start}
+[data-measuring-controls] .options label>span{width:max-content;white-space:nowrap}
 .mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
 .mirror-port .seg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -186,6 +187,8 @@ input.in.sm{width:7em}
 #sctable{--field-width:5.75rem}
 table.t .in{width:var(--field-width,7rem);min-width:var(--field-width,7rem)}
 table.t select.in{width:max-content}
+table[data-fit-selects] select.in{width:var(--select-width,var(--field-width));min-width:var(--select-width,var(--field-width))}
+table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min-width:var(--field-width);max-width:none}
 label.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
 label.row span.lb{width:8em;flex:none;color:var(--fg2);font-size:13px}
 label.row>.lb+input.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
@@ -327,13 +330,9 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #strip{order:3;flex-basis:100%}
 }
 #sfp-status:empty{display:none}
-.sfp-module+.sfp-module{margin-top:16px}
-.sfp-module h3{font-size:14px;margin:0 0 4px}
-.sfp-fields{display:grid;grid-template-columns:1fr;margin:0}
-.sfp-fields div{display:grid;grid-template-columns:minmax(100px, 38%) minmax(0, 1fr);border-bottom:1px solid var(--bd)}
-.sfp-fields dt,.sfp-fields dd{padding:6px 8px;overflow-wrap:anywhere}
-.sfp-fields dt{color:var(--fg2)}
-.sfp-fields dd{margin:0}
+.sfp-table{table-layout:fixed;min-width:calc(9rem + 10rem * var(--sfp-slots,1))}
+.sfp-table tr>:first-child{width:min(35%,14rem);position:sticky;left:0;background:var(--panel)}
+.sfp-table tbody tr:hover>:first-child{background:var(--sel)}
 .acl-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .acl-line :is(label,span,select){max-width:100%}
 .acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
@@ -411,7 +410,7 @@ applyTheme();
 
     <section class="tab" id="tab-ports">
       <div class="card"><h2 data-i18n="pt_title">Port configuration</h2>
-        <div class="scrollx"><table class="t with-actions" id="ptable">
+        <div class="scrollx"><table class="t with-actions" id="ptable" data-fit-selects>
           <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="c_name">Name</th><th data-i18n="c_link">Link</th><th data-i18n="pt_conn">Devices learned</th><th data-i18n="pt_speed">Speed</th><th data-i18n="c_enabled">Enabled</th><th data-i18n="pt_mtu">MTU</th><th></th></tr></thead>
           <tbody></tbody></table></div>
         <p class="small mut" style="margin-top:8px" data-i18n="pt_sfp_note">Use Save to flash to keep SFP speed after reboot.</p>
@@ -423,14 +422,14 @@ applyTheme();
         <p class="small mut" style="margin-top:8px" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
       </div>
       <div class="card" id="sfp-panel" hidden>
-        <h2 data-i18n="nav_sfp">SFP modules</h2>
+        <h2 id="sfp-title" data-i18n="nav_sfp">SFP modules</h2>
         <p class="small mut" id="sfp-status" role="status"></p>
-        <div id="sfp-cards"></div>
+        <div class="scrollx"><table class="t sfp-table" id="sfp-table" aria-labelledby="sfp-title"></table></div>
       </div>
     </section>
 
     <section class="tab" id="tab-stp">
-      <div class="card match-control-width"><h2><span data-i18n="stp_title">Spanning tree</span> <span class="hint" data-i18n="stp_h">RSTP, 802.1w</span></h2>
+      <div class="card match-control-width" data-align-controls><h2><span data-i18n="stp_title">Spanning tree</span> <span class="hint" data-i18n="stp_h">RSTP, 802.1w</span></h2>
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
