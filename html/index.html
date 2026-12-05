@@ -137,6 +137,7 @@ section.tab.act.grid2{display:grid}
 .options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,max(10rem,var(--option-width,0px))),1fr));gap:10px;align-items:end}
 .options label{display:grid;gap:4px}
 .options :is(input.in,select.in){justify-self:start}
+.options+.options{margin-top:10px}
 [data-measuring-controls] .options label>span{width:max-content;white-space:nowrap}
 .mirror-ports{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
 .mirror-port{display:grid;gap:6px;min-width:0;border:1px solid var(--bd);border-radius:7px;padding:8px}
@@ -330,9 +331,10 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #strip{order:3;flex-basis:100%}
 }
 #sfp-status:empty{display:none}
-.sfp-table{table-layout:fixed;min-width:calc(9rem + 10rem * var(--sfp-slots,1))}
-.sfp-table tr>:first-child{width:min(35%,14rem);position:sticky;left:0;background:var(--panel)}
-.sfp-table tbody tr:hover>:first-child{background:var(--sel)}
+.sfp-table{table-layout:fixed;min-width:calc(10rem * (1 + var(--sfp-slots,1)))}
+.sfp-table tr>:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
+.sfp-table tr:hover>*{background:linear-gradient(var(--sel),var(--sel)),var(--panel)}
+#x_table .switch[hidden]{display:none}
 .acl-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0}
 .acl-line :is(label,span,select){max-width:100%}
 .acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
@@ -433,15 +435,19 @@ applyTheme();
         <label class="row"><span class="lb" data-i18n="c_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="stpen"><i></i></span></label>
         <p class="small mono" id="stpids">-</p>
-        <div id="stpbridge" class="options" style="margin-top:10px">
-          <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
-          <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
-          <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
-          <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
-          <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
-          <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
-          <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
-          <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
+        <div id="stpbridge" style="margin-top:10px">
+          <div class="options">
+            <label><span class="small mut" data-i18n="stp_version">Version</span><select class="in" id="stpver"><option value="rstp">RSTP</option><option value="stp" data-i18n="stp_v_stp">STP compatible</option></select></label>
+            <label><span class="small mut" data-i18n="stp_pcs">Path cost</span><select class="in" id="stppcs"><option value="long" data-i18n="stp_pcs_long">Long (32 bit)</option><option value="short" data-i18n="stp_pcs_short">Short (16 bit)</option></select></label>
+            <label><span class="small mut" data-i18n="stp_bh">BPDUs while disabled</span><select class="in" id="stpbh"><option value="flood" data-i18n="stp_bh_flood">Flood</option><option value="filter" data-i18n="stp_bh_filter">Filter</option></select></label>
+            <label><span class="small mut" data-i18n="stp_prio">Bridge priority</span><select class="in" id="stpprio"></select></label>
+          </div>
+          <div class="options">
+            <label><span class="small mut" data-i18n="stp_hello">Hello [s]</span><input class="in" id="stphello" type="number" min="1" max="10"></label>
+            <label><span class="small mut" data-i18n="stp_maxage">Max age [s]</span><input class="in" id="stpmaxage" type="number" min="6" max="40"></label>
+            <label><span class="small mut" data-i18n="stp_fwd">Forward delay [s]</span><input class="in" id="stpfwd" type="number" min="4" max="30"></label>
+            <label><span class="small mut" data-i18n="stp_txhold">TX hold</span><input class="in" id="stptxhold" type="number" min="1" max="10"></label>
+          </div>
         </div>
         <div style="margin-top:10px"><button class="ctl pri" id="stpbapply" data-i18n="stp_bridge_apply">Apply bridge settings</button></div>
         <p class="small mut" style="margin-top:8px" data-i18n="stp_prio_note">Lower priority wins the root election (default 8 = 32768). Settings apply immediately; use Save to flash to keep them.</p>
@@ -596,7 +602,7 @@ applyTheme();
         <div class="acl-line"><button class="ctl pri" type="submit" id="acl-apply" data-i18n="c_apply">Apply</button><button class="ctl" type="button" id="acl-new" data-i18n="acl_new">New rule</button></div>
       </form>
       <div class="card match-control-width" id="acl-default-card"><h2 data-i18n="acl_default">Unmatched traffic</h2>
-        <select class="in" id="acl-default"><option value="permit" data-i18n="acl_default_permit">Permit on all ports</option><option value="drop" data-i18n="acl_default_drop">Drop on selected ingress ports</option></select>
+        <select class="in" id="acl-default"><option value="permit" data-i18n="acl_default_permit">Permit on all ports</option><option value="drop" data-i18n="acl_default_drop">Drop on selected ports</option></select>
         <div class="acl-picks" id="acl-default-ports" style="margin:12px 0"></div>
         <p class="small mut" data-i18n="acl_default_note">Any matching rule allows traffic through the default policy. Allow management traffic before dropping unmatched traffic on your management port.</p>
         <button class="ctl pri" id="acl-default-apply" style="margin-top:10px" data-i18n="c_apply">Apply</button>

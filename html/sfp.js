@@ -56,6 +56,7 @@ function moduleFields(hex, label) {
     ].map(([name, value]) => [name, value || "–"]);
 }
 
+let tableLayout;
 function renderModuleTable(ports, identity, label) {
     const state = t("p_state");
     const modules = ports.map(port => {
@@ -78,17 +79,29 @@ function renderModuleTable(ports, identity, label) {
         [state, port.enabled ? linkText(port, true) : t("p_disabled")],
         ...fields, ...diagnostics
     ]));
-    const heading = h("tr", null, [
-        h("th", {scope: "col", text: label.field}),
-        ...ports.map(port => h("th", {scope: "col", text: t("c_port") + " " + port.port + " (SFP)"}))
-    ]);
-    const body = Array.from(rows, name => h("tr", null, [
-        h("th", {scope: "row", text: name}),
-        ...values.map(column => h("td", {text: column.get(name) || "–"}))
-    ]));
     const table = $("sfp-table");
-    table.style.setProperty("--sfp-slots", ports.length);
-    table.replaceChildren(h("thead", null, [heading]), h("tbody", null, body));
+    const layout = JSON.stringify([rtlLang, ports.map(port => port.port), Array.from(rows)]);
+    if (tableLayout !== layout) {
+        tableLayout = layout;
+        const heading = h("tr", null, [
+            h("th", {scope: "col", text: label.field}),
+            ...ports.map(port => h("th", {scope: "col", text: t("c_port") + " " + port.port + " (SFP)"}))
+        ]);
+        const body = Array.from(rows, name => h("tr", null, [
+            h("th", {scope: "row", text: name}),
+            ...ports.map(() => h("td"))
+        ]));
+        table.style.setProperty("--sfp-slots", ports.length);
+        table.replaceChildren(h("thead", null, [heading]), h("tbody", null, body));
+    }
+    Array.from(rows).forEach((name, i) => {
+        const cells = table.tBodies[0].rows[i].cells;
+        values.forEach((column, j) => {
+            const cell = cells[j + 1];
+            const value = column.get(name) || "–";
+            if (cell.textContent !== String(value)) cell.textContent = value;
+        });
+    });
 }
 
 let moduleKey;
