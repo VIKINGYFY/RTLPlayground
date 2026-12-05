@@ -478,24 +478,37 @@ void port_l2_learned(void) __banked
 }
 
 
+/* MAB runs in the main loop, where a busy table must not stall packet I/O. */
+static bool mab_table_ready(void)
+{
+	uint8_t attempts = 255;
+	do {
+		reg_read(RTL837X_TBL_CTRL);
+		if (!(SFR_DATA_0 & TBL_EXECUTE))
+			return true;
+	} while (--attempts);
+	return false;
+}
+
 bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
 {
-	__xdata uint16_t entry = 0;
-	__xdata uint16_t first_entry = 0xffff;
+	__xdata uint16_t start = 0;
+	__xdata uint16_t entry;
 	uint8_t entry_port;
 	uint8_t mac0, mac1;
 
-	wait_table_ready();
-	while (1) {
+	if (!mab_table_ready())
+		return false;
+	while (start < 0x1000) {
 		reg_read_m(RTL837x_TBL_DATA_0);
-		REG_WRITE(RTL837x_TBL_DATA_0, sfr_data[0], sfr_data[1], sfr_data[2] | 0xc0, sfr_data[3]);
-		REG_WRITE(RTL837X_TBL_CTRL, (entry >> 8) & 0xf, entry, TBL_L2_UNICAST, TBL_EXECUTE);
-		wait_table_ready();
+		REG_WRITE(RTL837x_TBL_DATA_0, sfr_data[0], sfr_data[1] & 0xfc,
+			  sfr_data[2] | (TBL_LUTREAD_NEXT_L2UC << 6), sfr_data[3]);
+		REG_WRITE(RTL837X_TBL_CTRL, start >> 8, start, TBL_L2_UNICAST, TBL_EXECUTE);
+		if (!mab_table_ready())
+			return false;
 		reg_read_m(RTL837x_TBL_DATA_0);
 		entry = (((uint16_t)sfr_data[2] & 0x0f) << 8) | sfr_data[3];
-		if (first_entry == 0xffff)
-			first_entry = entry;
-		else if (first_entry == entry)
+		if (entry < start)
 			return false;
 		reg_read_m(RTL837x_L2_DATA_OUT_B);
 		if (sfr_data[0] & 0x20) {
@@ -515,8 +528,9 @@ bool port_l2_mac_on_port(uint8_t port, __xdata uint8_t *mac) __banked
 				return true;
 			}
 		}
-		entry++;
+		start = entry + 1;
 	}
+	return false;
 }
 
 /*
