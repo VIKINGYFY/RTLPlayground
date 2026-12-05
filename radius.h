@@ -45,6 +45,8 @@ struct radius_config {
     char secret[RADIUS_SECRET_MAX + 1];	/* shared secret, NUL terminated */
 };
 
+struct uip_udp_conn;
+
 extern __xdata struct radius_config radius_cfg;
 extern __xdata uint8_t radius_eap[RADIUS_EAP_MAX];	/* EAP-Message of the last reply, reassembled */
 extern __xdata uint16_t radius_eap_len;
@@ -57,6 +59,7 @@ bool radius_request(uint8_t port, __xdata const char *identity, __xdata const ui
                     __xdata const uint8_t *state, uint8_t state_len) __banked __reentrant;
 bool radius_request_pap(uint8_t port, __xdata const char *user, __xdata const uint8_t *mac) __banked __reentrant;
 void radius_cancel(uint8_t port) __banked __reentrant;
+__xdata struct uip_udp_conn *radius_pending_conn(void) __banked;
 void radius_callback(uint16_t lport) __banked __reentrant;
 void radius_tick(void) __banked __reentrant;
 

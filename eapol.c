@@ -15,8 +15,6 @@
 extern __code const struct machine machine;
 extern __xdata uint8_t sfr_data[4];
 
-#define EAPOL_NO_PORT 0xff
-
 struct eapol_frame {
     struct uip_eth_addr dst;
     struct uip_eth_addr src;
@@ -33,6 +31,7 @@ struct eapol_frame {
 #define EAPOL_MIN_PAYLOAD 46
 
 __xdata struct eapol_port eapol_ports[DOT1X_PORTS];
+__bit eapol_tx_pending;
 
 static __xdata uint8_t eapol_pending_port;
 static __xdata uint8_t eapol_pending_type;
@@ -75,6 +74,7 @@ static void eapol_queue(uint8_t port, uint8_t code, uint8_t id) __reentrant
     }
     eapol_pending_port = port;
     eapol_pending_type = EAPOL_TYPE_EAP;
+    eapol_tx_pending = 1;
 }
 
 static void eapol_request_identity(uint8_t port) __reentrant
@@ -108,7 +108,7 @@ static void eapol_log(uint8_t port, __code const char *what) __reentrant
 void eapol_init(void) __banked __reentrant
 {
     memset(eapol_ports, 0, sizeof(eapol_ports));
-    eapol_pending_port = EAPOL_NO_PORT;
+    eapol_tx_pending = 0;
 }
 
 void eapol_port_reset(uint8_t port) __banked __reentrant
@@ -123,7 +123,7 @@ void eapol_port_reset(uint8_t port) __banked __reentrant
     e->ok = ok;
     e->fail = fail;
     if (eapol_pending_port == port)
-        eapol_pending_port = EAPOL_NO_PORT;
+        eapol_tx_pending = 0;
     radius_cancel(port);
     dot1x_authorize(port, false);
 }
@@ -235,6 +235,7 @@ void eapol_radius_result(uint8_t port, uint8_t code, __xdata const uint8_t *stat
         if (radius_eap_len >= EAP_HEADER_LENGTH) {
             eapol_pending_port = port;
             eapol_pending_type = EAPOL_TYPE_EAP;
+            eapol_tx_pending = 1;
         }
         e->timer = EAPOL_SERVER_TIMEOUT_S;
         return;
@@ -264,12 +265,10 @@ void eapol_radius_result(uint8_t port, uint8_t code, __xdata const uint8_t *stat
 
 void eapol_poll(void) __banked __reentrant
 {
-    uint8_t port = eapol_pending_port;
-
-    if (port == EAPOL_NO_PORT)
+    if (!eapol_tx_pending)
         return;
-    eapol_pending_port = EAPOL_NO_PORT;
-    eapol_send(port, eapol_pending_type, radius_eap, radius_eap_len);
+    eapol_tx_pending = 0;
+    eapol_send(eapol_pending_port, eapol_pending_type, radius_eap, radius_eap_len);
 }
 
 void eapol_tick(void) __banked __reentrant

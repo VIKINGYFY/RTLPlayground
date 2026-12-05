@@ -52,6 +52,7 @@ struct eapol_port {
 };
 
 extern __xdata struct eapol_port eapol_ports[DOT1X_PORTS];
+extern __bit eapol_tx_pending;
 
 void eapol_init(void) __banked __reentrant;
 bool eapol_in(void) __banked __reentrant;

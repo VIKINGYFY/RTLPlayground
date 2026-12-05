@@ -190,6 +190,13 @@ void radius_cancel(uint8_t port) __banked __reentrant
     radius_phase = RADIUS_PHASE_IDLE;
 }
 
+__xdata struct uip_udp_conn *radius_pending_conn(void) __banked
+{
+    if (radius_phase == RADIUS_PHASE_SEND)
+        return radius_conn;
+    return 0;
+}
+
 static void radius_finish(uint8_t code) __reentrant
 {
     uint8_t port = radius_port_busy;

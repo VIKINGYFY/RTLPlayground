@@ -976,6 +976,14 @@ void tcpip_output(void)
 	tcpip_output_vlan(uip_buf, uip_len, management_vlan);
 }
 
+static void poll_udp(__xdata struct uip_udp_conn *conn)
+{
+	uip_udp_periodic_conn(conn);
+	if (uip_len > 0) {
+		uip_arp_out();
+		tcpip_output();
+	}
+}
 
 #define RX_BUDGET 4
 
@@ -1040,7 +1048,12 @@ void handle_rx(void)
 			} else if (lacpEnabled && uip_buf[5] == 0x02) {
 				lacp_in();
 			} else if (dot1x_enabled && uip_buf[5] == 0x03) {
+				__xdata struct uip_udp_conn *conn;
+
 				eapol_in();
+				conn = radius_pending_conn();
+				if (conn)
+					poll_udp(conn);
 			}
 		} else if (igmpEnabled && uip_buf[0] == 0x01 && uip_buf[1] == 0x00 && uip_buf[2] == 0x5e // IPv4-MC packet?
 			&& igmp_packet_handler()) {
@@ -1068,6 +1081,9 @@ void handle_rx(void)
 				uip_input();
 				if (uip_len)
 					uip_split_output();
+				/* Send the verified EAP reply before dispatching another RX frame. */
+				if (eapol_tx_pending)
+					eapol_poll();
 			}
 		} else {
 #ifdef RXTXDBG
@@ -1089,13 +1105,8 @@ void handle_tx(void)
 			uip_split_output();
 		}
 	}
-	for(uint8_t i = 0; i < UIP_UDP_CONNS; i++) {
-		uip_udp_periodic(i);
-		if(uip_len > 0) {
-			uip_arp_out();
-			tcpip_output();
-		}
-	}
+	for(uint8_t i = 0; i < UIP_UDP_CONNS; i++)
+		poll_udp(&uip_udp_conns[i]);
 }
 
 
