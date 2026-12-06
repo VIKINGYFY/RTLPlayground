@@ -198,13 +198,14 @@ void rtl837x_init(void) __banked
 	// R7124-00001050 R7128-00001050 R712c-00001050 R7130-00001050 R7134-00001050 R7138-00001050
 	// R713c-00001050 R7140-00001050 R7144-00001050 R7148-00001050
 
-	// FlowControll and Backpressure, for all ports and CPU_PORT
+	// Flow control and backpressure for the user ports and CPU MAC.
 	reg = 0x7124;
-	for (char i = 0; i <= CPU_LOGICAL_PORT; i++) {
+	for (uint8_t i = 0; i <= MACHINE_MAX_PORT; i++) {
 		if (machine.log_to_phys_port[i] != NOP)
 			REG_SET(reg, 0x1050);
 		reg += 4;
 	}
+	REG_SET(0x7124 + (CPU_LOGICAL_PORT << 2), 0x1050);
 
 	reg_bit_set(RTL837X_REG_HW_CONF, 0);
 
