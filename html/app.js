@@ -1034,6 +1034,28 @@ function t(k, v) {
     return s;
 }
 
+var PACKET_UNITS = {
+    zh: [[1000000000000n, "兆"], [100000000n, "亿"], [10000n, "万"]],
+    en: [[1000000000000n, " Tr"], [1000000000n, " Bi"], [1000000n, " Mi"], [1000n, " Th"]]
+};
+
+function formatPacketCount(value) {
+    var count = BigInt(value);
+    var magnitude = count < 0n ? -count : count;
+    for (var [scale, unit] of PACKET_UNITS[rtlLang]) {
+        if (magnitude < scale) continue;
+        var hundredths = (magnitude * 100n + scale / 2n) / scale;
+        return (count < 0n ? "-" : "") + (hundredths / 100n) + "." +
+            String(hundredths % 100n).padStart(2, "0") + unit;
+    }
+    return count.toString();
+}
+
+function setPacketCount(cell, value) {
+    cell.textContent = value == null ? "-" : formatPacketCount(value);
+    cell.title = value == null ? "" : BigInt(value).toString();
+}
+
 function i18nApply() {
     document.documentElement.lang = rtlLang === "zh" ? "zh-Hans" : "en";
     document.querySelectorAll("[data-i18n]").forEach(function(el) {
@@ -1837,10 +1859,9 @@ function portRows(p) {
     ];
     if (p.name) rows.push([t("c_name"), p.name]);
     rows.push([t("p_state"), !p.enabled ? t("p_disabled") : linkText(p, true)]);
-    rows.push([t("st_txg"), BigInt(p.txG) + " " + t("p_pkts")]);
-    rows.push([t("st_txb"), BigInt(p.txB) + " " + t("p_pkts")]);
-    rows.push([t("st_rxg"), BigInt(p.rxG) + " " + t("p_pkts")]);
-    rows.push([t("st_rxb"), BigInt(p.rxB) + " " + t("p_pkts")]);
+    [["st_txg", p.txG], ["st_txb", p.txB], ["st_rxg", p.rxG], ["st_rxb", p.rxB]].forEach(function([label, count]) {
+        rows.push([t(label), formatPacketCount(count) + " " + t("p_pkts"), BigInt(count).toString()]);
+    });
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
         rows.push(...sfpDiagnosticRows(p));
@@ -1853,7 +1874,9 @@ function portRows(p) {
 function detailTable(p) {
     var tb = h("table", { class: "t" });
     portRows(p).forEach(function(r) {
-        tb.appendChild(h("tr", null, [h("td", { class: "mut", text: r[0] }), h("td", { text: r[1] })]));
+        var value = h("td", { text: r[1] });
+        if (r[2]) value.title = r[2];
+        tb.appendChild(h("tr", null, [h("td", { class: "mut", text: r[0] }), value]));
     });
     return tb;
 }
@@ -2011,12 +2034,12 @@ function dashStatus() {
         r.cells[0].textContent = portLabel(p);
         r.cells[1].innerHTML = linkBadge(p);
         r.cells[2].textContent = rangeStr(dashVlans[p.port] || []);
-        r.cells[3].textContent = rt ? Math.round(rt.tx) : "-";
-        r.cells[4].textContent = BigInt(p.txG).toString();
-        r.cells[5].textContent = BigInt(p.txB).toString();
-        r.cells[6].textContent = rt ? Math.round(rt.rx) : "-";
-        r.cells[7].textContent = BigInt(p.rxG).toString();
-        r.cells[8].textContent = BigInt(p.rxB).toString();
+        setPacketCount(r.cells[3], rt ? Math.round(rt.tx) : null);
+        setPacketCount(r.cells[4], p.txG);
+        setPacketCount(r.cells[5], p.txB);
+        setPacketCount(r.cells[6], rt ? Math.round(rt.rx) : null);
+        setPacketCount(r.cells[7], p.rxG);
+        setPacketCount(r.cells[8], p.rxB);
     });
 }
 tabHooks.dash = {
@@ -2354,7 +2377,7 @@ function stpCnt(c) {
             }),
             age = parseInt(pt.c.slice(32, 36), 16);
         ["rx", "tx", "trx", "ttx"].forEach(function(k, i) {
-            $("sc" + k + p).textContent = v[i]
+            setPacketCount($("sc" + k + p), v[i]);
         });
         $("scage" + p).textContent = !v[0] ? "-" : (age === 0xffff ? ">" : "") + Math.floor(age / c.hz);
     });
@@ -2565,6 +2588,7 @@ var MIB = [
     "TX Good Counter PHY", 8, "", 0, "RX Good Counter PHY", 8, "", 0,
     "RX Error Counter PHY", 4, "TX Error Counter PHY", 4,
 ];
+var MIB_OCTETS = new Set(["Interface in Octets", "Interface out Octets", "Undersized Octets"]);
 /* counters.json returns 64-bit hex words; two 32-bit counters share one word */
 function decodeCounters(s) {
     var out = [];
@@ -2622,7 +2646,8 @@ function showCounters(port) {
                     text: r[0]
                 }), h("td", {
                     class: "num mono",
-                    text: r[1].toString()
+                    text: MIB_OCTETS.has(r[0]) ? r[1].toString() : formatPacketCount(r[1]),
+                    title: r[1].toString()
                 })]));
             });
             wrap.innerHTML = "";
@@ -3688,8 +3713,10 @@ function lagLoad() {
         s.ports.forEach(function(p) {
             if (p.lag === 255) return;
             var tr = tb.insertRow();
-            [p.p, p.lag + 1, p.a, p.pt, p.rs, parseInt(p.rx, 16), p.psys].forEach(function(v) {
-                tr.insertCell().textContent = v
+            [p.p, p.lag + 1, p.a, p.pt, p.rs, p.rx, p.psys].forEach(function(v, i) {
+                var cell = tr.insertCell();
+                if (i === 5) setPacketCount(cell, parseInt(v, 16));
+                else cell.textContent = v;
             });
         });
     });
@@ -5394,8 +5421,8 @@ function pingRefresh() {
         if (generation !== pingGeneration) return;
         pingActive = result.status === 1 || result.status === 2;
         $("ping-status").textContent = t(pingLabels[result.status]);
-        $("ping-sent").textContent = result.sent;
-        $("ping-received").textContent = result.received;
+        setPacketCount($("ping-sent"), result.sent);
+        setPacketCount($("ping-received"), result.received);
         var settled = result.received + result.lost;
         $("ping-loss").textContent = (settled ? Math.round(100 * result.lost / settled) : 0) + "%";
         ["min", "max", "avg"].forEach(function(key) {

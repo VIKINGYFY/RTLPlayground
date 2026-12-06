@@ -1278,10 +1278,10 @@ export function setupAcl() {
                 wide ? i + "–" + (i + 1) : String(i),
                 t(bytes ? "acl_bytes" : "acl_packets"),
                 wide ? "64" : "32",
-                value.toString(),
+                bytes ? value.toString() : formatPacketCount(value),
             ].forEach(function (v, j) {
                 row.appendChild(
-                    h("td", { class: j === 3 ? "num mono" : "", text: v })
+                    h("td", j === 3 ? { class: "num mono", text: v, title: value.toString() } : { text: v })
                 );
             });
             body.appendChild(row);
