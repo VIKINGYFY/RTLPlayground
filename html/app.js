@@ -2831,8 +2831,9 @@ function vlanFill() {
 }
 
 function buildVlanEdit() {
-    var tb = $("vedit").tBodies[0];
+    var table = $("vedit"), tb = table.tBodies[0];
     if (tb.rows.length || !S.n) return;
+    table.style.setProperty("--vlan-columns", S.n + 1);
     var hd = tb.insertRow();
     hd.insertCell().className = "mut";
     var rN = tb.insertRow();
