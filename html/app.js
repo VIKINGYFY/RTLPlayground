@@ -2043,6 +2043,7 @@ var SPEEDS = [
     ["10m full", "10M full"],
     ["10m half", "10M half"]
 ];
+var COPPER_10G_RATES = [SPEEDS[0], ["10g", "10G"], ["5g", "5G"], ...SPEEDS.slice(1)];
 var SFPRATES = [
     ["auto", "c_auto"],
     ["10g", "10G"],
@@ -2054,6 +2055,8 @@ var SFP_SPEEDS = ["auto", "100m", "1g", "2g5", null, "10g"];
 
 // Map adv strings to dropdown values for forced speed detection
 var SPEED_MAP = {
+    "10G": "10g",
+    "5G": "5g",
     "2.5G": "2g5",
     "1G": "1g",
     "100M-FD": "100m full",
@@ -2077,7 +2080,8 @@ function buildPorts() {
             id: "pspd" + i,
             onchange: function() { this.dataset.dirty = "1"; }
         });
-        (p.isSFP ? SFPRATES : SPEEDS).forEach(function(o) {
+        var rates = p.isSFP ? SFPRATES : (p.copper10G ? COPPER_10G_RATES : SPEEDS);
+        rates.forEach(function(o) {
             spd.appendChild(h("option", {
                 value: o[0],
                 text: speedLabel(o[1])
@@ -2141,7 +2145,8 @@ function portsStatus() {
         }
         var sel = $("pspd" + i),
             v = p.isSFP ? SFP_SPEEDS[p.sfp_speed] : (p.adv && p.adv.length === 1 ? SPEED_MAP[p.adv[0]] : "auto");
-        if (sel && v && !sel.dataset.dirty && document.activeElement !== sel) sel.value = v;
+        if (sel && v && !sel.dataset.dirty && document.activeElement !== sel &&
+            Array.from(sel.options).some(function(o) { return o.value === v; })) sel.value = v;
     });
     updateSfpPage();
 }
