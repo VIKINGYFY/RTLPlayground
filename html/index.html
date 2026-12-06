@@ -153,7 +153,7 @@ section.tab.act.grid2{display:grid}
   .sysinfo{grid-template-columns:1fr}
   .mirror-ports{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t{width:100%;min-width:var(--table-min-width,0);table-layout:fixed;border-collapse:collapse;font-size:13px}
 table.t th{
   text-align:left;font-weight:600;color:var(--fg2);font-size:12px;
   padding:6px 8px;
@@ -165,15 +165,24 @@ table.t tr{border-bottom:1px solid var(--bd)}
 table.t :is(th,td){overflow-wrap:anywhere}
 table.t tr.sel{background:var(--panel2); font-weight: bold;}
 table.t tr:hover{background:var(--sel)}
-table.with-actions tr>:last-child{width:1%;text-align:right;white-space:nowrap}
+table.with-actions tr>:last-child{width:var(--action-width,6rem);text-align:right;white-space:nowrap}
 table.with-actions:not(:has(tbody td:last-child>*)) tr>:last-child{display:none}
 table.with-actions .actions{display:inline-flex;flex-wrap:nowrap;gap:6px}
 .rate-field{display:flex;align-items:center;flex-wrap:wrap;gap:4px}
 .row-info{display:inline-grid;place-items:center;width:var(--control-height);height:var(--control-height);color:var(--fg2)}
 button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
 .num{font-variant-numeric:tabular-nums;text-align:right}
-#traffic td.num{white-space:nowrap}
+#traffic,#sctable{--table-min-width:42rem}
+#ptable{--table-min-width:54rem}
+#stpcfg{--table-min-width:64rem}
+#btable,#l2-static-table,#wol-hosts,#x_table{--table-min-width:52rem}
+#vtable,#l2table,#stpstat,#lacptbl{--table-min-width:38rem}
+#vtable,#l2-static-table,#wol-hosts{--action-width:10rem}
+#l2table{--action-width:5rem}
+#ptable th:is(:nth-child(3),:nth-child(6),:nth-child(7)){width:9rem}
+#isotbl{--table-min-width:30rem}
 #isotbl :is(th,td){text-align:center;white-space:nowrap}
+#isotbl th[scope=colgroup]{white-space:normal}
 .scrollx{max-width:100%;overflow-x:auto}
 :where(main,.scrollx,#strip,#navlist,#mbody,#sy-cout,textarea.cfg){scrollbar-width:thin;scrollbar-color:var(--fg2) transparent}
 :is(button.ctl,select.ctl,input.in,select.in){height:var(--control-height)}
@@ -186,9 +195,9 @@ input.in.sm{width:7em}
 #ptable,#btable{--field-width:7.5rem}
 #l2-static-table,#wol-hosts{--field-width:10rem}
 #sctable{--field-width:5.75rem}
-table.t .in{width:var(--field-width,7rem);min-width:var(--field-width,7rem)}
+table.t .in{width:var(--field-width,7rem);min-width:min(100%,var(--field-width,7rem))}
 table.t select.in{width:max-content}
-table[data-fit-selects] select.in{width:var(--select-width,var(--field-width));min-width:var(--select-width,var(--field-width))}
+table[data-fit-selects] select.in{width:var(--select-width,var(--field-width));min-width:min(100%,var(--select-width,var(--field-width)))}
 table[data-fit-selects][data-measuring-controls] select.in{width:max-content;min-width:var(--field-width);max-width:none}
 label.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0}
 label.row span.lb{width:8em;flex:none;color:var(--fg2);font-size:13px}
@@ -201,7 +210,7 @@ label.row>.lb+input.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
 .system-grid .match-control-width label.row>.lb+input.in{
   max-width:var(--control-max-width,min(100%,max(9rem,calc(100% - var(--row-label-width) - 10px))));
 }
-.match-control-width table.t select.in{width:var(--select-width,max-content);min-width:var(--select-width,7rem)}
+.match-control-width table.t select.in{width:var(--select-width,max-content);min-width:min(100%,var(--select-width,7rem))}
 .match-control-width[data-measuring-controls]{--control-max-width:none}
 .match-control-width[data-measuring-controls] :is(input.in,select.in){max-width:none;min-width:0}
 .match-control-width[data-measuring-controls] input.in{width:max(7em, calc(var(--input-content) + 18px))}
@@ -288,6 +297,7 @@ label.row>.lb+input.in{flex:1 0 12rem;min-width:0;max-width:min(100%,22rem)}
 #mfoot:empty{display:none}
 #ptip{position:fixed;display:none;z-index:35;pointer-events:none;max-width:calc(100vw - 16px);background:var(--panel);border:1px solid var(--bd);border-radius:6px;box-shadow:var(--shadow);padding:4px 8px}
 #ptip.show{display:block}
+#ptip table{table-layout:auto}
 #ptip::before{content:"";position:absolute;top:-6px;left:var(--ax,50%);width:9px;height:9px;background:var(--panel);border-top:1px solid var(--bd);border-left:1px solid var(--bd);transform:translateX(-50%) rotate(45deg)}
 #ptip table tr{border:0}
 #ptip td{padding:1px 0;font-size:11px}
@@ -331,7 +341,7 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
   #strip{order:3;flex-basis:100%}
 }
 #sfp-status:empty{display:none}
-.sfp-table{table-layout:fixed;min-width:calc(10rem * (1 + var(--sfp-slots,1)))}
+.sfp-table{--table-min-width:calc(10rem * (1 + var(--sfp-slots,1)))}
 .sfp-table tr>:first-child{position:sticky;left:0;z-index:1;background:var(--panel)}
 .sfp-table tr:hover>*{background:linear-gradient(var(--sel),var(--sel)),var(--panel)}
 #x_table .switch[hidden]{display:none}
@@ -339,7 +349,10 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
 .acl-line :is(label,span,select){max-width:100%}
 .acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .acl-picks label{display:inline-flex;gap:5px;align-items:center}
-.acl-expression{white-space:pre-wrap;overflow-wrap:anywhere;max-width:460px}
+#acl-rules{--table-min-width:50rem}
+#acl-rules th:is(:nth-child(4),:nth-child(5)){width:22%}
+#acl-rules th:last-child{width:9rem}
+.acl-expression{white-space:pre-wrap;overflow-wrap:anywhere}
 #acl-rules td:last-child button+button{margin-inline-start:6px}
 .acl-error{color:var(--bad);margin:8px 0;white-space:pre-wrap}
 #acl-gpio-form .row>.lb{width:min(12em,100%);white-space:nowrap}
