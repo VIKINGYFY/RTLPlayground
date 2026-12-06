@@ -290,6 +290,7 @@ SRCS += \
 SRCS += \
 	httpd/httpd.c \
 	httpd/page_impl.c \
+	httpd/page_maintenance.c \
 	httpd/page_acl.c \
 	httpd/html_out.c \
 	httpd/sessions.c \
@@ -301,6 +302,10 @@ SRCS += \
 	uip/uip-fw.c \
 	uip/uip-neighbor.c \
 	uip/uip-split.c
+
+ifneq ($(HEALTH),)
+SRCS += health.c
+endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)

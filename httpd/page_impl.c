@@ -24,7 +24,6 @@
 #include "dhcp.h"
 #include "rtl837x_dhcp_snoop.h"
 #include "ping.h"
-#include "rtl837x_cabletest.h"
 #include "rtl837x_dot1x.h"
 #include "snmp.h"
 
@@ -42,18 +41,11 @@ extern __xdata uint16_t slen;
 extern __xdata uint16_t management_vlan;
 extern __xdata uint16_t session_timeout;
 extern __xdata struct dhcp_state dhcp_state;
-extern __xdata uint16_t cont_len;
-extern __xdata uint32_t cont_addr;
 extern __code const uint8_t * __code const hex;
 extern __xdata uip_ipaddr_t uip_hostaddr, uip_draddr, uip_netmask;
 
 extern __xdata uint8_t sfr_data[4];
 extern __xdata uint8_t vlan_names[VLAN_NAMES_SIZE];
-
-extern __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
-extern __xdata uint16_t cmd_history_ptr;
-
-extern __xdata struct flash_region_t flash_region;
 
 extern __xdata uint16_t lldp_logical_port_status;
 extern __xdata bool lldp_enabled;
@@ -78,21 +70,6 @@ void json_char_to_html(uint8_t c)
 	if (c < 0x20 || c > 0x7e || c == '"' || c == '\\')
 		c = '.';
 	outbuf[slen++] = c;
-}
-
-void itoa16_html(uint16_t v) /* up to five digits (65535) */
-{
-	uint8_t print_zeros = 0;
-	uint8_t d;
-	d = v / 10000;
-	if (d) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 1000) % 10;
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 100) % 10;
-	if (d || print_zeros) { char_to_html('0' + d); print_zeros = 1; }
-	d = (v / 10) % 10;
-	if (d || print_zeros) char_to_html('0' + d);
-	char_to_html('0' + (v % 10));
 }
 
 static void hex32_to_html(uint32_t value)
@@ -484,48 +461,6 @@ void send_ping(void) __reentrant
 	itoa16_html(ping_result.received ?
 		(ping_result.total_ms + ping_result.received / 2) / ping_result.received : 0);
 	char_to_html('}');
-}
-
-void send_cabletest(void)
-{
-	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
-	str_code_to_html("{\"state\":\"");
-	if (ct_state)
-		str_code_to_html("running");
-	else if (!ct_have)
-		str_code_to_html("idle");
-	else if (ct_valid)
-		str_code_to_html("done");
-	else
-		str_code_to_html("timeout");
-	str_code_to_html("\",\"port\":");
-	itoa_html(ct_state || ct_have ? machine.log_to_phys_port[ct_port] : 0);
-	str_code_to_html(",\"supported\":[");
-	__bit first = true;
-	for (uint8_t port = MACHINE_MIN_PORT; port <= MACHINE_MAX_PORT; port++) {
-		if (!cabletest_supported(port))
-			continue;
-		if (!first)
-			char_to_html(',');
-		first = false;
-		itoa_html(machine.log_to_phys_port[port]);
-	}
-	str_code_to_html("],\"pairs\":[");
-	if (!ct_state && ct_have && ct_valid) {
-		for (uint8_t pair = 0; pair < 4; pair++) {
-			if (pair)
-				char_to_html(',');
-			str_code_to_html("{\"status\":");
-			itoa_html(ct_result[pair]);
-			str_code_to_html(",\"distance_dm\":");
-			if (ct_result[pair] >= CABLE_RESULT_OPEN && ct_result[pair] <= CABLE_RESULT_MISMATCH)
-				itoa16_html(ct_len[pair]);
-			else
-				str_code_to_html("null");
-			char_to_html('}');
-		}
-	}
-	str_code_to_html("]}");
 }
 
 void send_dhcp_bindings(void)
@@ -1304,65 +1239,6 @@ void send_traffic(bool include_errors)
 	}
 	char_to_html(']');
 }
-
-void send_config(void)
-{
-	static __xdata uint8_t tail[128];
-	__xdata uint8_t * __xdata dst;
-	__xdata uint16_t offset = 0, chunk, i, capacity;
-
-	slen = strtox(outbuf, HTTP_RESPONSE_TXT);
-	capacity = TCP_OUTBUF_SIZE - slen;
-
-	/* Read the first response bytes directly into outbuf. Scan the remainder
-	 * into scratch space so HTTP continuation ends at the stored NUL. */
-	while (offset < CONFIG_LEN) {
-		chunk = CONFIG_LEN - offset;
-		if (chunk > sizeof(tail))
-			chunk = sizeof(tail);
-		if (offset < capacity) {
-			dst = outbuf + slen + offset;
-			if (chunk > capacity - offset)
-				chunk = capacity - offset;
-		} else {
-			dst = tail;
-		}
-		flash_region.addr = CONFIG_START + offset;
-		flash_region.len = chunk;
-		flash_read_bulk(dst);
-
-		for (i = 0; i < chunk && dst[i]; i++)
-			;
-		offset += i;
-		if (i < chunk)
-			break;
-	}
-
-	if (offset > capacity) {
-		cont_len = offset - capacity;
-		cont_addr = CONFIG_START + capacity;
-		offset = capacity;
-	}
-	slen += offset;
-}
-
-void send_cmd_log(void)
-{
-	dbg_string("send_cmd_log called\n");
-	slen = strtox(outbuf, HTTP_RESPONSE_TXT);
-	__xdata uint16_t p = (cmd_history_ptr + 1) & CMD_HISTORY_MASK;
-	__xdata uint8_t found_begin = 0;
-	dbg_string("History ptr: ");
-	dbg_short(cmd_history_ptr); dbg_char('\n');
-	while (p != cmd_history_ptr && slen < TCP_OUTBUF_SIZE) {
-		if (!cmd_history[p] || cmd_history[p] == '\n')
-			found_begin = 1;
-		if (found_begin && cmd_history[p])
-			outbuf[slen++] = cmd_history[p];
-		p = (p + 1) & CMD_HISTORY_MASK;
-	}
-}
-
 
 void send_vlanlist(void)
 {
