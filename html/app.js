@@ -24,19 +24,19 @@ var LANG = {
         sy_ip2_error: "Enter a unicast IPv4 address and a valid netmask for secondary management.",
         feature_load_error: "Could not load this page. Select the page again to retry.",
         nav_dash: "Overview",
-        nav_ports: "Ports",
+        nav_ports: "Port configuration",
         nav_stp: "Spanning tree",
         nav_vlan: "VLANs",
-        nav_l2: "IP/MAC table",
+        nav_l2: "IP/MAC",
         nav_mirror: "Mirroring",
         nav_isolate: "Port isolation",
         nav_lag: "LAG",
-        nav_bw: "Bandwidth limits",
+        nav_bw: "Bandwidth control",
         nav_menu_open: "Open menu",
         nav_menu_close: "Close menu",
         nav_system: "System",
         nav_tools: "Tools",
-        nav_dhcp: "DHCP Services",
+        nav_dhcp: "DHCP",
         "nav_dhcp-server": "DHCP Server",
         dhcpd_first: "Start address",
         dhcpd_last: "End address",
@@ -91,16 +91,14 @@ var LANG = {
         ping_unreachable: "Target or gateway unreachable",
         ping_invalid: "Enter a valid target address",
         ping_read_failed: "Could not read Ping results",
-        wol_title: "Wake-on-LAN",
-        wol_intro: "Send a magic packet to a MAC address. Without a VLAN the management VLAN is used; VLAN 0 sends the packet untagged.",
         wol_mac: "MAC address",
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (optional)",
         wol_vlan_p: "Auto",
-        wol_send: "Send magic packet",
         wol_schedule: "Scheduled wake-up",
         wol_schedule_note: "Uses the switch’s local time after clock synchronization. Leave the time blank for manual wake-up only.",
-        wol_daily: "Daily time",
+        wol_daily: "Daily wake-up",
+        wol_actions: "Other actions",
         wol_add: "Add host",
         wol_wake: "Wake",
         wol_name_err: "Enter a host name of up to 31 UTF-8 bytes",
@@ -312,7 +310,6 @@ var LANG = {
         v_vid_dup: "VLAN ID already exists",
         v_mgmt_d: "Management moves to the selected VLAN. Use the serial console if you lose access.",
         v_mgmt_tt: "Move management to another VLAN before deleting this one.",
-        l2_title: "IP/MAC table",
         l2_static_title: "Static MAC table",
         l2_static_name: "Hostname (optional)",
         l2_static_add: "Add entry",
@@ -329,7 +326,6 @@ var LANG = {
         l2_learned: "learned",
         l2_loading: "loading...",
         l2_failed: "load failed",
-        l2_entries: "entries",
         l2_del_t: "Delete entry",
         l2_flush_q: "Clear all learned MAC entries?",
         m_title: "Port mirroring",
@@ -534,19 +530,19 @@ var LANG = {
         sy_ip2_error: "请输入第二管理地址及有效的子网掩码。",
         feature_load_error: "页面加载失败，请重新选择该页面。",
         nav_dash: "首页",
-        nav_ports: "端口",
+        nav_ports: "端口配置",
         nav_stp: "生成树",
         nav_vlan: "VLAN",
-        nav_l2: "IP/MAC 地址表",
+        nav_l2: "IP/MAC",
         nav_mirror: "端口镜像",
         nav_isolate: "端口隔离",
         nav_lag: "LAG",
-        nav_bw: "带宽限制",
+        nav_bw: "带宽控制",
         nav_menu_open: "打开导航菜单",
         nav_menu_close: "关闭导航菜单",
         nav_system: "系统",
         nav_tools: "工具",
-        nav_dhcp: "DHCP 服务",
+        nav_dhcp: "DHCP",
         "nav_dhcp-server": "DHCP 服务器",
         dhcpd_first: "起始地址",
         dhcpd_last: "结束地址",
@@ -601,16 +597,14 @@ var LANG = {
         ping_unreachable: "目标或网关不可达",
         ping_invalid: "请输入有效的目标地址",
         ping_read_failed: "无法读取 Ping 结果",
-        wol_title: "网络唤醒",
-        wol_intro: "向 MAC 地址发送魔术包。省略 VLAN 时使用管理 VLAN；VLAN 0 表示不带标签发送。",
         wol_mac: "MAC 地址",
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (可选)",
         wol_vlan_p: "自动",
-        wol_send: "发送魔术包",
         wol_schedule: "定时唤醒",
         wol_schedule_note: "交换机校时后，按本地时间执行。留空时仅手动唤醒。",
-        wol_daily: "每日时间",
+        wol_daily: "每日唤醒",
+        wol_actions: "其他操作",
         wol_add: "添加主机",
         wol_wake: "唤醒",
         wol_name_err: "请输入主机名称（UTF-8 最多 31 字节）",
@@ -822,7 +816,6 @@ var LANG = {
         v_mgmt_q: "将 VLAN {n} 设为管理 VLAN?",
         v_mgmt_d: "管理接口将切换到所选 VLAN。若失去连接，请通过串口控制台恢复。",
         v_mgmt_tt: "删除前，先将管理接口移到其他 VLAN。",
-        l2_title: "IP/MAC 地址表",
         l2_static_title: "静态 MAC 地址表",
         l2_static_name: "主机名（可选）",
         l2_static_add: "添加条目",
@@ -839,7 +832,6 @@ var LANG = {
         l2_learned: "动态学习",
         l2_loading: "加载中...",
         l2_failed: "加载失败",
-        l2_entries: "条",
         l2_del_t: "删除条目",
         l2_flush_q: "清除全部学习到的 MAC 条目？",
         m_title: "端口镜像",
@@ -1464,20 +1456,12 @@ var TABS = [{
         icon: "M3 13h4v8H3zM10 8h4v13h-4zM17 3h4v18h-4z"
     },
     {
-        id: "ports",
-        icon: "M2 7h20v10H2zM6 11v2M10 11v2M14 11v2M18 11v2"
-    },
-    {
         id: "stp",
         icon: "M12 3v5M12 8L5 13v8M12 8l7 5v8M2 21h20"
     },
     {
-        id: "vlan",
-        icon: "M12 3v6M12 9l-7 5M12 9l7 5M5 14v5M19 14v5M3 21h4M17 21h4"
-    },
-    {
-        id: "l2",
-        icon: "M4 5h16M4 12h16M4 19h10"
+        id: "ports",
+        icon: "M2 7h20v10H2zM6 11v2M10 11v2M14 11v2M18 11v2"
     },
     {
         id: "mirror",
@@ -1488,6 +1472,18 @@ var TABS = [{
         icon: "M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM4 14h6v6H4z"
     },
     {
+        id: "vlan",
+        icon: "M12 3v6M12 9l-7 5M12 9l7 5M5 14v5M19 14v5M3 21h4M17 21h4"
+    },
+    {
+        id: "l2",
+        icon: "M4 5h16M4 12h16M4 19h10"
+    },
+    {
+        id: "dhcp",
+        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2"
+    },
+    {
         id: "lag",
         icon: "M7 8a4 4 0 100 8h3M17 8a4 4 0 110 8h-3M9 12h6"
     },
@@ -1496,20 +1492,16 @@ var TABS = [{
         icon: "M11 12a1 1 0 002 0 1 1 0 00-2 0M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"
     },
     {
-        id: "acl",
-        icon: "M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-4"
-    },
-    {
         id: "bw",
         icon: "M4 18a8 8 0 0116 0M12 18l4-6"
     },
     {
-        id: "multicast",
-        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z"
+        id: "acl",
+        icon: "M12 2l8 4v6c0 5-4 8-8 10-4-2-8-5-8-10V6zM9 12l2 2 4-4"
     },
     {
-        id: "dhcp",
-        icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2"
+        id: "multicast",
+        icon: "M12 3v7m0 0L5 16m7-6 7 6M3 16h4v4H3zM17 16h4v4h-4z"
     },
     {
         id: "tools",
@@ -3359,7 +3351,7 @@ function l2Render() {
                 onclick: function() { l2Promote(e); }
             }));
     });
-    $("l2count").textContent = shown + " / " + rows.length + " " + t("l2_entries");
+    $("l2count").textContent = shown + "/" + rows.length;
 }
 $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
     th.addEventListener("click", function() {
@@ -5314,18 +5306,6 @@ function wolSend(macInput, vlanInput) {
     });
 }
 
-function wolSendManual() {
-    wolSend($("wolmac"), $("wolvlan"));
-}
-
-$("wolsend").addEventListener("click", wolSendManual);
-$("wolmac").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") wolSendManual();
-});
-$("wolvlan").addEventListener("keydown", function(e) {
-    if (e.key === "Enter") wolSendManual();
-});
-
 var wolRows = $("wol-hosts").tBodies[0];
 var wolHostLimit = 8;
 var wolHostsLoaded = false;
@@ -5336,7 +5316,7 @@ function wolAddRow(slot, host) {
     row.dataset.slot = slot;
     var name = h("input", {class: "in", maxlength: "31", "aria-label": t("c_name")});
     var mac = h("input", {class: "in mono", maxlength: "17", spellcheck: "false",
-        placeholder: "aa:bb:cc:dd:ee:ff", "aria-label": t("wol_mac")});
+        placeholder: t("wol_mac_p"), "aria-label": t("wol_mac")});
     var time = h("input", {class: "in", type: "time", "aria-label": t("wol_daily")});
     var vlan = h("input", {class: "in sm", type: "number", min: "0", max: "4094",
         placeholder: t("wol_vlan_p"), "aria-label": t("wol_vlan")});
@@ -5347,13 +5327,15 @@ function wolAddRow(slot, host) {
         time.value = host.time;
         vlan.value = host.vlan;
     }
-    [name, mac, time, vlan].forEach(function(input) {
+    [name, mac, vlan, time].forEach(function(input) {
         row.insertCell().appendChild(input);
     });
     var apply = h("button", {class: "ctl", text: t("c_apply")});
     var remove = h("button", {class: "ctl", text: t("c_delete")});
     var wake = h("button", {class: "ctl pri", text: t("wol_wake")});
-    row.insertCell().appendChild(h("span", {class: "actions"}, [apply, remove, wake]));
+    var actions = row.insertCell();
+    actions.className = "row-actions";
+    actions.appendChild(h("span", {class: "actions"}, [apply, remove, wake]));
     function change(cmd, done) {
         apply.disabled = remove.disabled = true;
         postCmd(cmd).then(done).catch(function(error) {
