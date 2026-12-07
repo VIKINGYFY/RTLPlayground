@@ -1064,8 +1064,7 @@ export function setupAcl() {
             ].forEach(function (v) {
                 row.appendChild(h("td", { class: "acl-expression", text: v }));
             });
-            row.appendChild(
-                h("td", null, [
+            var controls = h("span", { class: "actions" }, [
                     h("button", {
                         class: "ctl",
                         text: t("c_load"),
@@ -1090,8 +1089,8 @@ export function setupAcl() {
                             );
                         },
                     }),
-                ])
-            );
+            ]);
+            row.appendChild(h("td", { class: "row-actions" }, [controls]));
             body.appendChild(row);
         });
     }
@@ -1281,7 +1280,7 @@ export function setupAcl() {
                 bytes ? value.toString() : formatPacketCount(value),
             ].forEach(function (v, j) {
                 row.appendChild(
-                    h("td", j === 3 ? { class: "num mono", text: v, title: value.toString() } : { text: v })
+                    h("td", j === 3 ? { class: "mono", text: v, title: value.toString() } : { text: v })
                 );
             });
             body.appendChild(row);

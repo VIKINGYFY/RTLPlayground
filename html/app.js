@@ -126,6 +126,8 @@ var LANG = {
         th_dark: "Dark",
         c_port: "Port",
         c_name: "Name",
+        c_field: "Field",
+        c_controls: "Controls",
         c_link: "Link",
         c_apply: "Apply",
         c_cancel: "Cancel",
@@ -634,6 +636,8 @@ var LANG = {
         th_dark: "深色",
         c_port: "端口",
         c_name: "名称",
+        c_field: "项目",
+        c_controls: "操作",
         c_link: "链路",
         c_apply: "应用",
         c_cancel: "取消",
@@ -1873,10 +1877,15 @@ function portRows(p) {
 
 function detailTable(p) {
     var tb = h("table", { class: "t" });
-    portRows(p).forEach(function(r) {
-        var value = h("td", { text: r[1] });
-        if (r[2]) value.title = r[2];
-        tb.appendChild(h("tr", null, [h("td", { class: "mut", text: r[0] }), value]));
+    tb.createTHead().appendChild(h("tr", null, [
+        h("th", {scope: "col", text: t("c_field")}),
+        h("th", {scope: "col", text: t("st_value")})
+    ]));
+    var body = tb.createTBody();
+    portRows(p).forEach(function([label, text, count]) {
+        var value = h("td", {text: text});
+        if (count !== undefined) value.title = count;
+        body.appendChild(h("tr", null, [h("td", {class: "mut", text: label}), value]));
     });
     return tb;
 }
@@ -2349,7 +2358,9 @@ function stpBuild(ports) {
         var cr = ct.insertRow();
         cr.insertCell().textContent = stpName(pt);
         ["rx", "tx", "trx", "ttx", "age"].forEach(function(k) {
-            cr.insertCell().id = "sc" + k + p
+            var cell = cr.insertCell();
+            cell.id = "sc" + k + p;
+            if (k !== "age") cell.className = "num";
         });
     });
 }
@@ -2634,19 +2645,22 @@ function showCounters(port) {
             var tb = h("table", {
                 class: "t"
             });
-            tb.appendChild(h("tr", null, [h("th", {
+            tb.createTHead().appendChild(h("tr", null, [h("th", {
+                scope: "col",
                 text: t("st_counter")
             }), h("th", {
-                class: "num",
+                scope: "col",
                 text: t("st_value")
             })]));
+            var rowsBody = tb.createTBody();
             rows.forEach(function(r) {
                 if (nz.checked && r[1] === 0n) return;
-                tb.appendChild(h("tr", null, [h("td", {
+                var octets = MIB_OCTETS.has(r[0]);
+                rowsBody.appendChild(h("tr", null, [h("td", {
                     text: r[0]
                 }), h("td", {
-                    class: "num mono",
-                    text: MIB_OCTETS.has(r[0]) ? r[1].toString() : formatPacketCount(r[1]),
+                    class: "mono",
+                    text: octets ? r[1].toString() : formatPacketCount(r[1]),
                     title: r[1].toString()
                 })]));
             });
@@ -2834,8 +2848,8 @@ function buildVlanEdit() {
     var table = $("vedit"), tb = table.tBodies[0];
     if (tb.rows.length || !S.n) return;
     table.style.setProperty("--vlan-columns", S.n + 1);
-    var hd = tb.insertRow();
-    hd.insertCell().className = "mut";
+    var hd = table.createTHead().insertRow();
+    hd.appendChild(h("th", {scope: "col", text: t("c_field")}));
     var rN = tb.insertRow();
     rN.insertCell().textContent = t("c_name");
     var rM = tb.insertRow();
@@ -2843,7 +2857,7 @@ function buildVlanEdit() {
     var rP = tb.insertRow();
     rP.insertCell().textContent = t("v_pvid");
     for (var p = 1; p <= S.n; p++)(function(p) {
-        hd.insertCell().innerHTML = '<b>' + p + '</b>';
+        hd.appendChild(h("th", {scope: "col", text: p}));
         var seg = h("span", {
             class: "seg",
             id: "vm" + p
@@ -3515,6 +3529,7 @@ function buildIso() {
     var tb = $("isotbl");
     if (tb.tBodies[0].rows.length) return;
     var destinations = S.n + 1;
+    tb.style.setProperty("--isolation-columns", destinations + 1);
     tb.insertBefore(h("colgroup"), tb.tHead);
     tb.insertBefore(h("colgroup", { span: destinations }), tb.tHead);
     var h1 = tb.tHead.insertRow(),
@@ -3716,7 +3731,10 @@ function lagLoad() {
             var tr = tb.insertRow();
             [p.p, p.lag + 1, p.a, p.pt, p.rs, p.rx, p.psys].forEach(function(v, i) {
                 var cell = tr.insertCell();
-                if (i === 5) setPacketCount(cell, parseInt(v, 16));
+                if (i === 5) {
+                    cell.className = "num";
+                    setPacketCount(cell, parseInt(v, 16));
+                }
                 else cell.textContent = v;
             });
         });
