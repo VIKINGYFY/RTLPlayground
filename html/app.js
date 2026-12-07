@@ -2360,7 +2360,7 @@ function stpBuild(ports) {
         ["rx", "tx", "trx", "ttx", "age"].forEach(function(k) {
             var cell = cr.insertCell();
             cell.id = "sc" + k + p;
-            if (k !== "age") cell.className = "num";
+            cell.className = "num";
         });
     });
 }
@@ -3796,7 +3796,6 @@ function lldpLoad() {
         byPort(s.portStatus).forEach(function(p) {
             var tr = tb.insertRow();
             tr.insertCell().textContent = p.port;
-            tr.insertCell().textContent = p.name;
             var sw = h("label", {
                 class: "switch"
             }, [
@@ -3810,6 +3809,7 @@ function lldpLoad() {
             ]);
             sw.firstChild.checked = p.permitted;
             tr.insertCell().appendChild(sw);
+            tr.insertCell().textContent = p.name;
         });
     });
 }
@@ -3839,7 +3839,7 @@ function eeeLoad() {
                 tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
                 for (var c = 0; c < 4; c++) tr.insertCell().textContent = "-";
                 if (p.isSFP) return;
-                tr.cells[4].replaceChildren(h("label", {class: "switch"}, [
+                tr.cells[1].replaceChildren(h("label", {class: "switch"}, [
                     h("input", {type: "checkbox", onchange: function() {
                         var el = this;
                         el.disabled = true;
@@ -3854,10 +3854,10 @@ function eeeLoad() {
         s.forEach(function(p, i) {
             if (p.isSFP) return;
             var cells = tb.rows[i].cells,
-                toggle = cells[4].querySelector("input");
-            cells[1].textContent = p.advertised.join(", ");
-            cells[2].textContent = p.linkPartner.join(", ");
-            cells[3].innerHTML = p.active ? badge(t("e_active"), "ok") : badge(t("e_idle"));
+                toggle = cells[1].querySelector("input");
+            cells[2].textContent = p.advertised.join(", ");
+            cells[3].textContent = p.linkPartner.join(", ");
+            cells[4].innerHTML = p.active ? badge(t("e_active"), "ok") : badge(t("e_idle"));
             if (!toggle.disabled) toggle.checked = p.advertised.length > 0;
         });
     });

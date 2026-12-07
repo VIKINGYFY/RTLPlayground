@@ -175,7 +175,9 @@ table.t .num{font-variant-numeric:tabular-nums;text-align:right}
 #l2table{--table-min-width:52rem}
 #l2-static-table,#wol-hosts{--table-min-width:62.5rem}
 #vtable,#stpstat,#lacptbl{--table-min-width:38rem}
+#lacptbl tr>:last-child{text-align:right}
 #vedit{--table-min-width:calc(var(--vlan-columns,1) * 6.25rem)}
+#vedit :is(th,td){text-align:center}
 #isotbl{--table-min-width:calc(var(--isolation-columns,1) * 2.75rem)}
 #isotbl :is(th,td){white-space:nowrap}
 #isotbl th[scope=colgroup]{white-space:normal}
@@ -436,7 +438,7 @@ applyTheme();
       </div>
       <div class="card" id="eee-panel"><h2 data-i18n="e_title">Energy Efficient Ethernet</h2>
         <div class="scrollx"><table class="t" id="etable">
-          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="e_adv">Advertised</th><th data-i18n="e_lp">Link partner</th><th data-i18n="e_active">Active</th><th data-i18n="e_enable">Enable</th></tr></thead>
+          <thead><tr><th data-i18n="c_port">Port</th><th data-i18n="e_enable">Enable</th><th data-i18n="e_adv">Advertised</th><th data-i18n="e_lp">Link partner</th><th data-i18n="e_active">Active</th></tr></thead>
           <tbody></tbody></table></div>
         <p class="small mut" style="margin-top:8px" data-i18n="e_note">Advertised and link-partner flags per speed: 100M, 1G, 2.5G. SFP ports do not support EEE.</p>
       </div>
@@ -482,7 +484,7 @@ applyTheme();
       </div>
       <div class="card"><details id="stpcntd"><summary><h2 style="display:inline" data-i18n="stp_cnt">Counters</h2></summary>
         <div class="scrollx"><table class="t" id="stpcnt">
-          <thead><tr><th data-i18n="c_port">Port</th><th class="num" data-i18n="stp_crx">BPDUs received</th><th class="num" data-i18n="stp_ctx">BPDUs sent</th><th class="num" data-i18n="stp_ctrx">TC received</th><th class="num" data-i18n="stp_cttx">TC sent</th><th data-i18n="stp_cage">Last BPDU [s]</th></tr></thead>
+          <thead><tr><th data-i18n="c_port">Port</th><th class="num" data-i18n="stp_crx">BPDUs received</th><th class="num" data-i18n="stp_ctx">BPDUs sent</th><th class="num" data-i18n="stp_ctrx">TC received</th><th class="num" data-i18n="stp_cttx">TC sent</th><th class="num" data-i18n="stp_cage">Last BPDU [s]</th></tr></thead>
           <tbody></tbody></table></div></details>
       </div>
     </section>
@@ -560,7 +562,7 @@ applyTheme();
           <span class="switch"><input type="checkbox" id="lldp_en"><i></i></span>
         </label>
         <div class="scrollx"><table class="t" id="lldp_table">
-          <thead><tr><th data-i18n="c_port">Port Number</th><th data-i18n="lldp_portname">Name</th><th data-i18n="lldp_enable">Send Frames</th></tr></thead>
+          <thead><tr><th data-i18n="c_port">Port Number</th><th data-i18n="lldp_enable">Send Frames</th><th data-i18n="lldp_portname">Name</th></tr></thead>
           <tbody></tbody></table></div>
       </div>
     </section>
