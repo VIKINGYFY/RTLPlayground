@@ -1881,9 +1881,12 @@ void main(void)
 
 	leds_control_init();
 #ifdef POE_RTL8238B
-	poe_bringup();
+	poe_startup_ports = (1u << POE_PORT_COUNT) - 1;
 #endif
 	execute_config();
+#ifdef POE_RTL8238B
+	poe_bringup();
+#endif
 	if (ntp_state.enabled && !ntp_state.conn)
 		ntp_start();
 	// After the config so the entry lands in the final management VLAN

@@ -15,6 +15,7 @@ The following endpoints are supported:
  * /lldp.json
  * /mirror.json
  * /ports.json
+ * /poe.json (RTL8238B builds)
  * /stp.json
  * /stpcnt.json
  * /storm.json
@@ -322,6 +323,13 @@ Object representing static and LACP lags
 | `enabled` | Is port enabled/disabled in the firmware
 | `adv` | List of advertised link modes
 | `mtu` | Maximum Transmission Unit
+
+## poe
+
+Builds that advertise `poe: true` in `/information.json` provide PoE state
+for ports 1–8. Each entry includes `port`. A successful controller read adds
+`admin` (enabled), `on` (supplying power), `class` (255 if unknown),
+`v` (volts) and `ma` (milliamps).
 
 ## stp
 ```json

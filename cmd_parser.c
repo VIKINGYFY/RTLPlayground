@@ -2434,7 +2434,13 @@ void cmd_parser(void) __banked
 			    atoi_results_u8 <= POE_PORT_COUNT &&
 			    (cmd_buffer[cmd_words_b[2] + 1] == 0 || cmd_buffer[cmd_words_b[2] + 1] == ' ') &&
 			    (cmd_compare(3, "on") || cmd_compare(3, "off"))) {
-				if (!poe_set_port(atoi_results_u8 - 1, cmd_compare(3, "on")))
+				if (!save_cmd) {
+					uint8_t mask = 1u << (atoi_results_u8 - 1);
+					if (cmd_compare(3, "on"))
+						poe_startup_ports |= mask;
+					else
+						poe_startup_ports &= ~mask;
+				} else if (!poe_set_port(atoi_results_u8 - 1, cmd_compare(3, "on")))
 					cmd_error("PoE port change could not be confirmed\n");
 			} else
 				cmd_error("poe port <1-8> <on|off>\n");

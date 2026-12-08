@@ -25,6 +25,7 @@ extern __xdata uint8_t sfr_data[4];
 extern __xdata struct flash_region_t flash_region;
 
 __xdata struct poe_port_status poe_status;
+__xdata uint8_t poe_startup_ports;
 static __xdata bool poe_ready;
 static __xdata uint8_t poe_addr, poe_reg, poe_len;
 static __xdata uint8_t poe_data[4];
@@ -120,8 +121,7 @@ static void bb_stop(void)
 	bb_sda(1);		// SDA rises while SCL high = STOP
 }
 
-/* Clock out bbs.out MSB-first, then one ACK clock (sampling SDA into bbs.ack).
- * Parameterless (globals) to keep the 8051 overlay segment from overflowing. */
+/* Clock out a byte MSB-first, then sample SDA during the ACK clock. */
 static bool bb_write_byte(uint8_t value)
 {
 	bbs.out = value;
@@ -403,7 +403,7 @@ void poe_bringup(void) __banked
 
 	delay(100);
 	for (port = 0; port < POE_PORT_COUNT; port++) {
-		if (!poe_apply_mode(port, true)) {
+		if (!poe_apply_mode(port, (poe_startup_ports >> port) & 1)) {
 			do {
 				poe_apply_mode(port, false);
 			} while (port--);

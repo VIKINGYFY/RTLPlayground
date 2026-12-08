@@ -15,6 +15,7 @@ struct poe_port_status {
 };
 
 extern __xdata struct poe_port_status poe_status;
+extern __xdata uint8_t poe_startup_ports;
 
 void poe_bringup(void) __banked;
 bool poe_set_port(uint8_t port, __xdata bool enabled) __banked;

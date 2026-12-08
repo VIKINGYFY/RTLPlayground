@@ -19,6 +19,7 @@ Only builds with `PSE_IMAGE` initialize the controller and expose PoE controls.
 The **Ports** page shows the enabled state and estimated power while the
 port is supplying a device. The console commands are `poe port <1-8> on`
 and `poe port <1-8> off`. Save to Flash to retain port settings after reboot.
-The controller starts with automatic detection, then applies saved overrides.
+At startup, automatic detection is enabled only on ports permitted by the
+saved configuration. Ports without a saved override default to enabled.
 
 [Upstream driver and hardware report](https://github.com/RTLPlayground/firmware/pull/265)
