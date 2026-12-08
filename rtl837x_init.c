@@ -146,7 +146,7 @@ void rtl837x_init(void) __banked
 						sds_pcs_config(sds, SDS_10G_USXGMII, true);
 						break;
 					case RTL8221B:
-						phy_config(mac);	// PHY configuration: External 8221B?
+						phy_config_8221b(sds);
 						// Allways start with SGMII.
 						// Link-change will switch over to SDS_2G5_SGMII when 2.5G-link is needed.
 						sds_pcs_config(sds, SDS_SGMII, true);

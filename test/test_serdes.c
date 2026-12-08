@@ -12,16 +12,11 @@
 #include "phy.h"
 #include "sfp.h"
 #include "timer.h"
-#define FRIENDLY_NAME "HOSTTEST"
-#include "machine/machine_defs.h"
+#include "machine.h"
 #include "hw_mock.h"
 #include "support.h"
 
 extern unsigned int alarm(unsigned int);
-
-#ifndef RTLP_TEST_PATCH_B
-#define RTLP_TEST_PATCH_B 1
-#endif
 
 int tests_run, tests_failed;
 volatile uint32_t ticks;
@@ -33,19 +28,8 @@ const uint16_t bit_mask[16] = {
 struct machine_runtime machine_detected;
 struct timer rtl8224_release;
 
-const struct machine machine = {
-	.machine_name = FRIENDLY_NAME,
-	.log_to_phys_port = {NOP, NOP, NOP, 5, 1, 2, 3, 4, 6},
-	.sds_settings[0] = EPHY_RTL8221B(1, GPIO_NA),
-	.sds_settings[1].usage = SDS_SFP,
-	.sds_settings[1].sds_settings_t.sfp = {
-		.pin_detect = GPIO_EXP(2), .pin_los = GPIO_NA,
-		.pin_tx_disable = GPIO_EXP(1),
-		.i2c = I2CBUS(GPIO47_I2C_SDA0, GPIO46_I2C_SCL0),
-		.tx_disable_until_ready = true,
-	},
-	.sds_an_patch_b = RTLP_TEST_PATCH_B,
-};
+extern const struct machine machine;
+static const struct sfp_port *const sfp_pins = &machine.sds_settings[1].sds_settings_t.sfp;
 
 enum op_kind { OP_PHY_WR, OP_PHY_MOD, OP_SDS_WR, OP_SDS_MOD, OP_GPIO_OUT };
 struct hw_op {
@@ -58,6 +42,7 @@ static struct hw_op ops[MAX_OPS];
 static int op_n;
 static uint16_t sds_regs[2][64][32];
 static bool pin_state[128];
+static bool remove_during_setup;
 static char log_buf[1024];
 static size_t log_len;
 
@@ -81,6 +66,7 @@ static void reset_env(void)
 	machine_detected.isN = 0;
 	sfp_pins_last = 0x11;
 	sfp_speed[0] = sfp_speed[1] = 0;
+	remove_during_setup = false;
 }
 
 void delay(uint16_t t) { ticks += t; }
@@ -126,6 +112,8 @@ bool sfp_read_block(uint8_t sfp, uint8_t reg, uint8_t len)
 	} else if (reg == 92 && len == 1) {
 		sfp_buf[0] = 0x00;
 	}
+	if (reg == 68 && remove_during_setup)
+		pin_state[sfp_pins->pin_detect] = true;
 	return true;
 }
 
@@ -138,18 +126,19 @@ static bool has_sds_write(uint8_t sds, uint8_t page, uint8_t reg, uint16_t val)
 	return false;
 }
 
-static void test_phy_config_se106(void)
+static void test_phy_config(void)
 {
 	bool saw_758b_sds0 = false, saw_758b_sds1 = false;
 	bool saw_d040_mmd31 = false, saw_d040_mmd30 = false;
 
 	reset_env();
-	phy_config(MAC_SDS0);
+	phy_config_8221b(0);
 	for (int i = 0; i < op_n; i++) {
 		if (ops[i].kind == OP_PHY_WR && ops[i].reg == 0x758b)
 			saw_758b_sds0 = true;
 		if (ops[i].kind == OP_PHY_MOD && ops[i].reg == 0xd040) {
-			if (ops[i].b == PHY_MMD31 && ops[i].val == 0x0200)
+			if (ops[i].a == MAC_SDS0 && ops[i].b == PHY_MMD31 &&
+			    ops[i].mask == 0x0300 && ops[i].val == 0x0200)
 				saw_d040_mmd31 = true;
 			if (ops[i].b == PHY_MMD30)
 				saw_d040_mmd30 = true;
@@ -159,9 +148,9 @@ static void test_phy_config_se106(void)
 	CHECK(saw_d040_mmd31 && !saw_d040_mmd30, "LCR6 0xd040 targets PHY_MMD31, not PHY_MMD30");
 
 	reset_env();
-	phy_config(MAC_SDS1);
+	phy_config_8221b(1);
 	for (int i = 0; i < op_n; i++)
-		if (ops[i].kind == OP_PHY_WR && ops[i].reg == 0x758b)
+		if (ops[i].kind == OP_PHY_WR && ops[i].a == MAC_SDS1 && ops[i].reg == 0x758b)
 			saw_758b_sds1 = true;
 	CHECK(saw_758b_sds1, "MAC_SDS1 still executes MMD30.0x758b reset");
 }
@@ -176,7 +165,7 @@ static void test_sds_reg04_and_patch_table(void)
 		if (ops[i].kind == OP_SDS_MOD && ops[i].a == 0 && ops[i].b == SDS_PAGE_CTRL00 &&
 		    ops[i].reg == SDS_REG_CTRL00_REG04 && (ops[i].val & BITU16(2)))
 			saw_reg04_bit2 = true;
-#if RTLP_TEST_PATCH_B
+#if RTLP_TEST_SE106
 	CHECK(saw_reg04_bit2, "SE106 keeps SDS0 0x00:0x04 bit 2 set for SGMII");
 #else
 	CHECK(!saw_reg04_bit2, "DX-1006N preserves legacy skip of SDS0 0x00:0x04 bit 2");
@@ -184,7 +173,7 @@ static void test_sds_reg04_and_patch_table(void)
 
 	reset_env();
 	sds_pcs_config(1, SDS_10GBASER, true);
-#if RTLP_TEST_PATCH_B
+#if RTLP_TEST_SE106
 	CHECK(has_sds_write(1, 0x36, 0x14, 0x003F) && has_sds_write(1, 0x2E, 0x0C, 0xA217) &&
 	      has_sds_write(1, 0x2E, 0x0D, 0xFE40) && has_sds_write(1, 0x2E, 0x15, 0xF5C1) &&
 	      has_sds_write(1, 0x2E, 0x16, 0x0443),
@@ -192,11 +181,15 @@ static void test_sds_reg04_and_patch_table(void)
 #else
 	CHECK(!has_sds_write(1, 0x36, 0x14, 0x003F) && has_sds_write(1, 0x2E, 0x0C, 0x9217),
 	      "Default non-N board keeps 10G _a SerDes AN patch table");
+	reset_env();
+	machine_detected.isN = 1;
+	sds_pcs_config(1, SDS_10GBASER, true);
+	CHECK(has_sds_write(1, 0x2E, 0x0C, 0xA217), "N silicon keeps the revision-B table");
 #endif
 
 	reset_env();
 	sds_pcs_config(0, SDS_2G5_SGMII, true);
-#if RTLP_TEST_PATCH_B
+#if RTLP_TEST_SE106
 	CHECK(has_sds_write(0, 0x36, 0x14, 0x003F) && has_sds_write(0, 0x28, 0x07, 0x1201) &&
 	      has_sds_write(0, 0x28, 0x15, 0xE7F1),
 	      "SE106 non-N loads 2.5G _b SerDes AN patch table");
@@ -212,7 +205,7 @@ static void test_sds_reg04_and_patch_table(void)
 
 	reset_env();
 	sds_pcs_config(1, SDS_100FX, true);
-#if RTLP_TEST_PATCH_B
+#if RTLP_TEST_SE106
 	CHECK(has_sds_write(1, 0x26, 0x07, 0x1201) && has_sds_write(1, 0x26, 0x15, 0xE7C1),
 	      "SE106 non-N loads 100FX _b SerDes AN patch table");
 #else
@@ -231,85 +224,135 @@ static bool has_sds_mod(uint8_t sds, uint8_t page, uint8_t reg)
 
 static void test_sds_poll_recovery(void)
 {
-	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, 0x000003e2);
-	sds_poll_recovery(1);
-	CHECK(op_n == 0, "SDS_OFF triggers no SerDes recovery");
+	const uint16_t healthy = SDS_CTRL01_XSG_STS_SIG_OK | SDS_CTRL01_XSG_STS_SYNC_OK |
+				 SDS_CTRL01_XSG_STS_LINK_OK;
+	const uint16_t no_link = healthy & ~SDS_CTRL01_XSG_STS_LINK_OK;
 
 	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, 0x000003e2);
-	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = 0xc101;
-	sds_poll_recovery(0);
-	CHECK(op_n == 3 && has_sds_mod(0, 0, 0),
-	      "SGMII with SIG_OK=1 & LINK_OK=0 triggers serdes_reset_x");
+	hw_reg_set(RTL837X_REG_SDS_MODES, (SDS_OFF << 5) | SDS_OFF);
+	sds_poll_recovery();
+	CHECK(op_n == 0 && !log_len, "SDS_OFF triggers no SerDes recovery");
 
-	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, 0x000003e2);
-	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = 0xc111;
-	sds_poll_recovery(0);
-	CHECK(op_n == 0, "Healthy SGMII (0xc111) does not reset");
+	hw_reg_set(RTL837X_REG_SDS_MODES, (SDS_OFF << 5) | SDS_SGMII);
+	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = no_link;
+	sds_poll_recovery();
+	CHECK(op_n == 0 && !ticks, "First SGMII link fault triggers no reset");
 
-	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, 0x000003e2);
-	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = 0x0000;
-	sds_poll_recovery(0);
-	CHECK(op_n == 0 && log_len == 0, "Inactive periodic poll stays silent");
+	if (!RTLP_TEST_SE106) {
+		sfp_pins_last &= ~0x10;
+		hw_reg_set(RTL837X_REG_SDS_MODES, (SDS_10GBASER << 5) | SDS_SGMII);
+		sds_regs[1][0x1f][0x15] = BITU16(6);
+		sds_poll_recovery();
+		sds_poll_recovery();
+		CHECK(!hw_reads && !op_n && !ticks, "DX-1006N does not poll copper or SFP recovery");
+		return;
+	}
 
-	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, (0x1au << 5) | 0x02u);
-	sds_regs[1][0x1f][0x15] = BITU16(6);
-	sds_regs[1][SDS_PAGE_CTRL05][SDS_REG_CTRL05_10GR_STS] =
-		SDS_CTRL05_10GR_STS_SYNC_OK | SDS_CTRL05_10GR_STS_LINK_OK | SDS_CTRL05_10GR_STS_HI_BER;
-	sds_poll_recovery(1);
-	CHECK(has_sds_mod(1, SDS_PAGE_FRC, SDS_REG_FRC),
-	      "10GBASE-R with hi_ber triggers serdes_reset_r");
+	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = healthy;
+	sds_poll_recovery();
+	CHECK(op_n == 0, "Healthy SGMII clears a transient fault");
 
-	reset_env();
-	hw_reg_set(RTL837X_REG_SDS_MODES, (0x1au << 5) | 0x02u);
-	sds_regs[1][0x1f][0x15] = BITU16(6);
-	sds_regs[1][SDS_PAGE_CTRL05][SDS_REG_CTRL05_10GR_STS] =
-		SDS_CTRL05_10GR_STS_SYNC_OK | SDS_CTRL05_10GR_STS_LINK_OK;
-	sds_poll_recovery(1);
-	CHECK(!has_sds_mod(1, SDS_PAGE_FRC, SDS_REG_FRC),
-	      "Healthy 10GBASE-R triggers no FRC reset");
+	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = no_link;
+	sds_poll_recovery();
+	CHECK(op_n == 0, "Fault after a healthy sample must persist again");
+	sds_poll_recovery();
+	CHECK(op_n == 3 && has_sds_mod(0, SDS_PAGE_CTRL00, SDS_REG_CTRL00_REG00),
+	      "Two SGMII faults trigger the PCS reset sequence");
+	sds_poll_recovery();
+	CHECK(op_n == 3, "SGMII recovery is not repeated on the next poll");
+
+	op_n = 0;
+	log_len = 0;
+	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = 0;
+	sds_poll_recovery();
+	CHECK(op_n == 0 && !log_len, "SGMII without signal stays silent");
+	sds_regs[0][SDS_PAGE_CTRL01][SDS_REG_CTRL01_XSG_STS] = no_link;
+	sds_poll_recovery();
+	CHECK(op_n == 0, "Loss of signal clears the pending reset");
+	sds_regs[0][SDS_PAGE_FRC][SDS_REG_FRC] = SDS_FRC_RX_EN_ON_MASK;
+	sds_poll_recovery();
+	CHECK(op_n == 0, "SDS0 with RX forced off does not reset in SGMII mode");
 }
 
-static void test_sfp_tx_disable_then_recovery(void)
+static void test_sfp_recovery(void)
 {
-	int tx_en_idx = -1, post_reset_idx = -1;
+	const uint16_t healthy = SDS_CTRL05_10GR_STS_SYNC_OK | SDS_CTRL05_10GR_STS_LINK_OK;
 
+	if (!RTLP_TEST_SE106)
+		return;
 	reset_env();
 	setup_sfp_gpio();
-	CHECK(pin_state[GPIO_EXP(1)], "TX_DISABLE held high at boot");
+	CHECK(pin_state[sfp_pins->pin_tx_disable], "TX_DISABLE held high at boot");
 
-	pin_state[GPIO_EXP(2)] = false;
-	handle_sfp();
-	ticks += SFP_WAKE_TICKS + 1;
-	op_n = 0;
+	hw_reg_set(RTL837X_REG_SDS_MODES, (SDS_10GBASER << 5) | SDS_OFF);
 	sds_regs[1][0x1f][0x15] = BITU16(6);
-	sds_regs[1][SDS_PAGE_CTRL05][SDS_REG_CTRL05_10GR_STS] = 0;
-	handle_sfp();
+	sds_poll_recovery();
+	sds_poll_recovery();
+	CHECK(!op_n && !sfp_ready(1), "An empty SFP slot is skipped even with a stale mode");
 
-	for (int i = 0; i < op_n; i++) {
-		if (ops[i].kind == OP_GPIO_OUT && ops[i].a == GPIO_EXP(1) && ops[i].val == 0)
-			tx_en_idx = i;
-		if (tx_en_idx >= 0 && i > tx_en_idx &&
-		    ops[i].kind == OP_SDS_MOD && ops[i].b == SDS_PAGE_FRC && ops[i].reg == SDS_REG_FRC) {
-			post_reset_idx = i;
-			break;
-		}
-	}
-	CHECK(tx_en_idx >= 0, "sfp_module_read releases TX_DISABLE after sds_pcs_config");
-	CHECK(post_reset_idx > tx_en_idx, "sds_poll_recovery executes after TX_DISABLE release");
+	handle_sfp();
+	op_n = 0;
+	sds_poll_recovery();
+	sds_poll_recovery();
+	CHECK(!op_n && !sfp_ready(1), "An SFP module still waiting for EEPROM is skipped");
+
+	sds_regs[1][0x1f][0x15] = 0;
+	ticks += SFP_WAKE_TICKS;
+	handle_sfp();
+	CHECK(sfp_ready(1) && !pin_state[sfp_pins->pin_tx_disable] &&
+	      has_sds_write(1, 0x1f, 0x02, 0x1f), "SFP setup selects RX status and releases TX_DISABLE");
+	CHECK(op_n > 0 && ops[op_n - 1].kind == OP_GPIO_OUT && !ops[op_n - 1].val,
+	      "SFP setup finishes with TX enable");
+
+	op_n = 0;
+	sds_regs[1][0x1f][0x15] = BITU16(6) | BITU16(7);
+	sds_poll_recovery();
+	sds_poll_recovery();
+	CHECK(!op_n, "Idle 10GBASE-R RX produces no periodic register writes");
+	sds_regs[1][0x1f][0x15] = BITU16(6);
+	sds_regs[1][SDS_PAGE_CTRL05][SDS_REG_CTRL05_10GR_STS] = healthy;
+	sds_poll_recovery();
+	CHECK(!op_n, "Healthy 10GBASE-R RX produces no periodic register writes");
+
+	sds_regs[1][SDS_PAGE_CTRL05][SDS_REG_CTRL05_10GR_STS] = healthy | SDS_CTRL05_10GR_STS_HI_BER;
+	sds_poll_recovery();
+	CHECK(!op_n, "One 10GBASE-R high BER sample triggers no reset");
+	sds_poll_recovery();
+	CHECK(op_n == 4 && has_sds_mod(1, SDS_PAGE_FRC, SDS_REG_FRC),
+	      "Persistent 10GBASE-R high BER triggers only the four RX reset writes");
+
+	pin_state[sfp_pins->pin_detect] = true;
+	handle_sfp();
+	CHECK(!sfp_ready(1) && pin_state[sfp_pins->pin_tx_disable], "Removal disables the SFP transmitter");
+	op_n = 0;
+	sds_poll_recovery();
+	CHECK(!op_n, "Removed SFP module is no longer polled for recovery");
+}
+
+static void test_sfp_removed_during_setup(void)
+{
+	if (!RTLP_TEST_SE106)
+		return;
+	reset_env();
+	setup_sfp_gpio();
+	handle_sfp();
+	ticks += SFP_WAKE_TICKS;
+	remove_during_setup = true;
+	handle_sfp();
+	CHECK(pin_state[sfp_pins->pin_tx_disable] && !sfp_ready(1),
+	      "Hot-unplug during EEPROM setup leaves TX_DISABLE asserted");
+	CHECK(((hw_reg_get(RTL837X_REG_SDS_MODES) >> 5) & 0x1f) == SDS_OFF,
+	      "Hot-unplug during setup turns SDS1 back off");
 }
 
 int main(void)
 {
 	alarm(10);
-	test_phy_config_se106();
+	test_phy_config();
 	test_sds_reg04_and_patch_table();
 	test_sds_poll_recovery();
-	test_sfp_tx_disable_then_recovery();
-	printf("test_serdes (patch_b=%d): %d checks, %d failed\n", RTLP_TEST_PATCH_B, tests_run, tests_failed);
+	test_sfp_recovery();
+	test_sfp_removed_during_setup();
+	printf("test_serdes (%s): %d checks, %d failed\n", machine.machine_name, tests_run, tests_failed);
 	return tests_failed ? 1 : 0;
 }

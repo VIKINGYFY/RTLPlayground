@@ -112,6 +112,13 @@ enum sds_type {
 	SDS_NOT_A_SDS_PORT = -1
 };
 
+enum sds_flags {
+	SDS_SKIP_PHY_RESET = 1 << 0,   // Skip the RTL8221B MMD30.0x758b sequence.
+	SDS_SKIP_SGMII_REG04 = 1 << 1, // Leave PCS REG04 bit 2 unchanged in (Hi)SGMII.
+	SDS_USE_AN_PATCH_B = 1 << 2,   // Use revision-B analog tuning on non-N silicon.
+	SDS_RECOVER_LINK = 1 << 3,    // Poll for loss of SerDes sync or link.
+};
+
 
 // External PHY types.
 enum phy_type {
@@ -195,8 +202,7 @@ struct machine {
 	uint8_t mdi_cfg;
 	// Reapply SDS1 calibration when configuring the SFP module.
 	uint8_t sfp_sds1_recalibrate;
-	// Use the revision-B SerDes analog patch tables even on non-N silicon.
-	uint8_t sds_an_patch_b;
+	uint8_t sds_flags[2];
 	struct gpio_exp gpio_exp;
 };
 

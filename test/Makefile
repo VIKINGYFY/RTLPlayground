@@ -105,10 +105,13 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 $(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
 
-# rtl837x_phy.c, rtl837x_serdes.c, and sfp.c compiled UNMODIFIED for SE106 vs DX-1006N profiles.
-$(BUILDDIR)/test_serdes_se106: CFLAGS += -DBOARD_SDS0_RTL8221B_NO_758B_RESET -DRTLP_TEST_PATCH_B=1
-$(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -DBOARD_DX_1006N_SDS0_RTL8221B -DRTLP_TEST_PATCH_B=0
-$(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: test_serdes.c hw_mock.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_serdes.c $(SRCROOT)/sfp.c $(SRCROOT)/timer.c hw_mock.h | $(BUILDDIR)
+# Exercise the same SerDes code and board definitions linked into firmware.
+$(BUILDDIR)/test_serdes_se106: CFLAGS += -DRTLP_TEST_SE106=1 -DFRIENDLY_NAME='"Mercury SE106"'
+$(BUILDDIR)/test_serdes_se106: $(SRCROOT)/machine/pcb/2088500474.c
+$(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -DRTLP_TEST_SE106=0 -DFRIENDLY_NAME='"DOTX DX-1006N"'
+$(BUILDDIR)/test_serdes_dx1006n: $(SRCROOT)/machine/pcb/DOTX_DX_1006N.c
+$(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -I$(SRCROOT)/machine
+$(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: test_serdes.c hw_mock.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_serdes.c $(SRCROOT)/sfp.c $(SRCROOT)/timer.c $(SRCROOT)/machine.h $(SRCROOT)/machine/machine_defs.h $(SRCROOT)/rtl837x_serdes.h $(SRCROOT)/sfp.h hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections
 
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)

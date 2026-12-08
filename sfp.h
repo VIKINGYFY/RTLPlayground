@@ -16,6 +16,7 @@ bool sfp_read_field(__xdata char *dst, uint8_t sfp, uint8_t start, uint8_t lengt
 bool sfp_get_info(uint8_t sfp) __banked;
 void sfp_apply_quirks(uint8_t sfp) __banked __reentrant;
 void setup_sfp_gpio(void) __banked;
+bool sfp_ready(uint8_t sfp) __banked;
 void handle_sfp(void) __banked;
 
 #endif

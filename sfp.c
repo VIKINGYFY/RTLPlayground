@@ -32,7 +32,7 @@ __xdata uint8_t sfp_buf[16];	/* scratch for one I2C transaction, the controller 
 __xdata uint8_t sfp_speed[2];
 __xdata uint8_t sfp_quirks[2];
 __xdata struct timer sfp_wake[2];
-__xdata uint8_t sfp_wake_pending[2];
+static __xdata uint8_t sfp_wake_pending[2];
 
 
 __code enum sfp_quirk {
@@ -205,16 +205,20 @@ static bool sfp_module_read(uint8_t sfp)
 	sds_pcs_config(sfp, mode, true);
 	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
 	if (pins->tx_disable_until_ready) {
-		if (gpio_pin_test(pins->pin_detect))
+		if (gpio_pin_test(pins->pin_detect)) {
+			sds_pcs_config(sfp, SDS_OFF, false);
 			return false;
+		}
 		gpio_output(pins->pin_tx_disable, false);
-		delay(10);
-		sds_poll_recovery(sfp);
 	}
 
 	return true;
 }
 
+bool sfp_ready(uint8_t sfp) __banked
+{
+	return !(sfp_pins_last & (1 << (sfp << 2))) && !sfp_wake_pending[sfp];
+}
 
 void handle_sfp(void) __banked
 {

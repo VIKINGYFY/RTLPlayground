@@ -48,7 +48,7 @@ extern __xdata struct phy_settings phy_settings;
 #define RTL8224_RELEASE_TICKS (SYS_TICK_HZ * 5 / 2)
 
 void rtl8224_phy_enable(void) __banked;
-void phy_config(uint8_t phy) __banked;
+void phy_config_8221b(uint8_t sds) __banked;
 void phy_config_8224(void) __banked;
 void phy_set_speed(void) __banked;
 void phy_set_duplex(void) __banked;

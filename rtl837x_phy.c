@@ -190,8 +190,10 @@ void phy_config_8261(uint8_t phy) __banked
 }
 
 
-void phy_config(uint8_t phy) __banked
+void phy_config_8221b(uint8_t sds) __banked
 {
+	uint8_t phy = sds ? MAC_SDS1 : MAC_SDS0;
+
 	print_string("\r\nphy_config: ");
 	write_char('0' + phy);
 	print_string(", PHY_ID: 0x");
@@ -202,11 +204,7 @@ void phy_config(uint8_t phy) __banked
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
 
-#if defined(BOARD_DX_1006N_SDS0_RTL8221B) || defined(BOARD_SDS0_RTL8221B_NO_758B_RESET)
-	// These RTL8221B boards on SDS0 skip the 0x758b reset sequence.
-	if (phy != MAC_SDS0)
-#endif
-	{
+	if (!(machine.sds_flags[sds] & SDS_SKIP_PHY_RESET)) {
 		// Some boards need this reset to establish a link.
 		phy_write(phy, PHY_MMD30, 0x758b, 0x0001);
 		delay(20);
