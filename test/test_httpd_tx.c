@@ -1213,6 +1213,9 @@ static void scenario_login_percent_case(void)
 	login_with("pwd=x%5b%5e%c3%aa");
 	CHECK(stream_contains("Location: login.html\r\n"),
 	      "login: a wrong password is still refused");
+	login_with("pwd=x%5b%5e%c3%a");
+	CHECK(stream_contains("Location: login.html\r\n"),
+	      "login: an incomplete percent-encoded character is refused");
 }
 
 static void scenario_split_content_type(void)

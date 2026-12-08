@@ -171,47 +171,39 @@ __xdata uint8_t *header_value(__xdata uint8_t *p, __code const uint8_t *name)
 }
 
 
-bool is_url_word_x(__xdata uint8_t *uri_str_p, __xdata uint8_t *src_str_p)
+static bool password_matches(__xdata const uint8_t *value)
 {
-	uint8_t u, s;
-
-	while(1) {
-		u = *uri_str_p++;
-		s = *src_str_p++;
-
-		if (s == NUL) {
-			if (u != NUL && u != ' ' && u != '\t' && u != ':' && u != '?' && u != '=' && u != '\n' && u != '\r')
-				return false;
-			return true;
-		}
-
-		if (u == '%') {
-			bool again = true;
-			u = 0;
-
-			while(1) {
-				// Swap instruction is fine for rotation
-				u = (u << 4) | (u >> 4);
-
-				uint8_t p = *uri_str_p++;
-				// | 0x20 folds 'A'-'F' onto 'a'-'f'; both cases are valid
-				u |= p - '0' < 10 ? (p - '0') : ((p | 0x20) - 'a' + 10);
-
-				// force `jbc`-instruction.
-				if (again) {
-					again = false;
-				} else {
-					break;
-				}
-			}
-		} else if (u == '+') {
-			u = ' ';
-		}
-
-		if (s != u) {
+	if (content_length > 4 + 3 * (sizeof(passwd) - 1))
+		return false;
+	uint8_t left = content_length - 4;
+	for (uint8_t i = 0; passwd[i]; i++) {
+		if (!left--)
 			return false;
+		uint8_t c = *value++;
+		if (c == '%') {
+			if (left < 2)
+				return false;
+			left -= 2;
+			c = 0;
+			for (uint8_t digit = 0; digit < 2; digit++) {
+				uint8_t nibble = *value++;
+				if (nibble >= '0' && nibble <= '9')
+					nibble -= '0';
+				else {
+					nibble |= 0x20;
+					if (nibble < 'a' || nibble > 'f')
+						return false;
+					nibble -= 'a' - 10;
+				}
+				c = (c << 4) | nibble;
+			}
+		} else if (c == '+') {
+			c = ' ';
 		}
+		if (c != (uint8_t)passwd[i])
+			return false;
 	}
+	return left == 0;
 }
 
 
@@ -658,7 +650,7 @@ static void run_cmd_body(__xdata uint8_t *body)
 
 static void run_login_body(__xdata uint8_t *body)
 {
-	if (strstart(body, "pwd=") && is_url_word_x(body + 4, passwd)) {
+	if (content_length >= 4 && strstart(body, "pwd=") && password_matches(body + 4)) {
 		dbg_string("Password accepted!\n");
 		read_reg_timer(&now);
 		slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: index.html\r\n" \
