@@ -202,8 +202,8 @@ void phy_config(uint8_t phy) __banked
 	print_byte(SFR_DATA_8);
 	print_byte(SFR_DATA_0);
 
-#ifdef BOARD_DX_1006N_SDS0_RTL8221B
-	// The DX-1006N RTL8221B on SDS0 skips this reset sequence.
+#if defined(BOARD_DX_1006N_SDS0_RTL8221B) || defined(BOARD_SDS0_RTL8221B_NO_758B_RESET)
+	// These RTL8221B boards on SDS0 skip the 0x758b reset sequence.
 	if (phy != MAC_SDS0)
 #endif
 	{
@@ -249,7 +249,7 @@ void phy_config(uint8_t phy) __banked
 
 	//	p081f.d040:ffff P000100.1f00d040:feff
 	// LCR6 (LED Control Register 6, MMD 31.D040), set bits 8/9 to 0b10
-	phy_modify(phy, PHY_MMD30, 0xd040, 0x0300, 0x0200);
+	phy_modify(phy, PHY_MMD31, 0xd040, 0x0300, 0x0200);
 	delay(20);
 
 	//	p081f.a400:ffff P000100.1f00a400:ffff, then: p081f.a400:ffff P000100.1f00a400:bfff
