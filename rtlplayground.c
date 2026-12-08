@@ -1881,7 +1881,7 @@ void main(void)
 
 	leds_control_init();
 #ifdef POE_RTL8238B
-	poe_startup_ports = (1u << POE_PORT_COUNT) - 1;
+	poe_startup_ports = UINT8_MAX;
 #endif
 	execute_config();
 #ifdef POE_RTL8238B
