@@ -340,6 +340,11 @@ Use **Access Control** for ACL rules and 802.1X port authentication with RADIUS.
 The **Ports** page includes the EEE settings and automatically updates SFP
 module information and diagnostics on supported models.
 
+A build with `TELNET=1` adds a separate Telnet console slot. Enable it from
+**System → Services** or with `telnet on`. It starts disabled and uses the
+administrator password in cleartext on TCP port 23. Use `telnet off` to
+close the listener and the active session. Enable it again after each reboot.
+
 ## (9) The command line
 
 The command line is very rudimentary and mostly for testing purposes.

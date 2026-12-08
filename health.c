@@ -127,7 +127,7 @@ void health_stack_paint(void) __banked
 }
 
 
-static void ph_line(__code const char *name, uint8_t id)
+static void ph_line(__code const char *name, __xdata uint8_t id)
 {
 	print_string(name);
 	print_string(" max ");
@@ -140,7 +140,8 @@ static void ph_line(__code const char *name, uint8_t id)
 
 void health_show(void) __banked
 {
-	__xdata uint8_t i;
+	static __xdata uint8_t i;
+	static __xdata const struct uip_conn *__xdata volatile slot;
 
 	print_string("up ");
 	reg_read_m(RTL837X_REG_SEC_COUNTER);
@@ -179,35 +180,34 @@ void health_show(void) __banked
 	print_byte(i);
 	write_char('\n');
 
-	/* The TCP connection slot. One on this configuration; a build with more
-	 * has to say which slot each line is, so make that a visible decision. */
-#if UIP_CONNS != 1
-#error "health: the tcp dump prints a single slot, extend it for UIP_CONNS > 1"
-#endif
-	i = 0;
-	{
+	for (i = 0; i < UIP_CONNS; i++) {
+		slot = &uip_conns[i];
 		print_string("tcp ");
+#ifdef TELNET_CONSOLE
+		if (i == UIP_CONF_TELNET_SLOT)
+			print_string("telnet ");
+#endif
 		print_string("st ");
-		print_byte(uip_conns[i].tcpstateflags);
+		print_byte(slot->tcpstateflags);
 		print_string(" tmr ");
-		print_byte(uip_conns[i].timer);
+		print_byte(slot->timer);
 		print_string(" rtx ");
-		print_byte(uip_conns[i].nrtx);
+		print_byte(slot->nrtx);
 		print_string(" rto ");
-		print_byte(uip_conns[i].rto);
+		print_byte(slot->rto);
 		print_string(" len ");
-		print_short(uip_conns[i].len);
+		print_short(slot->len);
 		print_string(" mss ");
-		print_short(uip_conns[i].mss);
+		print_short(slot->mss);
 		write_char('\n');
 		print_string("  lport ");
-		print_short(HTONS(uip_conns[i].lport));
+		print_short(HTONS(slot->lport));
 		print_string(" rport ");
-		print_short(HTONS(uip_conns[i].rport));
+		print_short(HTONS(slot->rport));
 		print_string(" rip ");
-		print_short(HTONS(uip_conns[i].ripaddr[0]));
+		print_short(HTONS(slot->ripaddr[0]));
 		write_char(' ');
-		print_short(HTONS(uip_conns[i].ripaddr[1]));
+		print_short(HTONS(slot->ripaddr[1]));
 		write_char('\n');
 	}
 

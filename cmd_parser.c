@@ -32,6 +32,9 @@
 #include "sfp.h"
 #include "dhcp.h"
 #include "syslog.h"
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
 #include "httpd/sessions.h"
 #include "dns.h"
 #include "ntp.h"
@@ -1982,6 +1985,9 @@ void parse_passwd(void)
 		/* Logins made with the old password end here. With one session the next
 		 * login pushed a leftover one out; with several it would stay valid. */
 		session_init();
+#ifdef TELNET_CONSOLE
+		telnet_drop_session();
+#endif
 		return;
 	}
 	cmd_error("Missing password\n");
@@ -2418,6 +2424,23 @@ void cmd_parser(void) __banked
 			parse_port();
 		} else if (cmd_compare(0, "mtu")) {
 			parse_mtu();
+#ifdef TELNET_CONSOLE
+		} else if (cmd_compare(0, "telnet")) {
+			if (cmd_words_len == 1)
+				print_string(telnet_enabled ? "Telnet on\n" : "Telnet off\n");
+			else if (cmd_words_len == 2 && cmd_compare(1, "off"))
+				telnet_set_enabled(0);
+			else if (cmd_words_len == 2 && cmd_compare(1, "on")) {
+				/* Require a runtime action after each boot. */
+				if (!save_cmd)
+					return;
+				if (passwd[0])
+					telnet_set_enabled(1);
+				else
+					cmd_error("Set an administrator password first\n");
+			} else
+				cmd_error("telnet [on|off]\n");
+#endif
 		} else if (cmd_compare(0, "syslog")) {
 			parse_syslog();
 		} else if (cmd_compare(0, "dns")) {
@@ -2701,6 +2724,9 @@ void cmd_parser(void) __banked
 
 
 		if (save_cmd && cmd_words_len && err_status == ERR_OK &&
+#ifdef TELNET_CONSOLE
+		    !cmd_compare(0, "telnet") &&
+#endif
 		    !(cmd_words_len == 1 && cmd_compare(0, "led")) &&
 		    !((cmd_compare(0, "snmp") || cmd_compare(0, "dot1x")) && cmd_compare(1, "show"))) {
 			// Find end of the cmd-buffer, looking for the NUL-byte.

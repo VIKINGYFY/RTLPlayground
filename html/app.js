@@ -399,6 +399,7 @@ var LANG = {
         sy_sesstmo: "Session timeout (s)",
         sy_sesstmo_err: "Session timeout must be 1-65535 s",
         sy_services_note: "The Syslog toggle initially shows its saved setting.",
+        sy_telnet_note: "Telnet sends the administrator password without encryption on TCP port 23.",
         sy_password: "Password",
         sy_newpw: "New password",
         sy_repeat: "Repeat",
@@ -906,6 +907,7 @@ var LANG = {
         sy_sesstmo: "会话超时（秒）",
         sy_sesstmo_err: "会话超时必须为 1-65535 秒",
         sy_services_note: "打开此页时，Syslog 开关显示已保存的状态。",
+        sy_telnet_note: "Telnet 通过 TCP 23 明文传输管理员密码。",
         sy_password: "密码",
         sy_newpw: "新密码",
         sy_repeat: "重复输入",
@@ -4077,6 +4079,8 @@ function sysLoad() {
         if (sl[0] && sl[0] !== "0.0.0.0") $("sy-sysip").value = sl[0];
         if (sl[1]) $("sy-sysport").value = sl[1];
         if (S.info.session_timeout) $("sy-sesstmo").value = S.info.session_timeout;
+        $("sy-telnet-row").hidden = typeof S.info.telnet !== "boolean";
+        $("sy-telnet").checked = S.info.telnet === true;
     }).catch(function() {})]);
 }
 
@@ -4409,6 +4413,16 @@ $("sy-syslog").addEventListener("change", function() {
         cmds.push("syslog on");
     } else cmds.push("syslog off");
     postCmds(cmds).catch(function() {});
+});
+$("sy-telnet").addEventListener("change", async function() {
+    this.disabled = true;
+    try {
+        await postCmd("telnet " + (this.checked ? "on" : "off"));
+    } catch (error) {
+        this.checked = !this.checked;
+    } finally {
+        this.disabled = false;
+    }
 });
 $("sy-sesstmo").addEventListener("change", function() {
     var v = +this.value;

@@ -120,6 +120,9 @@ endif
 ifneq ($(DEBUG),)
 	CC_FLAGS += -DDEBUG
 endif
+ifeq ($(TELNET),1)
+	CC_FLAGS += -DTELNET_CONSOLE
+endif
 
 ifeq ($(CI),1)
 	CC_FLAGS += --Werror
@@ -305,6 +308,9 @@ SRCS += \
 
 ifneq ($(HEALTH),)
 SRCS += health.c
+endif
+ifeq ($(TELNET),1)
+SRCS += telnetd.c
 endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}

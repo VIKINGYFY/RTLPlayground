@@ -34,6 +34,9 @@
 #include "machine.h"
 #include "phy.h"
 #include "syslog.h"
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
 #include "dns.h"
 #include "ping.h"
 #include "ntp.h"
@@ -255,6 +258,10 @@ extern __xdata uint16_t slen;
 
 void write_char_no_syslog(char c)
 {
+#ifdef TELNET_CONSOLE
+	if (telnet_capture)
+		telnet_capture_char(c);
+#endif
 	/* Capturing sits here rather than in write_char() so that the messages
 	 * printed through print_string_no_syslog() are captured too: those are
 	 * the replies of the syslog commands, which must not generate a syslog

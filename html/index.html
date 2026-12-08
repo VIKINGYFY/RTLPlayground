@@ -732,6 +732,10 @@ applyTheme();
           <label class="row"><span class="lb" data-i18n="sy_sesstmo">Session timeout (s)</span>
             <input class="in" id="sy-sesstmo" type="number" min="1" max="65535"></label>
           <p class="small mut" data-i18n="sy_services_note">Service state reflects the startup config; runtime state is not readable.</p>
+          <div id="sy-telnet-row" hidden>
+            <label class="row"><span>Telnet</span><span class="switch"><input type="checkbox" id="sy-telnet"><i></i></span></label>
+            <p class="small mut" data-i18n="sy_telnet_note">Telnet sends the administrator password without encryption on TCP port 23.</p>
+          </div>
         </div>
         <div class="card match-control-width" id="sy-ntpcard"><h2 data-i18n="sy_time">Time</h2>
           <label class="row" style="justify-content:space-between"><span data-i18n="sy_ntp">NTP</span>

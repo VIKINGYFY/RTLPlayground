@@ -19,6 +19,9 @@
 #include "rtl837x_stp.h"
 #include "rtl837x_lacp.h"
 #include "page_impl.h"
+#ifdef TELNET_CONSOLE
+#include "telnetd.h"
+#endif
 #include "syslog.h"
 #include "ntp.h"
 #include "dhcp.h"
@@ -245,6 +248,10 @@ void send_basic_info(void)
 	itoa16_html(syslog_state.server_port);
 	str_code_to_html("\"," JSONQUOTE("session_timeout") ":");
 	itoa16_html(session_timeout);
+#ifdef TELNET_CONSOLE
+	str_code_to_html("," JSONQUOTE("telnet") ":");
+	bool_to_json(telnet_enabled);
+#endif
 	slen += strtox(outbuf + slen, dhcp_state.state == DHCP_OFF ? ("," JSONQUOTE("ip_source") ":" JSONQUOTE("static")) : ("," JSONQUOTE("ip_source") ":" JSONQUOTE("dhcp")));
 	slen += strtox(outbuf + slen, "," JSONQUOTE("mac_address") ":\"");
 	byte_to_html(uip_ethaddr.addr[0]); char_to_html(':');
