@@ -103,6 +103,7 @@ int main(int argc, char **argv)
 	 * file after these ranges.
 	 */
 	size_t  bytes_read = fread(buffer, 1, filesize, inptr);
+	fclose(inptr);
 	if (bytes_read != (size_t)filesize) {
 			printf("Error reading input file.\n");
 			return 5;
@@ -127,31 +128,22 @@ int main(int argc, char **argv)
 		}
 	}
 
-	rewind(inptr);
-	memset(buffer, 0, BUFFER_SIZE);
-
-	// BANK0-Size
+	// Pack the validated bytes in place. The destination always precedes
+	// the source for the banked segments.
+	memmove(buffer + OFFSET, buffer, BANK0_SIZE - OFFSET);
 	buffer[0] = 0x00;
 	buffer[1] = 0x40;
-
-	// Read bank 0
-	bytes_read = fread(buffer + OFFSET, 1, BANK0_SIZE, inptr);
-	printf("Bank 0: Bytes read: %ld\n", bytes_read);
-
-	if (bytes_read != BANK0_SIZE) {
-		printf("Error reading input file.\n");
-		return 5;
-	}
-	fseek(inptr, BANK_STRIDE, SEEK_CUR);
+	size_t pos = BANK0_SIZE;
 
 	for (int bank = 1; bank <= nbanks; bank++) {
-		bytes_read = fread(buffer + (bank - 1) * BANK_SIZE + BANK0_SIZE, 1, BANK_SIZE, inptr);
-		printf("Bank %d: bytes read: %ld\n", bank, bytes_read);
-		if (bank != nbanks)
-			fseek(inptr, BANK0_SIZE, SEEK_CUR);
+		size_t start = bank * BANK_STRIDE + BANK0_SIZE;
+		size_t available = (size_t)filesize - start;
+		size_t used = available < BANK_SIZE ? available : BANK_SIZE;
+		memmove(buffer + pos, buffer + start, used);
+		pos += used;
 	}
-
-	fclose(inptr);
+	size_t output_size = (nbanks + 1) * BANK_STRIDE;
+	memset(buffer + pos, 0, output_size - pos);
 
 	outptr = creat(argv[arg_index], S_IRUSR | S_IWUSR | S_IRGRP | S_IWGRP);
 
@@ -160,7 +152,6 @@ int main(int argc, char **argv)
 		return 5;
 	}
 
-	size_t output_size = (nbanks + 1) * BANK_STRIDE;
 	ssize_t written = write(outptr, buffer, output_size);
 	int close_status = close(outptr);
 
