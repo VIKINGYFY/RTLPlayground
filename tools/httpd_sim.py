@@ -193,7 +193,9 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(200, uploaded_config, "text/plain")
 
         if not self._authenticated() and path not in ("/login.html", "/favicon.ico"):
-            return self._redirect("/login.html")
+            if path not in ("/", "/index.html"):
+                return self._redirect("/login.html")
+            path = "/login.html"
 
         # Resolve files under ROOT only; reject path traversal.
         relative = path.lstrip("/") or "index.html"
@@ -212,11 +214,12 @@ class Handler(SimpleHTTPRequestHandler):
         import mimetypes
 
         mime = mimetypes.guess_type(str(target))[0] or "application/octet-stream"
+        cache = "no-store" if mime == "text/html" else "max-age=60, must-revalidate"
         return self._send(
             200,
             data,
             f"{mime}",
-            headers=(("Cache-Control", "max-age=60, must-revalidate"),),
+            headers=(("Cache-Control", cache),),
         )
 
     def do_POST(self):
@@ -236,7 +239,7 @@ class Handler(SimpleHTTPRequestHandler):
                         f"session={token}; Path=/; SameSite=Strict; HttpOnly",
                     ),),
                 )
-            return self._redirect("/login.html")
+            return self._redirect("/login.html?error=1")
 
         if self._protected():
             return

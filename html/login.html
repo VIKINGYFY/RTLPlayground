@@ -68,7 +68,7 @@ applyTheme();
     <h1 id="hn">Switch Login</h1>
   </div>
   <p class="sub" id="sub">RTLPlayground management interface</p>
-  <form method="post" action="login">
+  <form method="post" action="/login">
     <label for="pwd" id="lp">Password</label>
     <input id="pwd" name="pwd" type="password" autocomplete="current-password" autofocus required
            oninput="document.getElementById('err').textContent=''">
@@ -99,7 +99,7 @@ applyTheme();
   document.getElementById("sub").textContent=s[1];
   document.getElementById("lp").textContent=s[2];
   document.getElementById("lb").textContent=s[3];
-  if(document.referrer.endsWith("login.html"))document.getElementById("err").textContent=s[4];
+  if(location.search==="?error=1")document.getElementById("err").textContent=s[4];
 })();
 </script>
 </body>

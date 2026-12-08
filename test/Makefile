@@ -120,7 +120,7 @@ $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUIL
 
 # httpd/httpd.c and uip/uip.c are compiled UNMODIFIED from the firmware tree;
 # this test carries the environment below them itself.
-HTTPD_TEST_SRCS = test_httpd_tx.c $(SRCROOT)/httpd/httpd.c $(SRCROOT)/httpd/sessions.c \
+HTTPD_TEST_SRCS = test_httpd_tx.c $(SRCROOT)/httpd/httpd.c $(SRCROOT)/httpd/html_out.c $(SRCROOT)/httpd/sessions.c \
                  $(SRCROOT)/uip/uip.c $(SRCROOT)/uip/uip_arp.c $(SRCROOT)/timer.c $(SRCROOT)/dhcp.c
 
 $(BUILDDIR)/test_httpd_tx $(BUILDDIR)/test_httpd_telnet: CFLAGS += -ffunction-sections -fdata-sections

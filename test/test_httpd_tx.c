@@ -52,7 +52,7 @@
 #define FILE_NAME	"/login.html"
 #define FILE_LEN	6000
 #define PROTECTED_FILE_NAME	"/index.html"
-#define PROTECTED_FILE_START	(FILE_START + FILE_LEN + 64)
+#define PROTECTED_FILE_START	FDATA_START_index_html
 #define PROTECTED_FILE_LEN	64
 #define STREAM_MAX	16384
 
@@ -77,7 +77,6 @@ uint8_t cmd_capture;
 uint8_t err_status;
 const uint8_t * const hex = (const uint8_t *)"0123456789abcdef";
 uint16_t crc_value;
-const uint8_t * const HTTP_RESPONSE_TXT = (const uint8_t *)"HTTP/1.1 200 OK\r\n\r\n";
 uint32_t flash_size = 0x80000;
 uint8_t flash_buf[FLASH_BUF_SIZE];
 uint8_t rx_headers[16];
@@ -98,6 +97,8 @@ const char * const mime_strings[] = { "text/html", "image/svg+xml", "image/x-ico
 const struct f_data f_data[] = {
 	{ FILE_NAME, FILE_START, FILE_LEN, mime_HTML, 0 },
 	{ PROTECTED_FILE_NAME, PROTECTED_FILE_START, PROTECTED_FILE_LEN, mime_HTML, 0 },
+	{ "/", PROTECTED_FILE_START, PROTECTED_FILE_LEN, mime_HTML, 0 },
+	{ "/app.js", PROTECTED_FILE_START + PROTECTED_FILE_LEN, 16, mime_JS, 1 },
 	{ 0, 0, 0, mime_HTML, 0 },
 };
 
@@ -1230,7 +1231,7 @@ static void scenario_fragmented_post_header(void)
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
 	CHECK(stream_contains("HTTP/1.1 302 Found\r\n"),
 	      "fragmented header: split Content-Length is accepted");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "fragmented header: login body is parsed after reassembly");
 }
 
@@ -1255,16 +1256,16 @@ static void scenario_login_percent_case(void)
 	 * escaped byte lacks that bit: '[' (5b), '^' (5e), and any byte whose
 	 * high digit is a letter, like the a9 of 'é'. */
 	login_with("pwd=x%5B%5E%C3%A9");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login: uppercase percent escapes decode");
 	login_with("pwd=x%5b%5e%c3%a9");
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login: lowercase percent escapes decode");
 	login_with("pwd=x%5b%5e%c3%aa");
-	CHECK(stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Location: /login.html?error=1\r\n"),
 	      "login: a wrong password is still refused");
 	login_with("pwd=x%5b%5e%c3%a");
-	CHECK(stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Location: /login.html?error=1\r\n"),
 	      "login: an incomplete percent-encoded character is refused");
 }
 
@@ -1284,7 +1285,7 @@ static void scenario_split_content_type(void)
 	CHECK(stream_len == 0,
 	      "split Content-Type: incomplete header has no response");
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "split Content-Type: field name can span receive events");
 }
 
@@ -1302,7 +1303,7 @@ static void scenario_split_header_terminator(void)
 	CHECK(stream_len == 0,
 	      "split terminator: CRLFCR fragment has no premature response");
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "split terminator: CRLFCRLF can span receive events");
 }
 
@@ -1319,7 +1320,7 @@ static void scenario_header_then_body(void)
 	CHECK(stream_len == 0,
 	      "header-only segment: waits for the declared body");
 	client_send(TCP_ACK | TCP_PSH, "pwd=1234", 8);
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "header-only segment: following body completes login");
 }
 
@@ -1337,7 +1338,7 @@ static void scenario_header_with_partial_body(void)
 	CHECK(stream_len == 0,
 	      "partial body: waits when final header segment has only part of body");
 	client_send(TCP_ACK | TCP_PSH, "1234", 4);
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "partial body: existing body reassembly takes over correctly");
 }
 
@@ -1443,7 +1444,7 @@ static void scenario_fragmented_get_cookie(void)
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
 	CHECK(stream_contains("HTTP/1.1 200 OK\r\n"),
 	      "fragmented GET cookie: protected index is served");
-	CHECK(!stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Content-Length: 64\r\n"),
 	      "fragmented GET cookie: session is not lost on the redirected GET");
 }
 
@@ -1517,7 +1518,7 @@ static void scenario_cookie_with_longer_name(void)
 	strcpy(session_id, "0123456789ab");
 
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && !stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 64\r\n"),
 	      "cookie: another cookie whose name ends in session does not hide ours");
 }
 
@@ -1581,7 +1582,7 @@ static void scenario_login_with_valid_cookie_reuses_its_slot(void)
 	login_session_start();
 	fill_sessions();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login with a valid cookie: accepted");
 	CHECK(strcmp(slot_id(0), "0123456789ab") != 0,
 	      "login with a valid cookie: its own slot gets the new id");
@@ -1602,7 +1603,7 @@ static void scenario_login_without_cookie_replaces_least_recently_used(void)
 	login_session_start();
 	fill_sessions();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(stream_contains("Location: index.html\r\n"),
+	CHECK(stream_contains("Location: /index.html\r\n"),
 	      "login without a cookie: accepted");
 	CHECK(strcmp(slot_id(1), "aaaaaaaaaaaa") != 0,
 	      "login without a cookie: the least recently used slot is taken");
@@ -1620,7 +1621,7 @@ static int cookie_opens(const char *cookie, const char *stored)
 	strcpy(session_id, stored);
 	last_session_use[0] = fake_now;
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	return stream_contains("HTTP/1.1 200 OK\r\n") && !stream_contains("Location: login.html\r\n");
+	return stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 64\r\n");
 }
 
 /* Only the stored session id opens a protected page, and only while it is
@@ -1660,13 +1661,13 @@ static void scenario_session_cookie_must_match(void)
 	strcpy(session_id, "0123456789ab");
 	last_session_use[0] = 0;
 	client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
-	CHECK(stream_contains("Location: login.html\r\n"),
+	CHECK(stream_contains("Content-Length: 6000\r\n"),
 	      "session: an id that has not been used for longer than the timeout is refused");
 	fake_now = 0;
 
 	login_session_start();
 	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
-	CHECK(!stream_contains("Location: index.html\r\n") && !stream_contains("Set-Cookie"),
+	CHECK(stream_contains("Location: /login.html?error=1\r\n") && !stream_contains("Set-Cookie"),
 	      "login: a wrong password gets no session");
 }
 
@@ -1682,10 +1683,39 @@ static void scenario_fragmented_get_without_cookie(void)
 
 	client_send(TCP_ACK | TCP_PSH, first, (int)strlen(first));
 	client_send(TCP_ACK | TCP_PSH, second, (int)strlen(second));
-	CHECK(stream_contains("HTTP/1.1 302 Found\r\n"),
-	      "fragmented GET without cookie: protected file still redirects");
-	CHECK(stream_contains("Location: login.html\r\n"),
-	      "fragmented GET without cookie: authentication is not carried over");
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Content-Length: 6000\r\n"),
+	      "fragmented GET without cookie: the dashboard URL serves login");
+	CHECK(first_body_mismatch() == -1 && stream_len - body_offset() == FILE_LEN,
+	      "fragmented GET without cookie: only the login file body is served");
+}
+
+static void scenario_first_login_navigation(void)
+{
+	static const char root[] = "GET / HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char asset[] = "GET /app.js HTTP/1.1\r\nHost: sw\r\n\r\n";
+	static const char auth_asset[] =
+		"GET /app.js HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n";
+
+	session_start(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, root, (int)strlen(root));
+	drain(MSS_FULL);
+	CHECK(stream_contains("HTTP/1.1 200 OK\r\n") && stream_contains("Cache-Control: no-store\r\n")
+	      && !stream_contains("Location:") && first_body_mismatch() == -1 && stream_len - body_offset() == FILE_LEN,
+	      "first navigation: the root serves the complete login page without a redirect");
+
+	session_start(MSS_FULL);
+	client_send(TCP_ACK | TCP_PSH, asset, (int)strlen(asset));
+	CHECK(stream_contains("HTTP/1.1 302 Found\r\n") && stream_contains("Location: /login.html\r\n")
+	      && stream_contains("Content-Length: 0\r\n"),
+	      "first navigation: JavaScript stays protected behind login");
+
+	session_start(MSS_FULL);
+	strcpy(session_id, "0123456789ab");
+	client_send(TCP_ACK | TCP_PSH, auth_asset, (int)strlen(auth_asset));
+	CHECK(stream_contains("Content-Encoding: gzip\r\n") && stream_contains("Content-Length: 16\r\n")
+	      && stream_len - body_offset() == 16,
+	      "static gzip response: Content-Length counts bytes on the wire");
 }
 
 static void scenario_post_path_without_separator(void)
@@ -1828,7 +1858,7 @@ static void scenario_split_method_names(void)
 		if (stream_len)
 			post_waits = 0;
 		client_send(TCP_ACK | TCP_PSH, post + split, (int)strlen(post) - split);
-		if (!stream_contains("Location: index.html\r\n"))
+		if (!stream_contains("Location: /index.html\r\n"))
 			post_ok = 0;
 	}
 	CHECK(post_waits, "split POST method: incomplete verb waits for the header");
@@ -2199,6 +2229,7 @@ int main(int argc, char **argv)
 	scenario_cookie_with_longer_name();
 	scenario_split_get_header_terminator();
 	scenario_fragmented_get_without_cookie();
+	scenario_first_login_navigation();
 	scenario_post_path_without_separator();
 	scenario_factory_reset();
 	scenario_get_header_timeout();

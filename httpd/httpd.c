@@ -21,6 +21,8 @@
 __xdata uint16_t session_timeout = SESSION_TIMEOUT_DEFAULT;
 
 #define CMARK_S 6
+#define LOGIN_REDIRECT "HTTP/1.1 302 Found\r\nConnection: close\r\n" \
+		       "Content-Length: 0\r\nCache-Control: no-store\r\nLocation: "
 
 #ifdef TELNET_CONSOLE
 #include "telnetd.h"
@@ -270,8 +272,7 @@ void send_bad_request(void)
 
 void send_to_login(void)
 {
-	slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\n" \
-			      "Location: login.html\r\n\r\n");
+	slen = strtox(outbuf, LOGIN_REDIRECT "/login.html\r\n\r\n");
 }
 
 
@@ -660,13 +661,13 @@ static void run_login_body(__xdata uint8_t *body)
 	if (content_length >= 4 && strstart(body, "pwd=") && password_matches(body + 4)) {
 		dbg_string("Password accepted!\n");
 		read_reg_timer(&now);
-		slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: index.html\r\n" \
+		slen = strtox(outbuf, LOGIN_REDIRECT "/index.html\r\n"
 				      "Set-Cookie: session=");
 		session_new();
 		slen += strtox(outbuf + slen, "; SameSite=Strict\r\n\r\n");
 	} else {
 		dbg_string("Password invalid!\n");
-		slen = strtox(outbuf, "HTTP/1.1 302 Found\r\nConnection: close\r\nLocation: login.html\r\n\r\n");
+		slen = strtox(outbuf, LOGIN_REDIRECT "/login.html?error=1\r\n\r\n");
 	}
 }
 
@@ -1147,6 +1148,12 @@ newdata:
 			}
 		} else {
 			dbg_string("Have entry, authenticated: "); dbg_byte(authenticated); dbg_char('\n');
+			/* Serve login at both dashboard URLs in the first connection. */
+			if (!authenticated && f_data[entry].start == FDATA_START_index_html) {
+				entry = 0;
+				while (f_data[entry].start != FDATA_START_login_html)
+					entry++;
+			}
 			if (!authenticated && !(f_data[entry].start == FDATA_START_login_html
 						|| f_data[entry].start == FDATA_START_favicon_ico)) {
 				send_to_login();
@@ -1163,9 +1170,15 @@ newdata:
 			slen += strtox(outbuf + slen, "; charset=UTF-8\r\n");
 			if (f_data[entry].gzip)
 				slen += strtox(outbuf + slen, "Content-Encoding: gzip\r\n");
-			slen += strtox(outbuf + slen, "Cache-Control: max-age=60, must-revalidate\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'\r\n\r\n");
-
 			len_left = f_data[entry].len;
+			str_code_to_html("Content-Length: ");
+			itoa16_html(len_left);
+			if (f_data[entry].mime == mime_HTML)
+				str_code_to_html("\r\nCache-Control: no-store");
+			else
+				str_code_to_html("\r\nCache-Control: max-age=60, must-revalidate");
+			str_code_to_html("\r\nConnection: close\r\nAccess-Control-Allow-Origin: *\r\nContent-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'self'\r\n\r\n");
+
 			if (len_left > (TCP_OUTBUF_SIZE - slen)) {
 				cont_len = len_left - (TCP_OUTBUF_SIZE - slen);
 				len_left = TCP_OUTBUF_SIZE - slen;
