@@ -53,6 +53,7 @@ static struct argp_option options[] = {
     { "prefix", 'p', "FILE", 0, "Prefix for header and index file generation"},
     { "bank", 'b', "BANKNAME", 0, "Generate #pragma with given bank-name"},
     { "gzip", 'z', 0, 0, "gzip-compress the added files"},
+    { "no-terminator", 'n', 0, 0, "Insert a single file without a trailing NUL"},
     { 0 }
 };
 
@@ -306,6 +307,12 @@ int main(int argc, char **argv)
 	argp_parse(&argp, argc, argv, 0, &arg_index, &arguments);
 	if (!arg_index)
 		argp_usage (0);
+	if (!arguments.data_file || arguments.address < 0 || arguments.address >= BUFFER_SIZE ||
+	    arguments.size < 0 || arguments.size > BUFFER_SIZE || arguments.limit < 0 ||
+	    arguments.limit > BUFFER_SIZE) {
+		fprintf(stderr, "Invalid data file or image bounds\n");
+		return 5;
+	}
 
 	memset(buffer, 0, BUFFER_SIZE);
 
@@ -317,14 +324,14 @@ int main(int argc, char **argv)
 			return 5;
 		}
 
-		fseek(inptr, 0L, SEEK_END);
-		filesize = ftell(inptr);
+		long input_size = fseek(inptr, 0L, SEEK_END) ? -1 : ftell(inptr);
 		rewind(inptr);
-		printf("Input file size: %ld\n", filesize);
-		if (filesize > BUFFER_SIZE) {
-			printf("File too large.\n");
+		printf("Input file size: %ld\n", input_size);
+		if (input_size <= 0 || input_size > BUFFER_SIZE) {
+			fprintf(stderr, "Input image size is outside the supported range\n");
 			return 5;
 		}
+		filesize = input_size;
 		size_t bytes_read = fread(buffer, 1, sizeof(buffer), inptr);
 
 		printf("Bytes read: %ld\n", bytes_read);
@@ -429,6 +436,10 @@ int main(int argc, char **argv)
 		fprintf(stderr, "Data ends at 0x%x, over limit 0x%x by %d bytes\n", end_addr, arguments.limit, end_addr - arguments.limit);
 		return 5;
 	}
+	if (filesize && (size_t)end_addr > filesize) {
+		fprintf(stderr, "Data ends at 0x%x beyond the image size %zu\n", end_addr, filesize);
+		return 5;
+	}
 
 	ibuf_p += snprintf(&ibuf[ibuf_p], INDEX_SIZE - ibuf_p, "  {0, 0, 0}\n};\n");
 	// fbuf_p += snprintf(&fbuf[fbuf_p], DEF_SIZE - fbuf_p, "};\n");
@@ -444,10 +455,10 @@ int main(int argc, char **argv)
 			printf("Cannot open %s\n", arguments.output_file);
 			return 5;
 		}
-		size_t written = write(outptr, buffer, filesize);
-		close(outptr);
+		ssize_t written = write(outptr, buffer, filesize);
+		int close_status = close(outptr);
 
-		if (written != filesize) {
+		if (written != (ssize_t)filesize || close_status < 0) {
 			printf("Error writing output file.\n");
 			if (arguments.overwrite)
 				unlink(tmpfilename);
