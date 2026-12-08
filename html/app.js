@@ -1280,6 +1280,7 @@ var CONF_CMDS = [
     /^gw\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^netmask\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+(on|off)$/,
+    /^poe\s+port\s+[1-8]\s+(on|off)$/,
     /^syslog\s+ip\s+(\d{1,3}\.){3}\d{1,3}$/,
     /^syslog\s+port\s+\d{1,5}$/,
     /^session\s+\d{1,5}$/,
@@ -2152,6 +2153,9 @@ function buildPorts() {
             max: "16383",
             value: parseInt(p.mtu, 16),
         }));
+        var poeCell = tr.insertCell();
+        poeCell.id = "ppoe" + i;
+        poeCell.hidden = true;
         tr.insertCell().appendChild(h("button", {
             class: "ctl",
             text: t("c_apply"),
@@ -2159,6 +2163,40 @@ function buildPorts() {
                 applyPort(i)
             }
         }));
+    });
+}
+
+async function loadPoePorts() {
+    if (!S.info.poe || curTab !== "ports") return;
+    $("pt-poe").hidden = false;
+    var states = await getJSON("/poe.json").catch(function() { return []; });
+    S.ports.forEach(function(port) {
+        var cell = $("ppoe" + (port.port - 1));
+        if (!cell) return;
+        cell.hidden = false;
+        var state = states.find(function(item) { return item.port === port.port; });
+        if (!state || typeof state.admin !== "boolean") {
+            cell.textContent = "–";
+            return;
+        }
+        var input = h("input", {
+            type: "checkbox",
+            "aria-label": t("c_port") + " " + port.port + " PoE",
+            onchange: async function() {
+                this.disabled = true;
+                try {
+                    await postCmd("poe port " + port.port + (this.checked ? " on" : " off"));
+                } catch (error) {
+                    this.checked = state.admin;
+                } finally {
+                    this.disabled = false;
+                }
+                await loadPoePorts();
+            }
+        });
+        input.checked = state.admin;
+        cell.replaceChildren(h("label", {class: "switch"}, [input, h("i")]));
+        if (state.on) cell.append(" " + (state.v * state.ma / 1000).toFixed(1) + " W");
     });
 }
 
@@ -2220,6 +2258,9 @@ function applyPort(i) {
 tabHooks.ports = {
     enter: function() {
         needPorts(portsStatus);
+        pollInfo().then(function() {
+            if (S.info.poe) return pollStatus().then(loadPoePorts);
+        }).catch(function() {});
         eeePoller.start();
     },
     leave: function() {
@@ -4767,7 +4808,7 @@ var CONF_OVERWRITE = [
     /^l2\s+static\s+\d{1,2}\b/, /^wol\s+schedule\s+[1-8]\b/, /^l2\s+aging\b/, /^(igmp|mld)\b/, /^mtu\s+\d{1,2}\b/, /^storm\s+\d{1,2}\s+(bcast|mcast|ucast|umcast)\b/,
     /^acl\s+\d{1,2}\b/, /^acl\s+(meter|field)\s+\d{1,2}\b/, /^acl\s+counter\s+\d{1,2}\s+(mode|width)\b/, /^acl\s+gpio\s+([0-3]|polarity)\b/, /^acl\s+default\b/, /^dhcp\s+snooping\s+trust\b/,
 ];
-var CONF_TOGGLE = [/^(snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
+var CONF_TOGGLE = [/^(snmp|dot1x)\s+(on|off)$/, /^(dhcpd|dhcp snooping)\s+(on|off)$/, /^(syslog)\s+(on|off)$/, /^(ntp)\s+(on|off)$/, /^(stp)\s+(on|off)$/, /^(lldp)\s+(on|off)$/, /^(poe port [1-8])\s+(on|off)$/, /^(stp\s+(port\s+\d{1,2}|lag\s+[1-4]))\s+(on|off)$/];
 
 function mergeConf(base, texts) {
     var conf = base.slice();

@@ -34,6 +34,9 @@
 #include "machine.h"
 #include "phy.h"
 #include "syslog.h"
+#ifdef POE_RTL8238B
+#include "poe.h"
+#endif
 #ifdef TELNET_CONSOLE
 #include "telnetd.h"
 #endif
@@ -1877,6 +1880,9 @@ void main(void)
 	early_boot_handle_button();
 
 	leds_control_init();
+#ifdef POE_RTL8238B
+	poe_bringup();
+#endif
 	execute_config();
 	if (ntp_state.enabled && !ntp_state.conn)
 		ntp_start();

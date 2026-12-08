@@ -1066,6 +1066,10 @@ newdata:
 				send_traffic(!query_args || !is_word(query_args, "errors=0"));
 			} else if (!strcmp(q, "/information.json")) {
 				send_basic_info();
+#ifdef POE_RTL8238B
+			} else if (!strcmp(q, "/poe.json")) {
+				send_poe();
+#endif
 			} else if (!strcmp(q, "/vlan.json")) {
 				if (!query_args || !strstart(query_args, "vid=") ||
 				    parse_short(query_args + sizeof("vid=") - 1) || send_vlan(short_parsed))

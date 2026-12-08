@@ -2,6 +2,16 @@ IMAGESIZE = 524288
 DEFAULT_CONFIG_LOCATION = 454656
 CONFIG_LOCATION = 458752
 HTML_LOCATION = 262144
+HTML_LIMIT = $(DEFAULT_CONFIG_LOCATION)
+ifneq ($(strip $(PSE_IMAGE)),)
+ifneq ($(MACHINE),KEEPLINK_KP_9000_9XHPML_X_V3_1)
+$(error PSE_IMAGE requires MACHINE=KEEPLINK_KP_9000_9XHPML_X_V3_1)
+endif
+PSE_LOCATION = 393216
+PSE_LIMIT = 425984
+PSE_SHA256 = 401d91bd543feb573ef9ecb99644c456c6f382cecbfcc346ffe89ea4f0d5676b
+HTML_LIMIT = $(PSE_LOCATION)
+endif
 
 # Startup configuration embedded in the image. Override it to build a specific
 # machine with its own configuration: make MACHINE=<name> CONFIG=<file>
@@ -123,6 +133,9 @@ endif
 ifeq ($(TELNET),1)
 	CC_FLAGS += -DTELNET_CONSOLE
 endif
+ifneq ($(strip $(PSE_IMAGE)),)
+	CC_FLAGS += -DPOE_RTL8238B -DPSE_IMG_ADDR=$(PSE_LOCATION)UL
+endif
 
 ifeq ($(CI),1)
 	CC_FLAGS += --Werror
@@ -173,7 +186,7 @@ all:
 	@echo "       See machine/machines.json and machine/pcb/*.c for supported targets." >&2
 	@false
 else
-all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) | tools
+all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) $(PSE_IMAGE) | tools
 	@set -eu; \
 	version=$$(sed -n 's/^#define VERSION_SW "\(.*\)"$$/\1/p' "$(VERSION_HEADER)"); \
 	stem="$$version-$(MACHINE)"; \
@@ -188,7 +201,11 @@ all: $(VERSION_HEADER) $(BUILDDIR)/rtlplayground.img $(CONFIG) $(CONFIG_STAMP) |
 	"$(TOOLS_BUILDDIR)/imagebuilder" -i "$(BUILDDIR)/rtlplayground.img" "$$tmp"; \
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(DEFAULT_CONFIG_LOCATION) -s $(IMAGESIZE) -l $(CONFIG_LOCATION) -d "$(CONFIG)" "$$tmp"; \
 	"$(TOOLS_BUILDDIR)/fileadder" -a $(CONFIG_LOCATION) -s $(IMAGESIZE) -l $(IMAGESIZE) -d "$(CONFIG)" "$$tmp"; \
-	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -z -d "$(HTML_MIN)" -b BANK1 "$$tmp"; \
+	if [ -n "$(PSE_IMAGE)" ]; then \
+		printf '%s  %s\n' '$(PSE_SHA256)' '$(PSE_IMAGE)' | sha256sum --check --status || { echo 'ERROR: Expected the verified RTL8238B image for this board.' >&2; exit 1; }; \
+		"$(TOOLS_BUILDDIR)/fileadder" -n -a $(PSE_LOCATION) -s $(IMAGESIZE) -l $(PSE_LIMIT) -d "$(PSE_IMAGE)" "$$tmp"; \
+	fi; \
 	"$(TOOLS_BUILDDIR)/crc_calculator" -u "$$tmp"; \
 	chmod 0644 "$$tmp"; \
 	mv -f "$$tmp" "$$out"; \
@@ -312,6 +329,9 @@ endif
 ifeq ($(TELNET),1)
 SRCS += telnetd.c
 endif
+ifneq ($(strip $(PSE_IMAGE)),)
+SRCS += poe_rtl8238b.c
+endif
 
 OBJS = ${SRCS:%.c=$(BUILDDIR)/%.rel}
 MACHINE_OBJ = $(BUILDDIR)/$(MACHINE_SRC:.c=.rel)
@@ -342,7 +362,7 @@ $(HTML_MIN_STAMP): $(HTML) $(WEB_SCRIPTS) $(HTML_MIN_LIST) tools/minify.py tools
 	@touch $@
 
 html_data.c html_data.h &: $(HTML_MIN_STAMP) | tools
-	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(DEFAULT_CONFIG_LOCATION) -b BANK1 -z -d $(HTML_MIN) -p html_data
+	"$(TOOLS_BUILDDIR)/fileadder" -a $(HTML_LOCATION) -s $(IMAGESIZE) -l $(HTML_LIMIT) -b BANK1 -z -d $(HTML_MIN) -p html_data
 
 $(VERSION_HEADER): FORCE $(MACHINE_DESCRIPTOR) $(MACHINE_SRC) $(CONFIG)
 	@test -n "$(GIT_VERSION)" || { echo "ERROR: Could not determine the source Git hash." >&2; exit 1; }

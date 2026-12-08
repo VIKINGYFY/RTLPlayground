@@ -36,6 +36,9 @@ void l2_delete(uint16_t idx);
 void send_mirror(void);
 void send_isolation(void);
 void send_config(void) __banked;
+#ifdef POE_RTL8238B
+void send_poe(void) __banked;
+#endif
 void send_cmd_log(void) __banked;
 void send_lag(void);
 void send_stp(void) __banked;

@@ -5,6 +5,9 @@
 #include "machine.h"
 #include "page_impl.h"
 #include "debug.h"
+#ifdef POE_RTL8238B
+#include "poe.h"
+#endif
 
 #pragma codeseg BANK5
 #pragma constseg BANK5
@@ -17,6 +20,36 @@ extern __xdata uint32_t cont_addr;
 extern __xdata uint8_t cmd_history[CMD_HISTORY_SIZE];
 extern __xdata uint16_t cmd_history_ptr;
 extern __xdata struct flash_region_t flash_region;
+
+#ifdef POE_RTL8238B
+void send_poe(void) __banked
+{
+	static __xdata uint8_t port;
+
+	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
+	char_to_html('[');
+	for (port = 0; port < POE_PORT_COUNT; port++) {
+		if (port)
+			char_to_html(',');
+		str_code_to_html("{\"port\":");
+		itoa_html(port + 1);
+		if (poe_get_port(port)) {
+			str_code_to_html(",\"admin\":");
+			bool_to_json(poe_status.admin);
+			str_code_to_html(",\"on\":");
+			bool_to_json(poe_status.on);
+			str_code_to_html(",\"class\":");
+			itoa_html(poe_status.class_id);
+			str_code_to_html(",\"v\":");
+			itoa_html(poe_status.volts);
+			str_code_to_html(",\"ma\":");
+			itoa16_html(poe_status.milliamps);
+		}
+		char_to_html('}');
+	}
+	char_to_html(']');
+}
+#endif
 
 void send_config(void) __banked
 {

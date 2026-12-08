@@ -32,6 +32,9 @@
 #include "sfp.h"
 #include "dhcp.h"
 #include "syslog.h"
+#ifdef POE_RTL8238B
+#include "poe.h"
+#endif
 #ifdef TELNET_CONSOLE
 #include "telnetd.h"
 #endif
@@ -2424,6 +2427,18 @@ void cmd_parser(void) __banked
 			parse_port();
 		} else if (cmd_compare(0, "mtu")) {
 			parse_mtu();
+#ifdef POE_RTL8238B
+		} else if (cmd_compare(0, "poe")) {
+			if (cmd_words_len == 4 && cmd_compare(1, "port") &&
+			    atoi_byte(cmd_words_b[2]) == 1 && atoi_results_u8 >= 1 &&
+			    atoi_results_u8 <= POE_PORT_COUNT &&
+			    (cmd_buffer[cmd_words_b[2] + 1] == 0 || cmd_buffer[cmd_words_b[2] + 1] == ' ') &&
+			    (cmd_compare(3, "on") || cmd_compare(3, "off"))) {
+				if (!poe_set_port(atoi_results_u8 - 1, cmd_compare(3, "on")))
+					cmd_error("PoE port change could not be confirmed\n");
+			} else
+				cmd_error("poe port <1-8> <on|off>\n");
+#endif
 #ifdef TELNET_CONSOLE
 		} else if (cmd_compare(0, "telnet")) {
 			if (cmd_words_len == 1)

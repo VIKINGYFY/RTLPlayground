@@ -345,6 +345,8 @@ A build with `TELNET=1` adds a separate Telnet console slot. Enable it from
 administrator password in cleartext on TCP port 23. Use `telnet off` to
 close the listener and the active session. Enable it again after each reboot.
 
+The KP-9000-9XHPML-X V3.1 can be built with an [RTL8238B PoE controller image](doc/poe-rtl8238b.md).
+
 ## (9) The command line
 
 The command line is very rudimentary and mostly for testing purposes.
