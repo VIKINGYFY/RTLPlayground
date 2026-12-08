@@ -37,14 +37,10 @@ the waiver file lists.
 Run it from the repository root.
 """
 import argparse
+import json
 import os
 import re
 import sys
-
-if __package__:
-    from .machine_config import MachineConfigError, load_machine_configs
-else:
-    from machine_config import MachineConfigError, load_machine_configs
 
 ALLOWED_EXT_SUFFIXES = {'POE', 'VLANSW', 'UNMANAGED', '1S1C', '2C', '1C'}
 # MACHINE_CHIPSET is compared with the numeric RTL837x macros of machine.h, so
@@ -173,6 +169,23 @@ class UnknownMachine(Exception):
     pass
 
 
+def load_machine_configs(path):
+    with open(path, encoding='utf-8') as fh:
+        entries = json.load(fh)
+    if not isinstance(entries, list):
+        raise ValueError('expected an array of machine profiles')
+    machines = {}
+    for index, entry in enumerate(entries, 1):
+        for field in ('machine', 'pcb', 'friendly_name'):
+            if not isinstance(entry, dict) or not isinstance(entry.get(field), str) or not entry[field].strip():
+                raise ValueError('entry %d requires a non-empty %s string' % (index, field))
+        name = entry['machine']
+        if name in machines:
+            raise ValueError('duplicate machine %s' % name)
+        machines[name] = entry
+    return machines
+
+
 def load_waiver(path):
     """Read a waiver file into the set of report lines it waives.
 
@@ -229,7 +242,7 @@ class Checker:
         try:
             self.machine_configs = load_machine_configs(
                 self.path('machine/machines.json'))
-        except MachineConfigError as exc:
+        except (OSError, ValueError) as exc:
             self.add('machine-config-invalid',
                      'machine/machines.json: %s' % exc)
         self.machines = {
