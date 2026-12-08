@@ -204,6 +204,21 @@ static void test_sds_reg04_and_patch_table(void)
 	CHECK(!has_sds_write(0, 0x28, 0x07, 0x1201),
 	      "Default non-N board keeps 2.5G _a SerDes AN patch table");
 #endif
+
+	reset_env();
+	sds_pcs_config(0, SDS_1000BASEX, true);
+	CHECK(has_sds_write(0, 0x24, 0x07, 0x1201) && has_sds_write(0, 0x24, 0x15, 0xE7C1),
+	      "1G SerDes AN patch table applies its 1.25G entries");
+
+	reset_env();
+	sds_pcs_config(1, SDS_100FX, true);
+#if RTLP_TEST_PATCH_B
+	CHECK(has_sds_write(1, 0x26, 0x07, 0x1201) && has_sds_write(1, 0x26, 0x15, 0xE7C1),
+	      "SE106 non-N loads 100FX _b SerDes AN patch table");
+#else
+	CHECK(!has_sds_write(1, 0x26, 0x07, 0x1201),
+	      "Default non-N board keeps 100FX _a SerDes AN patch table");
+#endif
 }
 
 static bool has_sds_mod(uint8_t sds, uint8_t page, uint8_t reg)
