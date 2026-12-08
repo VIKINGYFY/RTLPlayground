@@ -2125,7 +2125,8 @@ function buildPorts() {
             class: "switch"
         }, [h("input", {
             type: "checkbox",
-            id: "pen" + i
+            id: "pen" + i,
+            onchange: function() { this.dataset.dirty = "1"; }
         }), h("i")]);
         sw.firstChild.defaultChecked = p.enabled;
         sw.firstChild.checked = p.enabled;
@@ -2206,10 +2207,10 @@ function portsStatus() {
         var i = p.port - 1,
             el = $("plink" + i);
         var mc = $("pmac" + i);
-        if (mc) mc.textContent = parseInt(p.macs, 16) & 0x1fff;
+        if (mc) mc.textContent = p.macs == null ? "–" : parseInt(p.macs, 16) & 0x1fff;
         if (el) el.innerHTML = linkBadge(p);
         var enabled = $("pen" + i);
-        if (p.isSFP && enabled) {
+        if (enabled && !enabled.dataset.dirty) {
             enabled.checked = p.enabled;
         }
         var sel = $("pspd" + i),
@@ -2229,6 +2230,9 @@ function applyPort(i) {
     var en = enabled.checked;
     var speed = $("pspd" + i);
     var spd = speed.value;
+    var changeSpeed = speed.dataset.dirty && (p.isSFP || en);
+    var changeEnabled = !p.isSFP && enabled.dataset.dirty && en !== !!p.enabled;
+    if (en === !!p.enabled) delete enabled.dataset.dirty;
     var mtuInput = $("pmtu" + i);
     var mtu = mtuInput.valueAsNumber;
     var oldName = p.name || "";
@@ -2240,10 +2244,10 @@ function applyPort(i) {
         cmds.push("port " + p.port + " name" + (name ? " " + name : ""));
     }
     if (p.isSFP) {
-        if (speed.dataset.dirty) cmds.push("sfp " + p.port + " " + spd);
-    } else if (!en) {
-        cmds.push("port " + p.port + " off");
-    } else cmds.push("port " + p.port + " " + spd);
+        if (changeSpeed) cmds.push("sfp " + p.port + " " + spd);
+    } else if (changeEnabled || changeSpeed) {
+        cmds.push("port " + p.port + " " + (en ? spd : "off"));
+    }
     if (!mtuInput.checkValidity()) {
         toast(t("pt_mtu_err"), "err");
         return;
@@ -2251,16 +2255,18 @@ function applyPort(i) {
     if (Number.isFinite(mtu) && mtu !== parseInt(p.mtu, 16)) cmds.push("mtu " + p.port + " " + mtu);
     if (!cmds.length) return;
     postCmds(cmds).then(function() {
-        if (speed.value === spd) delete speed.dataset.dirty;
+        if (changeSpeed && speed.value === spd) delete speed.dataset.dirty;
+        if (changeEnabled && enabled.checked === en) delete enabled.dataset.dirty;
         return pollStatus();
     }).catch(function() {});
 }
 tabHooks.ports = {
     enter: function() {
-        needPorts(portsStatus);
-        pollInfo().then(function() {
-            if (S.info.poe) return pollStatus().then(loadPoePorts);
-        }).catch(function() {});
+        needPorts(function() {
+            portsStatus();
+            var info = S.info.sw_ver ? Promise.resolve() : pollInfo();
+            info.then(loadPoePorts).catch(function() {});
+        });
         eeePoller.start();
     },
     leave: function() {
