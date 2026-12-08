@@ -1677,8 +1677,8 @@ function pollStatus() {
         getJSON("/traffic.json")
     ]).then(function([s,t]) {
         byPort(s);
-        byPort(t);
-        s = s.map((item,i) => ({ ...item, ...t[i]}));
+        var traffic = new Map(t.map(function(port) { return [port.port, port]; }));
+        s = s.map(function(port) { return {...port, ...traffic.get(port.port)}; });
         S.ports = s;
         var now = Date.now();
         if (!S.n) {
@@ -1687,12 +1687,17 @@ function pollStatus() {
         }
         if (S.prev) {
             var dt = (now - S.prevT) / 1000;
-            if (dt > 0.2) s.forEach(function(p, i) {
-                var q = S.prev[i];
-                if (q) S.rates[p.port - 1] = {
-                    tx: Number(BigInt(p.txG) - BigInt(q.txG)) / dt,
-                    rx: Number(BigInt(p.rxG) - BigInt(q.rxG)) / dt,
-                };
+            var previous = new Map(S.prev.map(function(port) { return [port.port, port]; }));
+            if (dt > 0.2) s.forEach(function(p) {
+                var q = previous.get(p.port);
+                if (q && p.txG != null && p.rxG != null && q.txG != null && q.rxG != null) {
+                    var tx = BigInt(p.txG) - BigInt(q.txG);
+                    var rx = BigInt(p.rxG) - BigInt(q.rxG);
+                    S.rates[p.port - 1] = {
+                        tx: tx >= 0 ? Number(tx) / dt : null,
+                        rx: rx >= 0 ? Number(rx) / dt : null,
+                    };
+                } else delete S.rates[p.port - 1];
             });
         }
         S.prev = s;
@@ -1738,8 +1743,7 @@ function portTip(i) {
 function buildStrip() {
     var st = $("strip");
     st.innerHTML = "";
-    for (var i = 0; i < S.n; i++)(function(i) {
-        var p = S.ports[i] || {};
+    S.ports.forEach(function(p, i) {
         st.appendChild(h("div", {
             class: "port" + (p.isSFP ? " sfp" : ""),
             id: "pp" + i,
@@ -1754,7 +1758,7 @@ function buildStrip() {
         }, [
             h("span", {
                 class: "pn",
-                text: String(i + 1)
+                text: String(p.port)
             }),
             h("i", {
                 class: "jack"
@@ -1765,13 +1769,12 @@ function buildStrip() {
                 text: "..."
             }),
         ]));
-    })(i);
+    });
 }
 
 function updateStrip() {
-    S.ports.forEach(function(p) {
-        var i = p.port - 1,
-            el = $("pp" + i),
+    S.ports.forEach(function(p, i) {
+        var el = $("pp" + i),
             lb = $("ppl" + i);
         if (!el) return;
         el.classList.toggle("dis", !p.enabled);
@@ -2030,17 +2033,17 @@ function dashStatus() {
             }));
         });
     }
-    S.ports.forEach(function(p) {
-        var r = tb.rows[p.port - 1];
+    S.ports.forEach(function(p, i) {
+        var r = tb.rows[i];
         if (!r) return;
         var rt = S.rates[p.port - 1];
         r.cells[0].textContent = portLabel(p);
         r.cells[1].innerHTML = linkBadge(p);
         r.cells[2].textContent = rangeStr(dashVlans[p.port] || []);
-        setPacketCount(r.cells[3], rt ? Math.round(rt.tx) : null);
+        setPacketCount(r.cells[3], rt && rt.tx != null ? Math.round(rt.tx) : null);
         setPacketCount(r.cells[4], p.txG);
         setPacketCount(r.cells[5], p.txB);
-        setPacketCount(r.cells[6], rt ? Math.round(rt.rx) : null);
+        setPacketCount(r.cells[6], rt && rt.rx != null ? Math.round(rt.rx) : null);
         setPacketCount(r.cells[7], p.rxG);
         setPacketCount(r.cells[8], p.rxB);
     });
@@ -2178,8 +2181,9 @@ function portsStatus() {
 }
 
 function applyPort(i) {
-    var p = S.ports[i],
+    var p = S.ports.find(function(port) { return port.port === i + 1; }),
         cmds = [];
+    if (!p) return;
     var name = $("pname" + i).value.trim();
     var enabled = $("pen" + i);
     var en = enabled.checked;
