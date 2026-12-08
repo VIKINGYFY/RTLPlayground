@@ -191,16 +191,7 @@ static __code const struct sds_patch_entry patch_data_mac[] = {
 	LAST
 };
 
-static __code const struct sds_patch_entry patch_data_phy[] = {
-	{0x06, 0x12, 0x5078},
-	{0x06, 0x03, 0xc45c},
-	{0x06, 0x1E, 0x000C},
-	{0x06, 0x1F, 0x2100},
-	LAST
-};
-
-
-void static serdes_off(uint8_t sds) {
+static void serdes_off(uint8_t sds) {
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK, SDS_FRC_RX_EN_VAL_MASK | SDS_FRC_RX_EN_ON_MASK);
 	// Delay 20mS
@@ -224,7 +215,7 @@ void static serdes_off(uint8_t sds) {
 	delay(10);
 }
 
-void static serdes_on(uint8_t sds) {
+static void serdes_on(uint8_t sds) {
 
 	sds_modify(sds, SDS_PAGE_FRC, SDS_REG_FRC, SDS_FRC_CMU_EN_ON_MASK | SDS_FRC_CMU_EN_VAL_MASK, SDS_FRC_CMU_EN_ON_MASK);
 	// Delay 20mS
@@ -257,7 +248,7 @@ void static serdes_on(uint8_t sds) {
 	delay(10);
 }
 
-void static serdes_reset_x(uint8_t sds) {
+static void serdes_reset_x(uint8_t sds, bool log_inactive) {
 	uint16_t val;
 	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
 	val = SFR_DATA_U16;
@@ -270,7 +261,8 @@ void static serdes_reset_x(uint8_t sds) {
 
 	bool sig_ok = (val & SDS_CTRL01_XSG_STS_SIG_OK) != 0;
 	if (!sig_ok) {
-		print_string("No reset because not active\n");
+		if (log_inactive)
+			print_string("No reset because not active\n");
 		return;
 	}
 	
@@ -298,7 +290,7 @@ reset:
 	delay(4);
 }
 
-void static serdes_reset_r(uint8_t sds) {
+static void serdes_reset_r(uint8_t sds, bool log_inactive) {
 	uint16_t val;
 
 	sds_read(sds, SDS_PAGE_FRC, SDS_REG_FRC);
@@ -340,7 +332,8 @@ void static serdes_reset_r(uint8_t sds) {
 	return;
 
 no_reset:
-	print_string("No reset because not active\n");
+	if (log_inactive)
+		print_string("No reset because not active\n");
 	return;
 
 reset:
@@ -360,16 +353,16 @@ reset:
 	delay(4);
 }
 
-void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
+static void serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 	__code const struct sds_patch_entry *ptr;
 
-	bool isN = machine_detected.isN;
+	bool use_patch_b = machine_detected.isN || machine.sds_an_patch_b;
 
 	switch (interface) {
 		case SDS_10G_QXGMII:
 		case SDS_10GBASER:
 		case SDS_10G_USXGMII:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_10p3125g_a: ");
 				ptr = patch_an_10p3125g_a;
 			} else {
@@ -379,7 +372,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 			break;
 		case SDS_2G5_SGMII:
 		case SDS_2500BASEX:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_3p125g_a: ");
 				ptr = patch_an_3p125g_a;
 			} else {
@@ -390,7 +383,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 		
 		case SDS_SGMII:
 		case SDS_1000BASEX:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_1p25g_a: ");
 				ptr = patch_an_1p25g_a;
 			} else {
@@ -399,7 +392,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 			}
 			break;
 		case SDS_100FX:
-			if (!isN) {
+			if (!use_patch_b) {
 				print_string_no_syslog("Patch: patch_an_125m_a: ");
 				ptr = patch_an_125m_a;
 			} else {
@@ -424,7 +417,7 @@ void static serdes_an_patch(uint8_t sds, __xdata enum sds_modes interface) {
 	write_char('\n');
 }
 
-void static serdes_mac_patch(uint8_t sds) {
+static void serdes_mac_patch(uint8_t sds) {
 	print_string_no_syslog("Patch: patch_data_mac: ");
 
 	__code const struct sds_patch_entry *ptr = patch_data_mac;
@@ -594,10 +587,34 @@ void sds_pcs_config(uint8_t sds, __xdata enum sds_modes interface, __xdata bool 
 	switch (interface) {
     	case SDS_10G_USXGMII:
 		case SDS_10GBASER:
-			serdes_reset_r(sds);
+			serdes_reset_r(sds, true);
 			break;
 		default:
-			serdes_reset_x(sds);
+			serdes_reset_x(sds, true);
+			break;
+	}
+}
+
+void sds_poll_recovery(uint8_t sds) __banked
+{
+	uint8_t mode;
+
+	reg_read_m(RTL837X_REG_SDS_MODES);
+	if (sds == 0)
+		mode = sfr_data[3] & 0x1f;
+	else
+		mode = ((sfr_data[2] & 0x03) << 3) | (sfr_data[3] >> 5);
+
+	if (mode == SDS_OFF)
+		return;
+
+	switch (mode) {
+		case SDS_10G_USXGMII:
+		case SDS_10GBASER:
+			serdes_reset_r(sds, false);
+			break;
+		default:
+			serdes_reset_x(sds, false);
 			break;
 	}
 }

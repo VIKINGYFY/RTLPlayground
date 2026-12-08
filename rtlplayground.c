@@ -1301,6 +1301,12 @@ static void handle_tick(void)
 			igmp_tick();
 		dhcpd_tick();
 		wol_tick();
+		for (uint8_t sds = 0; sds < 2; sds++) {
+			if (machine.sds_settings[sds].usage == SDS_SFP ||
+			    (machine.sds_settings[sds].usage == SDS_EPHY &&
+			     machine.sds_settings[sds].sds_settings_t.ephy.type == RTL8221B))
+				sds_poll_recovery(sds);
+		}
 		link_irq = 1;
 		// Age the ARP cache: uip_arp_timer() expects a 10 s cadence
 		if (++arp_age_secs >= 10) {

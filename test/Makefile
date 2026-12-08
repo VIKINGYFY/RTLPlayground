@@ -42,6 +42,8 @@ TESTS = $(BUILDDIR)/test_cmd_editor \
         $(BUILDDIR)/test_ping \
         $(BUILDDIR)/test_wol \
         $(BUILDDIR)/test_gpio_exp \
+        $(BUILDDIR)/test_serdes_se106 \
+        $(BUILDDIR)/test_serdes_dx1006n \
         $(BUILDDIR)/test_uip_split
 
 # The table tests link the register mock and one environment file; stub/
@@ -102,6 +104,12 @@ $(BUILDDIR)/test_igmp: test_igmp.c $(SRCROOT)/rtl837x_igmp.c | $(BUILDDIR)
 # rtl837x_pins.c is compiled UNMODIFIED from the firmware tree.
 $(BUILDDIR)/test_gpio_exp: test_gpio_exp.c hw_mock.c $(SRCROOT)/rtl837x_pins.c hw_mock.h | $(BUILDDIR)
 	$(CC) $(CFLAGS) $(filter %.c,$^) -o $@ $(LDFLAGS)
+
+# rtl837x_phy.c, rtl837x_serdes.c, and sfp.c compiled UNMODIFIED for SE106 vs DX-1006N profiles.
+$(BUILDDIR)/test_serdes_se106: CFLAGS += -DBOARD_SDS0_RTL8221B_NO_758B_RESET -DRTLP_TEST_PATCH_B=1
+$(BUILDDIR)/test_serdes_dx1006n: CFLAGS += -DBOARD_DX_1006N_SDS0_RTL8221B -DRTLP_TEST_PATCH_B=0
+$(BUILDDIR)/test_serdes_se106 $(BUILDDIR)/test_serdes_dx1006n: test_serdes.c hw_mock.c $(SRCROOT)/rtl837x_phy.c $(SRCROOT)/rtl837x_serdes.c $(SRCROOT)/sfp.c $(SRCROOT)/timer.c hw_mock.h | $(BUILDDIR)
+	$(CC) $(CFLAGS) -ffunction-sections -fdata-sections $(filter %.c,$^) -o $@ $(LDFLAGS) -Wl,--gc-sections
 
 $(BUILDDIR)/test_uip_split: test_uip_split.c $(SRCROOT)/uip/uip-split.c | $(BUILDDIR)
 	$(CC) $(CFLAGS) $^ -o $@ $(LDFLAGS)

@@ -208,6 +208,8 @@ static bool sfp_module_read(uint8_t sfp)
 		if (gpio_pin_test(pins->pin_detect))
 			return false;
 		gpio_output(pins->pin_tx_disable, false);
+		delay(10);
+		sds_poll_recovery(sfp);
 	}
 
 	return true;
