@@ -370,7 +370,8 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
 .acl-picks{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 .acl-picks label{display:inline-flex;gap:5px;align-items:center}
 #acl-rules{--table-min-width:50rem}
-#acl-counter-options{margin:10px 0}
+#acl-counter-options{display:flex;flex-wrap:wrap;column-gap:16px;margin:10px 0}
+#acl-counter-reset{margin-inline-start:auto}
 .acl-expression{white-space:pre-wrap;overflow-wrap:anywhere}
 .acl-error{color:var(--bad);margin:8px 0;white-space:pre-wrap}
 #acl-gpio-form .row>.lb{width:min(12em,100%);white-space:nowrap}
@@ -647,7 +648,7 @@ applyTheme();
       <div class="card match-control-width" id="acl-counter-card"><h2 data-i18n="acl_counters">Counters</h2>
         <p class="small mut" data-i18n="acl_counter_note">Mode and width apply to each adjacent pair. 64 bit mode combines both counters.</p>
         <div id="acl-counter-form"><div class="options" id="acl-counter-options"></div></div>
-        <div class="acl-line"><button class="ctl" id="acl-counter-refresh" data-i18n="c_refresh">Refresh</button><button class="ctl" id="acl-counter-reset" data-i18n="acl_reset">Reset all counters</button></div>
+        <div class="acl-line"><button class="ctl" id="acl-counter-refresh" data-i18n="c_refresh">Refresh</button><button class="ctl danger" id="acl-counter-reset" data-i18n="acl_reset">Reset all counters</button></div>
         <div class="scrollx"><table class="t" id="acl-counters"><thead><tr><th data-i18n="acl_counter">Counter</th><th data-i18n="acl_counter_mode">Mode</th><th data-i18n="acl_width">Width</th><th data-i18n="st_value">Value</th></tr></thead><tbody></tbody></table></div>
       </div>
     </section>
@@ -913,13 +914,13 @@ applyTheme();
       <div class="card"><h2 data-i18n="ping_results">Ping results</h2>
         <table class="t">
           <thead><tr><th scope="col" data-i18n="c_field">Field</th><th scope="col" data-i18n="st_value">Value</th></tr></thead><tbody>
-          <tr><th scope="row" data-i18n="ping_status">Status</th><td id="ping-status" role="status">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_status">Status</th><td id="ping-status" role="status">-</td></tr>
           <tr><th scope="row" data-i18n="ping_sent">Packets sent</th><td id="ping-sent">0</td></tr>
           <tr><th scope="row" data-i18n="ping_received">Packets received</th><td id="ping-received">0</td></tr>
           <tr><th scope="row" data-i18n="ping_loss">Packet loss</th><td id="ping-loss">0%</td></tr>
-          <tr><th scope="row" data-i18n="ping_min">Minimum RTT</th><td id="ping-min">—</td></tr>
-          <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">—</td></tr>
-          <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">—</td></tr>
+          <tr><th scope="row" data-i18n="ping_min">Minimum RTT</th><td id="ping-min">-</td></tr>
+          <tr><th scope="row" data-i18n="ping_max">Maximum RTT</th><td id="ping-max">-</td></tr>
+          <tr><th scope="row" data-i18n="ping_avg">Average RTT</th><td id="ping-avg">-</td></tr>
         </tbody></table>
       </div>
       </div>

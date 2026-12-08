@@ -3350,8 +3350,8 @@ function l2Render() {
         tr.cells[1].textContent = e.mac;
         var ip = tr.insertCell();
         ip.className = "mono";
-        ip.textContent = e.ip || "\u2014";
-        tr.insertCell().textContent = e.hostname || "\u2014";
+        ip.textContent = e.ip || "-";
+        tr.insertCell().textContent = e.hostname || "-";
         tr.insertCell().textContent = e.vlan;
         tr.insertCell().textContent = ty;
         var dc = tr.insertCell();
@@ -5476,7 +5476,7 @@ function pingRefresh() {
         var settled = result.received + result.lost;
         $("ping-loss").textContent = (settled ? Math.round(100 * result.lost / settled) : 0) + "%";
         ["min", "max", "avg"].forEach(function(key) {
-            $("ping-" + key).textContent = result.received ? result[key] + " ms" : "—";
+            $("ping-" + key).textContent = result.received ? result[key] + " ms" : "-";
         });
         pingButtons();
         if (!pingActive) pingPoller.stop();
@@ -5544,7 +5544,7 @@ function cableRefresh() {
             $("cable-pairs").appendChild(h("tr", null, [
                 h("th", {scope: "row", text: String.fromCharCode(65 + i)}),
                 h("td", {text: t(cableLabels[pair.status] || "cable_unknown")}),
-                h("td", {text: pair.distance_dm === null ? "—" : (pair.distance_dm / 10).toFixed(1) + " m"})
+                h("td", {text: pair.distance_dm === null ? "-" : (pair.distance_dm / 10).toFixed(1) + " m"})
             ]));
         });
         if (!running) cablePoller.stop();
