@@ -28,9 +28,8 @@ var LANG = {
         nav_stp: "Spanning tree",
         nav_vlan: "VLANs",
         nav_l2: "IP/MAC",
-        nav_mirror: "Mirroring",
-        nav_isolate: "Port isolation",
-        nav_lag: "LAG",
+        "nav_port-control": "Port control",
+        "nav_link-control": "Link control",
         nav_bw: "Bandwidth control",
         nav_menu_open: "Open menu",
         nav_menu_close: "Close menu",
@@ -107,7 +106,6 @@ var LANG = {
         wol_mac_err: "Enter a valid MAC address",
         wol_unicast_err: "Enter the target network adapter’s unicast MAC address",
         wol_vlan_err: "VLAN must be 0-4094 or empty",
-        nav_lldp: "LLDP",
         hdr_dirty: "Unsaved changes",
         hdr_dirty_t: "View unsaved changes",
         changes_reboot: "Discard and reboot",
@@ -237,7 +235,6 @@ var LANG = {
         stp_dis_d: "Disabling spanning tree can allow Layer 2 loops.",
         stp_cost_err: "Path cost must be 0-200000000",
         lldp_enabled: "LLDP Enabled",
-        lldp_title: "Service Status",
         lldp_portname: "Name",
         lldp_enable: "Send Frames",
         stp_pcs: "Path cost",
@@ -536,9 +533,8 @@ var LANG = {
         nav_stp: "生成树",
         nav_vlan: "VLAN",
         nav_l2: "IP/MAC",
-        nav_mirror: "端口镜像",
-        nav_isolate: "端口隔离",
-        nav_lag: "LAG",
+        "nav_port-control": "端口控制",
+        "nav_link-control": "链路控制",
         nav_bw: "带宽控制",
         nav_menu_open: "打开导航菜单",
         nav_menu_close: "关闭导航菜单",
@@ -615,7 +611,6 @@ var LANG = {
         wol_mac_err: "请输入有效的 MAC 地址",
         wol_unicast_err: "请输入目标网卡的单播 MAC 地址",
         wol_vlan_err: "VLAN 必须为 0-4094 或留空",
-        nav_lldp: "LLDP",
         hdr_dirty: "未保存的更改",
         hdr_dirty_t: "查看未保存的更改",
         changes_reboot: "丢弃并重启",
@@ -745,7 +740,6 @@ var LANG = {
         stp_dis_d: "禁用生成树可能引发二层环路。",
         stp_cost_err: "路径开销范围为 0-200000000",
         lldp_enabled: "LLDP 启用",
-        lldp_title: "服务状态",
         lldp_portname: "名称",
         lldp_enable: "发送帧",
         stp_pcs: "路径开销",
@@ -1469,11 +1463,7 @@ var TABS = [{
         icon: "M2 7h20v10H2zM6 11v2M10 11v2M14 11v2M18 11v2"
     },
     {
-        id: "mirror",
-        icon: "M12 3v18M7 8l-4 4 4 4M17 8l4 4-4 4"
-    },
-    {
-        id: "isolate",
+        id: "port-control",
         icon: "M4 4h6v6H4zM14 14h6v6h-6zM14 4h6v6h-6zM4 14h6v6H4z"
     },
     {
@@ -1489,12 +1479,8 @@ var TABS = [{
         icon: "M4 4h16v7H4zM4 13h16v7H4zM7 7h2m-2 9h2"
     },
     {
-        id: "lag",
+        id: "link-control",
         icon: "M7 8a4 4 0 100 8h3M17 8a4 4 0 110 8h-3M9 12h6"
-    },
-    {
-        id: "lldp",
-        icon: "M11 12a1 1 0 002 0 1 1 0 00-2 0M8.5 8.5a5 5 0 000 7M15.5 8.5a5 5 0 010 7M5.6 5.6a9 9 0 000 12.8M18.4 5.6a9 9 0 010 12.8"
     },
     {
         id: "bw",
@@ -1520,21 +1506,12 @@ var TABS = [{
 var curTab = "dash";
 var tabHooks = {};
 
-var tabAliases = new Map([
-    ["stats", "dash"], ["fw", "system"], ["igmp", "multicast"], ["mld", "multicast"],
-    ["dhcp-server", "dhcp"], ["dhcp-snooping", "dhcp"],
-    ["wol", "tools"], ["ping", "tools"], ["cabletest", "tools"], ["sfp", "ports"], ["eee", "ports"]
-]);
-
 function tabFromHash() {
     var id = location.hash.slice(1);
-    return id === "dot1x" || tabAliases.has(id) || TABS.some(function(tab) { return tab.id === id; }) ? id : "dash";
+    return id === "dot1x" || TABS.some(function(tab) { return tab.id === id; }) ? id : "dash";
 }
 
 function showTab(id) {
-    var firmware = id === "fw";
-    var portCard = id === "sfp" ? $("sfp-panel") : id === "eee" ? $("eee-panel") : null;
-    id = tabAliases.get(id) || id;
     var old = tabHooks[curTab];
     if (old && old.leave) old.leave();
     curTab = id;
@@ -1556,10 +1533,6 @@ function showTab(id) {
     if (location.hash !== "#" + id) history.replaceState(null, "", "#" + id);
     var hk = tabHooks[id];
     if (hk && hk.enter) hk.enter();
-    if (firmware) $("firmware-update").scrollIntoView();
-    if (portCard) needPorts(function() {
-        if (curTab === "ports" && !portCard.hidden) portCard.scrollIntoView();
-    });
 }
 TABS.forEach(function(tb) {
     var li = h("li", {
@@ -3502,6 +3475,7 @@ function buildMirror() {
 
 function mirrorLoad() {
     return getJSON("/mirror.json").then(function(m) {
+        buildMirror();
         $("mstate").textContent = t(m.enabled ? "m_active" : "c_off");
         $("mstate").className = "badge " + (m.enabled ? "ok" : "");
         if (m.enabled) $("mport").value = m.mirrorPort;
@@ -3511,6 +3485,8 @@ function mirrorLoad() {
                 b.classList.toggle("on", i === v)
             });
         }
+        $("mapply").disabled = false;
+        $("moff").disabled = false;
     });
 }
 $("mapply").addEventListener("click", function() {
@@ -3540,16 +3516,7 @@ $("mapply").addEventListener("click", function() {
 $("moff").addEventListener("click", function() {
     postCmd("mirror off").then(mirrorLoad).catch(function() {});
 });
-tabHooks.mirror = {
-    enter: function() {
-        needPorts(function() {
-            buildMirror();
-            mirrorLoad().catch(function() {})
-        })
-    }
-};
-
-var isoAllow = [];
+var isoAllow = new Map();
 
 function isoBox(r, c) {
     return $("iso" + r + "_" + c)
@@ -3617,11 +3584,17 @@ function buildIso() {
             }));
         }
     }
+    $("isoapply").disabled = false;
+    $("isoall").disabled = false;
 }
 
 function isoLoad() {
     return getJSON("/isolation.json").then(function(s) {
-        isoAllow = s;
+        var allow = new Map(s.map(function(row) { return [row.port, new Set(row.allow)]; }));
+        if (S.ports.some(function(port) { return !allow.has(port.port); }))
+            throw new Error(t("feature_load_error"));
+        isoAllow = allow;
+        buildIso();
         if ($("isotbl").dataset.dirty) return;
         s.forEach(function(e) {
             for (var c = 1; c <= S.n; c++) {
@@ -3649,26 +3622,17 @@ $("isoapply").addEventListener("click", function() {
     var apply = this;
     var cmds = [];
     for (var r = 1; r <= S.n; r++) {
-        var cur = [];
-        isoAllow.forEach(function(e) {
-            if (e.port === r) cur = e.allow;
-        });
-
-        if (isoArray(r).sort().join(",") === cur.sort().join(",")) continue;
-
-        var cmd = "isolate " + r;
-        for (var c = 1; c <= S.n; c++) {
-            var b = isoBox(r, c);
-            if (r === c || (b && b.checked)) cmd += " " + c;
-        }
-        var cpu = isoBox(r, S.n + 1);
-        if (cpu && cpu.checked) cmd += " 0";
-        cmds.push(cmd);
+        var current = isoAllow.get(r), members = isoArray(r);
+        if (current.size !== members.length || members.some(function(port) { return !current.has(port); }))
+            cmds.push("isolate " + r + " " + members.join(" "));
+    }
+    if (!cmds.length) {
+        delete $("isotbl").dataset.dirty;
+        return;
     }
     delete $("isotbl").dataset.dirty;
     apply.disabled = true;
-    var operation = cmds.length ? postCmds(cmds) : Promise.resolve();
-    operation.catch(function() {}).then(isoLoad).catch(function() {}).finally(function() {
+    postCmds(cmds).catch(function() {}).then(isoLoad).catch(function() {}).finally(function() {
         apply.disabled = false;
     });
 });
@@ -3680,12 +3644,14 @@ $("isoall").addEventListener("click", function() {
         }
     isoTouch();
 });
-tabHooks.isolate = {
+tabHooks["port-control"] = {
     enter: function() {
         needPorts(function() {
-            buildIso();
-            isoLoad().catch(function() {})
-        })
+            if (curTab !== "port-control") return;
+            Promise.all([mirrorLoad(), isoLoad()]).catch(function() {
+                if (curTab === "port-control") toast(t("feature_load_error"), "err");
+            });
+        });
     }
 };
 
@@ -3708,7 +3674,7 @@ function buildLag() {
     var w = $("lagwrap");
     if (w.children.length) return;
     for (var g = 1; g <= 4; g++)(function(g) {
-        var card = h("div", { class: "card" });
+        var card = h("fieldset", { class: "card" });
         card.appendChild(h("h2", { text: "LAG " + g }));
         var mr = h("div", { class: "actions small", style: "margin-bottom:10px" });
         mr.appendChild(h("span", { class: "mut", text: t("lag_mode") }));
@@ -3750,9 +3716,9 @@ function buildLag() {
     })(g);
 }
 
-var lacpCfg = [0, 0, 0, 0, 0];
 function lagLoad() {
     return getJSON("/lag.json").then(function(s) {
+        buildLag();
         var lagPortOwner = Array(S.n + 1).fill(0);
         s.lags.forEach(function(l) {
             var g = l.lagNum + 1;
@@ -3769,7 +3735,6 @@ function lagLoad() {
             
             $("lgm" + g).value = l.type;
             $("lgs" + g).textContent = l.type == "lacp" ? t("lacp_agg") + " " + (l.valid ? l.aggregator : "(" + t("lacp_neg") + ")") + ", " + t("lacp_members") + " " + l.active_members.join(" ") : "";
-            lacpCfg[g] = l.type=="lacp";
             var hash = parseInt(l.hash, 16);
             HASHF.forEach(function(f, i) {
                 $("lg" + g + "h" + f).checked = !!((hash >> i) & 1)
@@ -3795,23 +3760,32 @@ function lagLoad() {
 }
 
 function lagApply(g) {
-    var lacp = $("lgm" + g).value === "lacp",
+    var mode = $("lgm" + g),
+        card = mode.closest(".card"),
+        lacp = mode.value === "lacp",
         cmd = "lag " + g + (lacp ? " lacp" : ""),
-        n = 0,
-        pre = [];
-    delete $("lgm" + g).closest(".card").dataset.dirty;
+        n = 0;
+    function write(commands) {
+        card.disabled = true;
+        postCmds(commands).then(function() {
+            delete card.dataset.dirty;
+            return lagLoad();
+        }).catch(function(error) {
+            toast(error.message, "err");
+        }).finally(function() {
+            card.disabled = false;
+        });
+    }
     for (var p = 1; p <= S.n; p++)
         if ($("lg" + g + "p" + p).checked) {
             cmd += " " + p;
             n++;
         }
-    if (!lacp && lacpCfg[g]) pre.push("lag " + g + " lacp off");
-    if (lacp && !n) cmd = "lag " + g + " lacp off";
-    if (!n && !lacp) {
+    if (!n) {
         confirmModal(t("lag_clear_q", {
             n: g
         }), t("lag_clear_d"), function() {
-            postCmds(pre.concat(["lag " + g + " d"])).then(lagLoad).catch(function() {console.error("ERROR LOADING LAG")});
+            write(["lag " + g + " d"]);
         });
         return;
     }
@@ -3823,16 +3797,16 @@ function lagApply(g) {
             nh++;
         }
     });
-    var cmds = pre.concat([cmd]);
+    var cmds = [cmd];
     if (nh) cmds.push(hcmd);
-    postCmds(cmds).then(lagLoad).catch(function() {});
+    write(cmds);
 }
 var lagPoller = new Poller(lagLoad);
-tabHooks.lag = {
+tabHooks["link-control"] = {
     enter: function() {
+        lldpLoad().catch(function() {});
         needPorts(function() {
-            if (curTab !== "lag") return;
-            buildLag();
+            if (curTab !== "link-control") return;
             lagPoller.start()
         })
     },
@@ -3844,6 +3818,7 @@ tabHooks.lag = {
 function lldpLoad() {
     return getJSON("/lldp.json").then(function(s) {
         $("lldp_en").checked = s.on;
+        $("lldp_en").disabled = false;
         var tb = $("lldp_table").tBodies[0];
         tb.innerHTML = "";
         byPort(s.portStatus).forEach(function(p) {
@@ -3855,8 +3830,7 @@ function lldpLoad() {
                 h("input", {
                     type: "checkbox",
                     onchange: function() {
-                        postCmd("port " + p.port + " lldp " + (this.checked ? "permit" : "block"))
-                            .then(lldpLoad).catch(function() {});
+                        lldpWrite(this, "port " + p.port + " lldp " + (this.checked ? "permit" : "block"));
                     }
                 }), h("i")
             ]);
@@ -3867,16 +3841,18 @@ function lldpLoad() {
     });
 }
 
-$("lldp_en").addEventListener("change", function() {
-    var el = this;
-    postCmd("lldp " + (el.checked ? "on" : "off")).catch(function() {
-        el.checked = !el.checked
+function lldpWrite(control, command) {
+    control.disabled = true;
+    postCmd(command).catch(function(error) {
+        toast(error.message, "err");
+    }).then(lldpLoad).catch(function() {
+        toast(t("feature_load_error"), "err");
     });
-});
-tabHooks.lldp = {
-    enter: lldpLoad
-};
+}
 
+$("lldp_en").addEventListener("change", function() {
+    lldpWrite(this, "lldp " + (this.checked ? "on" : "off"));
+});
 function eeeLoad() {
     if (curTab !== "ports") return;
     return getJSON("/eee.json").then(function(s) {
@@ -5614,7 +5590,7 @@ tabHooks.tools = {
 
 window.addEventListener("hashchange", function() {
     var id = tabFromHash();
-    if (id !== curTab) showTab(id);
+    if (id !== curTab || location.hash !== "#" + id) showTab(id);
 });
 (function() {
     pollInfo().catch(function() {});

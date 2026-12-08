@@ -86,6 +86,7 @@ section.tab.act{display:block}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 section.tab.act.grid2{display:grid}
 .grid2>.card{margin-bottom:0}
+#lagwrap>fieldset{margin-inline:0}
 .sysinfo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-bottom:1px solid var(--bd)}
 .sysinfo>div{
   display:grid;grid-template-columns:minmax(6em,1fr) minmax(0,2fr);align-items:center;
@@ -553,50 +554,44 @@ applyTheme();
       </div>
     </section>
 
-    <section class="tab" id="tab-mirror">
+    <section class="tab" id="tab-port-control">
       <div class="card"><h2 data-i18n="m_title">Port mirroring</h2>
         <div class="actions" style="margin-bottom:10px">
-          <span class="badge" id="mstate">off</span>
+          <span class="badge" id="mstate">–</span>
           <label><span data-i18n="m_monitor">Monitor port</span> <select class="in" id="mport"></select></label>
-          <button class="ctl pri" id="mapply" data-i18n="c_apply">Apply</button>
-          <button class="ctl" id="moff" data-i18n="c_disable">Disable</button>
+          <button class="ctl pri" id="mapply" data-i18n="c_apply" disabled>Apply</button>
+          <button class="ctl" id="moff" data-i18n="c_disable" disabled>Disable</button>
         </div>
         <div class="mirror-ports" id="mirror-ports"></div>
         <p class="small mut" style="margin-top:6px" data-i18n="m_note">Both = mirror RX and TX of the port to the monitor port.</p>
       </div>
-    </section>
-
-    <section class="tab" id="tab-lldp">
-      <div class="card"><h2 data-i18n="lldp_title">LLDP</h2>
-        <label class="row"><span class="lb" data-i18n="lldp_enabled">Enabled</span>
-          <span class="switch"><input type="checkbox" id="lldp_en"><i></i></span>
-        </label>
-        <div class="scrollx"><table class="t" id="lldp_table">
-          <thead><tr><th data-i18n="c_port">Port Number</th><th data-i18n="lldp_enable">Send Frames</th><th data-i18n="lldp_portname">Name</th></tr></thead>
-          <tbody></tbody></table></div>
-      </div>
-    </section>
-
-    <section class="tab" id="tab-isolate">
       <div class="card"><h2 data-i18n="iso_title">Port isolation</h2>
         <p class="small mut" style="margin-bottom:10px" data-i18n="iso_intro">A frame entering a port may only leave through the ports ticked in its row.</p>
         <div class="scrollx"><table class="t" id="isotbl"><thead></thead><tbody></tbody></table></div>
         <div class="actions">
-          <button class="ctl pri" id="isoapply" data-i18n="c_apply">Apply</button>
-          <button class="ctl" id="isoall" data-i18n="iso_all">Allow all</button>
+          <button class="ctl pri" id="isoapply" data-i18n="c_apply" disabled>Apply</button>
+          <button class="ctl" id="isoall" data-i18n="iso_all" disabled>Allow all</button>
         </div>
         <p class="small mut" data-i18n="iso_legend">The cell of the port itself is always allowed.</p>
       </div>
     </section>
 
-    <section class="tab" id="tab-lag">
+    <section class="tab" id="tab-link-control">
+      <div class="card"><h2>LLDP</h2>
+        <label class="row"><span class="lb" data-i18n="lldp_enabled">Enabled</span>
+          <span class="switch"><input type="checkbox" id="lldp_en" disabled><i></i></span>
+        </label>
+        <div class="scrollx"><table class="t" id="lldp_table">
+          <thead><tr><th data-i18n="c_port">Port Number</th><th data-i18n="lldp_enable">Send Frames</th><th data-i18n="lldp_portname">Name</th></tr></thead>
+          <tbody></tbody></table></div>
+      </div>
       <div id="lagwrap" class="grid2"></div>
       <div class="card" style="margin-top:14px"><h2 data-i18n="lacp_heading">LACP (802.3ad)</h2>
         <div class="scrollx"><table class="t" id="lacptbl">
           <thead><tr><th data-i18n="c_port">Port</th><th>LAG</th><th data-i18n="lacp_actor">Actor</th><th data-i18n="lacp_partner">Partner</th><th data-i18n="lacp_rxstate">RX state</th><th class="num" data-i18n="lacp_rx">LACPDUs received</th><th data-i18n="lacp_psys">Partner system</th></tr></thead>
           <tbody></tbody></table></div>
       </div>
-      <p class="small mut" style="margin-top:10px" data-i18n="lag_note">A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.</p>
+      <p class="small mut" data-i18n="lag_note">A LAG needs at least one member to be saved in the startup config; applying an empty group clears it.</p>
     </section>
 
     <div id="access-tabs" class="card actions" hidden aria-label="Access control">
