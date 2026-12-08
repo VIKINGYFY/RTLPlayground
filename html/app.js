@@ -95,7 +95,7 @@ var LANG = {
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (optional)",
         wol_vlan_p: "Auto",
-        wol_schedule: "Scheduled wake-up",
+        wol_title: "Wake-on-LAN",
         wol_schedule_note: "Uses the switch’s local time after clock synchronization. Leave the time blank for manual wake-up only.",
         wol_daily: "Daily wake-up",
         wol_actions: "Other actions",
@@ -311,6 +311,7 @@ var LANG = {
         v_mgmt_d: "Management moves to the selected VLAN. Use the serial console if you lose access.",
         v_mgmt_tt: "Move management to another VLAN before deleting this one.",
         l2_static_title: "Static MAC table",
+        l2_dynamic_title: "Dynamic IP/MAC table",
         l2_static_name: "Hostname (optional)",
         l2_static_add: "Add entry",
         l2_static_pin: "Make static",
@@ -318,8 +319,8 @@ var LANG = {
         l2_static_name_limit: "Hostname is limited to 40 UTF-8 bytes.",
         l2_static_full: "The static table supports up to 16 entries",
         l2_aging: "Aging time",
-        l2_aging_hint: "Seconds (1–13107, default ≈300)",
-        l2_filter: "filter...",
+        l2_aging_hint: "Seconds (1–13107, default ≈300). Press Enter or leave the field to apply.",
+        l2_filter: "Filter",
         l2_hostname: "Hostname",
         l2_flush: "Flush learned entries",
         l2_static: "static",
@@ -601,7 +602,7 @@ var LANG = {
         wol_mac_p: "aa:bb:cc:dd:ee:ff",
         wol_vlan: "VLAN (可选)",
         wol_vlan_p: "自动",
-        wol_schedule: "定时唤醒",
+        wol_title: "网络唤醒",
         wol_schedule_note: "交换机校时后，按本地时间执行。留空时仅手动唤醒。",
         wol_daily: "每日唤醒",
         wol_actions: "其他操作",
@@ -817,6 +818,7 @@ var LANG = {
         v_mgmt_d: "管理接口将切换到所选 VLAN。若失去连接，请通过串口控制台恢复。",
         v_mgmt_tt: "删除前，先将管理接口移到其他 VLAN。",
         l2_static_title: "静态 MAC 地址表",
+        l2_dynamic_title: "动态 IP/MAC 地址表",
         l2_static_name: "主机名（可选）",
         l2_static_add: "添加条目",
         l2_static_pin: "转为静态",
@@ -824,8 +826,8 @@ var LANG = {
         l2_static_name_limit: "主机名最多 40 字节（UTF-8）。",
         l2_static_full: "静态表最多支持 16 条",
         l2_aging: "老化时间",
-        l2_aging_hint: "秒（1–13107，默认约 300）",
-        l2_filter: "筛选...",
+        l2_aging_hint: "秒（1–13107，默认约 300）。按回车或离开输入框应用。",
+        l2_filter: "过滤",
         l2_hostname: "主机名",
         l2_flush: "清除学习条目",
         l2_static: "静态",
@@ -3362,26 +3364,32 @@ $("l2table").querySelectorAll("th[data-sort]").forEach(function(th) {
     });
 });
 function l2Aging(cmd) {
-    var input = $("l2aging"), apply = $("l2aging-apply");
-    apply.disabled = true;
+    var input = $("l2aging");
+    if (input.disabled) return;
     input.disabled = true;
     return postCmd(cmd, true).then(function(r) {
         var value = r.body.match(/^MAC aging time: (\d+) s/m);
-        if (!value) return;
-        input.value = value[1];
+        if (!value) throw new Error(t("t_failed", {c: t("l2_aging")}));
+        input.value = input.defaultValue = value[1];
         if (cmd !== "l2 aging") toast(t("t_applied", {c: t("l2_aging")}), "ok");
     }).catch(function(error) {
+        input.value = input.defaultValue;
         toast(error.message, "err");
     }).finally(function() {
         input.disabled = false;
-        apply.disabled = false;
     });
 }
 
-$("l2aging-form").addEventListener("submit", function(event) {
-    event.preventDefault();
+function l2AgingApply() {
     var input = $("l2aging");
-    if (!input.disabled && input.reportValidity()) l2Aging("l2 aging " + input.valueAsNumber);
+    if (!input.disabled && input.valueAsNumber !== Number(input.defaultValue) && input.reportValidity())
+        l2Aging("l2 aging " + input.valueAsNumber);
+}
+$("l2aging").addEventListener("change", l2AgingApply);
+$("l2aging").addEventListener("keydown", function(event) {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+    l2AgingApply();
 });
 $("l2filter").addEventListener("input", l2Render);
 $("l2refresh").addEventListener("click", function() {

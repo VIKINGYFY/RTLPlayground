@@ -173,6 +173,12 @@ button.ctl.icon{min-width:var(--control-height);padding-inline:5px}
 table.t .num{font-variant-numeric:tabular-nums;text-align:right}
 #traffic,#sctable{--table-min-width:42rem}
 #l2table{--table-min-width:52rem}
+#l2-controls,#l2-learning-controls{column-gap:24px}
+#l2-controls{margin-bottom:10px}
+#l2-learning-controls{margin-inline-start:auto;justify-content:flex-end}
+#l2aging{width:5.25rem}
+#l2aging::-webkit-inner-spin-button{opacity:1}
+#l2filter{width:11rem}
 #l2-static-table,#wol-hosts{--table-min-width:62.5rem}
 #vtable,#stpstat,#lacptbl{--table-min-width:38rem}
 #lacptbl tr>:last-child{text-align:right}
@@ -521,22 +527,29 @@ applyTheme();
         </div>
         <p class="small mut" id="l2-static-status" role="status" hidden></p>
       </div>
-      <div class="card"><h2><span data-i18n="nav_l2">IP/MAC</span>
-        <span class="hint"><input class="in" id="l2filter" data-i18n-p="l2_filter" size="14"></span></h2>
-        <form class="actions" id="l2aging-form">
-          <label class="row"><span data-i18n="l2_aging">Aging time</span>
-            <input class="in sm" id="l2aging" type="number" min="1" max="13107" data-i18n-t="l2_aging_hint" required disabled>
+      <div class="card">
+        <h2 id="l2-dynamic-title" data-i18n="l2_dynamic_title">Dynamic IP/MAC table</h2>
+        <div class="actions" id="l2-controls">
+          <label class="actions"><span data-i18n="l2_filter">Filter</span>
+            <input class="in" id="l2filter" type="search" aria-controls="l2table">
           </label>
-          <button type="submit" class="ctl pri" id="l2aging-apply" data-i18n="c_apply" disabled>Apply</button>
-        </form>
-        <div class="actions" style="margin-bottom:10px">
-          <button type="button" class="ctl danger" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
-          <button class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
-          <span class="small mut" id="l2count" style="align-self:center"></span>
+          <div class="actions">
+            <button type="button" class="ctl" id="l2refresh" data-i18n="c_refresh">Refresh</button>
+            <span class="small mut" id="l2count" role="status"></span>
+          </div>
+          <div class="actions" id="l2-learning-controls">
+            <label class="actions"><span data-i18n="l2_aging">Aging time</span>
+              <input class="in" id="l2aging" type="number" min="1" max="13107" data-i18n-t="l2_aging_hint" required>
+            </label>
+            <button type="button" class="ctl danger" id="l2flush" data-i18n="l2_flush">Flush learned entries</button>
+          </div>
         </div>
-        <div class="scrollx"><table class="t with-actions" id="l2table">
-          <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="ip">IPv4<span class="arrow"></span></th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th data-i18n="c_controls">Controls</th></tr></thead>
-          <tbody></tbody></table></div>
+        <div class="scrollx">
+          <table class="t with-actions" id="l2table" aria-labelledby="l2-dynamic-title">
+            <thead><tr><th data-sort="pport"><span data-i18n="c_port">Port</span><span class="arrow"></span></th><th data-sort="mac">MAC<span class="arrow"></span></th><th data-sort="ip">IPv4<span class="arrow"></span></th><th data-i18n="l2_hostname">Hostname</th><th data-sort="vlan">VLAN<span class="arrow"></span></th><th data-sort="stat"><span data-i18n="c_type">Type</span><span class="arrow"></span></th><th data-i18n="c_controls">Controls</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
       </div>
     </section>
 
@@ -854,7 +867,7 @@ applyTheme();
 
     <section class="tab" id="tab-tools">
       <div class="card">
-        <h2 data-i18n="wol_schedule">Scheduled wake-up</h2>
+        <h2 data-i18n="wol_title">Wake-on-LAN</h2>
         <p class="small mut" data-i18n="wol_schedule_note">Uses the switch's local time after clock synchronization. Leave the time blank for manual wake-up only.</p>
         <div class="scrollx"><table class="t" id="wol-hosts">
           <thead><tr><th data-i18n="c_name">Name</th><th>MAC</th><th>VLAN</th><th data-i18n="wol_daily">Daily wake-up</th><th class="row-actions" data-i18n="wol_actions">Other actions</th></tr></thead>
