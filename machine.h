@@ -17,12 +17,11 @@
 // first). An invalid argument is caught at compile time the same way I2CBUS()
 // does it.
 //
-// A board that does not care leaves the field at zero, which means "not
-// overridden" and keeps the reset default. The bit cannot simply default to
-// MDI_DEFAULT in MACHINE_COMMON_SETTING because SDCC rejects a board that
-// overrides an already specified initializer (error 203).
+// Zero selects the legacy firmware setting. MDI_CFG_KEEP_RESET preserves
+// the switch's own power-on setting for boards that rely on it.
 #define MDI_DEFAULT  0x0c
 #define MDI_CFG_SET  0x10
+#define MDI_CFG_KEEP_RESET 0x20
 #define MDI_STRAIGHT 0
 #define MDI_SWAPPED  1
 #define MDI_CFG_VALID(p) (0 * sizeof(char[((p) == MDI_STRAIGHT || (p) == MDI_SWAPPED) ? 1 : 0]))
@@ -127,6 +126,7 @@ struct sfp_port
 	uint8_t pin_los; // gpio number 0-63, 0xFF = don't have it?
 	uint8_t pin_tx_disable; // gpio number 0-63, 0xFF = not present
 	uint8_t i2c; // I2C-bus, use the I2C-BUS-macro.
+	bool tx_disable_until_ready;
 };
 
 struct ext_phy
@@ -190,9 +190,8 @@ struct machine {
 	// random resets. Costs management-plane speed only, the ASIC keeps
 	// forwarding in hardware.
 	uint8_t flash_sio;
-	// Copper PHY MDI pair polarity, built with MDI_CFG(). Zero means "not
-	// overridden" and keeps the reset default, which every board without
-	// mirrored pairs relies on.
+	// Copper PHY MDI polarity. Use MDI_CFG(), MDI_CFG_KEEP_RESET, or zero
+	// for the legacy setting.
 	uint8_t mdi_cfg;
 	// Reapply SDS1 calibration when configuring the SFP module.
 	uint8_t sfp_sds1_recalibrate;

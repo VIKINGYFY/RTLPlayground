@@ -151,10 +151,18 @@ void setup_sfp_gpio(void) __banked
 	for (uint8_t sfp = 0; sfp < 2; sfp++) {
 		if (machine.sds_settings[sfp].usage != SDS_SFP)
 			continue;
-		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_detect);
-		gpio_input_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_los);
-		gpio_output_setup(machine.sds_settings[sfp].sds_settings_t.sfp.pin_tx_disable, 0);
+		__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+		gpio_input_setup(pins->pin_detect);
+		gpio_input_setup(pins->pin_los);
+		gpio_output_setup(pins->pin_tx_disable, pins->tx_disable_until_ready);
 	}
+}
+
+static void sfp_disable_tx(uint8_t sfp)
+{
+	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+	if (pins->tx_disable_until_ready)
+		gpio_output(pins->pin_tx_disable, true);
 }
 
 
@@ -191,7 +199,16 @@ static bool sfp_module_read(uint8_t sfp)
 		return false;
 
 	sfp_apply_quirks(sfp);
-	sds_pcs_config(sfp, sfp_rate_to_sds_config(rate), true);
+	uint8_t mode = sfp_rate_to_sds_config(rate);
+	if (mode == 0xff)
+		return false;
+	sds_pcs_config(sfp, mode, true);
+	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
+	if (pins->tx_disable_until_ready) {
+		if (gpio_pin_test(pins->pin_detect))
+			return false;
+		gpio_output(pins->pin_tx_disable, false);
+	}
 
 	return true;
 }
@@ -208,13 +225,14 @@ void handle_sfp(void) __banked
 		if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			if (sfp_pins_last & (0x1 << (sds << 2))) {
 				sfp_pins_last &= ~(0x01 << (sds << 2));
+				sfp_disable_tx(sds);
 				print_string("\n<MODULE INSERTED>  port: "); print_phys_port(port); write_char('\n');
 				timer_set(&sfp_wake[sds], SFP_WAKE_TICKS);
 				sfp_wake_pending[sds] = 1;
 			} else if (sfp_wake_pending[sds] && timer_expired(&sfp_wake[sds])) {
 				sfp_wake_pending[sds] = 0;
 				if (!sfp_module_read(sds)) {
-					print_string("SFP: an I2C read failed, retrying on the next poll\n");
+					print_string("SFP: module setup failed, retrying on the next poll\n");
 					sfp_pins_last |= 0x01 << (sds << 2);
 				}
 			}
@@ -222,6 +240,7 @@ void handle_sfp(void) __banked
 			if (!(sfp_pins_last & (0x1 << (sds << 2)))) {
 				sfp_pins_last |= 0x01 << (sds << 2);
 				sfp_wake_pending[sds] = 0;
+				sfp_disable_tx(sds);
 				print_string("\n<MODULE REMOVED>  port: "); print_phys_port(port); write_char('\n');
 				sds_pcs_config(sds, SDS_OFF, false);
 			}

@@ -113,10 +113,11 @@ void rtl837x_init(void) __banked
 	// Disable all SERDES for configuration
 	REG_SET(RTL837X_REG_SDS_MODES, 0x000037ff);
 
-	// r0a90:000000f3 R0a90-000000fc
-	reg_read_m(RTL837X_CFG_PHY_MDI_REVERSE);
-	sfr_mask_data(0, 0x0f,0x0c);
-	reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
+	if (machine.mdi_cfg != MDI_CFG_KEEP_RESET) {
+		reg_read_m(RTL837X_CFG_PHY_MDI_REVERSE);
+		sfr_mask_data(0, 0x0f, MDI_DEFAULT);
+		reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
+	}
 
 	if (machine_detected.isN) {
 		print_string("  TX_POLARITY_SWAP\n");
@@ -165,10 +166,11 @@ void rtl837x_init(void) __banked
 		}
 	}
 
-	// Set the internal PHY MDI settings
-	reg_read_m(RTL837X_CFG_PHY_MDI_REVERSE);
-	sfr_mask_data(0, 0x0f, MDI_CFG_VALUE(machine.mdi_cfg));
-	reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
+	if (machine.mdi_cfg != MDI_CFG_KEEP_RESET) {
+		reg_read_m(RTL837X_CFG_PHY_MDI_REVERSE);
+		sfr_mask_data(0, 0x0f, MDI_CFG_VALUE(machine.mdi_cfg));
+		reg_write_m(RTL837X_CFG_PHY_MDI_REVERSE);
+	}
 
 	// Disable PHYs for configuration
 	phy_write_mask(0xFF, PHY_MMD31, 0xa610, 0x2858);

@@ -114,6 +114,7 @@ Build-verified board profiles awaiting hardware testing
 - [iKuai IK-S3009MT](devices/IK-S3009MT.md)
 - [GRJ-4GT-2SX](adapted_targets.md)
 - [Lianguo LG-SG8T1 (WEB)](devices/SWTG018AS-A-V2.0.md)
+- [Mercury SE106 (2088500474)](devices/2088500474.md)
 - [XikeStor SKS3210-4E2X](devices/PCB-SWTG024AS-V2.0-17452.md#xikestor-sks3210-4e2x)
 
 LEDE board profiles awaiting local hardware verification:
