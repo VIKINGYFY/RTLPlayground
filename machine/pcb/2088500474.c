@@ -6,6 +6,7 @@ __code const struct machine machine = {
 	.mac_flash_offset = 0x1ff000,
 	.flash_sio = 1,
 	.mdi_cfg = MDI_CFG_KEEP_RESET,
+	.sds_an_patch_b = 1,
 	// SDS0 serves copper port 5. SDS1 serves the SFP+ cage.
 	.log_to_phys_port = {NOP, NOP, NOP, 5, 1, 2, 3, 4, 6},
 	.sds_settings[0] = EPHY_RTL8221B(1, GPIO_NA),

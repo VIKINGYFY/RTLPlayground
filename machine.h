@@ -195,6 +195,8 @@ struct machine {
 	uint8_t mdi_cfg;
 	// Reapply SDS1 calibration when configuring the SFP module.
 	uint8_t sfp_sds1_recalibrate;
+	// Use the revision-B SerDes analog patch tables even on non-N silicon.
+	uint8_t sds_an_patch_b;
 	struct gpio_exp gpio_exp;
 };
 
