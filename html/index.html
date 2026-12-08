@@ -361,6 +361,7 @@ button.danger{background:var(--bad);color:var(--badfg);border-color:transparent}
 }
 .sfp-table tr:hover>*{background:linear-gradient(var(--sel),var(--sel)),var(--panel)}
 #x_table .switch[hidden]{display:none}
+#x_settings{border:0;padding:0;min-width:0}
 #tab-acl.act{display:grid;gap:16px}
 .acl-settings{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
 .acl-settings>.card,#tab-acl>.card{margin-bottom:0}
@@ -656,17 +657,20 @@ applyTheme();
         <label class="row"><span class="lb" data-i18n="x_enabled">Enabled</span>
           <span class="switch"><input type="checkbox" id="x_en"><i></i></span>
         </label>
-        <label class="row"><span class="lb" data-i18n="x_guest">Guest VLAN</span>
-          <input class="in sm" id="x_guest" type="number" min="0" max="4094">
-          <button class="ctl" id="x_guest_apply" data-i18n="c_apply">Apply</button>
-        </label>
-        <label class="row"><span class="lb" data-i18n="x_server">RADIUS server</span>
-          <input class="in" id="x_server" size="15" placeholder="10.0.0.1"></label>
-        <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
-          <input class="in sm" id="x_sport" type="number" min="1" max="65535" placeholder="1812"></label>
-        <label class="row"><span class="lb" data-i18n="x_secret_p">Shared secret</span>
-          <input class="in" id="x_secret" type="password" maxlength="32" autocomplete="new-password" data-i18n-p="x_secret_p"></label>
-        <div class="actions"><button class="ctl" id="x_server_apply" data-i18n="c_apply">Apply</button></div>
+        <form id="x_form">
+          <fieldset id="x_settings" disabled>
+            <label class="row"><span class="lb" data-i18n="x_guest">Guest VLAN</span>
+              <input class="in sm" id="x_guest" type="number" min="0" max="4094">
+            </label>
+            <label class="row"><span class="lb" data-i18n="x_server">RADIUS server</span>
+              <input class="in" id="x_server" size="15" placeholder="10.0.0.1"></label>
+            <label class="row"><span class="lb" data-i18n="sy_port">Port</span>
+              <input class="in sm" id="x_sport" type="number" min="1" max="65535" placeholder="1812"></label>
+            <label class="row"><span class="lb" data-i18n="x_secret_p">Shared secret</span>
+              <input class="in" id="x_secret" type="password" maxlength="32" autocomplete="new-password" data-i18n-p="x_secret_p"></label>
+            <div class="actions"><button class="ctl pri" type="submit" id="x_apply" data-i18n="c_apply">Apply</button></div>
+          </fieldset>
+        </form>
       </div>
       <div class="card"><h2 data-i18n="stp_portcfg">Port configuration</h2>
         <div class="scrollx"><table class="t" id="x_table" data-fit-selects>
