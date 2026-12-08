@@ -1313,15 +1313,16 @@ export function setupAcl() {
         var meter = $("acl-meter-form"),
             field = $("acl-field-form"),
             counter = $("acl-counter-form"),
+            counterOptions = $("acl-counter-options"),
             gpio = $("acl-gpio-form");
         function label(parent, key, control) {
+            var above = parent.classList.contains("options");
             parent.appendChild(
-                h("label", { class: "row" }, [
-                    h("span", { class: "lb", text: t(key) }),
+                h("label", above ? null : { class: "row" }, [
+                    h("span", { class: above ? "small mut" : "lb", text: t(key) }),
                     control,
                 ])
             );
-            return control;
         }
         label(meter, "acl_meter", aclSelect("acl-meter-id", aclNumbers(64)));
         label(
@@ -1459,7 +1460,7 @@ export function setupAcl() {
             $("acl-offset").value = f.offset;
         });
         label(
-            counter,
+            counterOptions,
             "acl_pair",
             aclSelect(
                 "acl-pair-id",
@@ -1469,7 +1470,7 @@ export function setupAcl() {
             )
         );
         label(
-            counter,
+            counterOptions,
             "acl_counter_mode",
             aclSelect("acl-counter-mode", [
                 ["packets", t("acl_packets")],
@@ -1477,7 +1478,7 @@ export function setupAcl() {
             ])
         );
         label(
-            counter,
+            counterOptions,
             "acl_width",
             aclSelect("acl-counter-width", [
                 ["32", "32"],
