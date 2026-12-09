@@ -115,6 +115,9 @@ section.tab.act.grid2{display:grid}
 #sy-snmp{grid-area:snmp}
 #sy-display-card{grid-area:display}
 #sy-maintenance-card{grid-area:maintenance}
+#sy-reboot-fields{border:0;min-width:0;margin:0 0 12px;padding:0}
+.reboot-days{display:flex;flex-wrap:wrap;gap:6px 10px;margin:8px 0}
+.reboot-days label{display:inline-flex;align-items:center;gap:4px}
 #sy-password-card{grid-area:password}
 .system-editors{margin-bottom:16px}
 @media (max-width:1120px){
@@ -799,6 +802,24 @@ applyTheme();
           <p class="small mut" data-i18n="sy_display_note">Stored in this browser only.</p>
         </div>
         <div class="card dangerzone" id="sy-maintenance-card"><h2 data-i18n="sy_maint">Maintenance</h2>
+          <form id="sy-reboot-form">
+            <fieldset id="sy-reboot-fields" disabled>
+              <legend data-i18n="sy_reboot_schedule">Scheduled reboot</legend>
+              <div class="reboot-days">
+                <label><input type="checkbox"><span data-i18n="sy_mon">Mon</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_tue">Tue</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_wed">Wed</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_thu">Thu</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_fri">Fri</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_sat">Sat</span></label>
+                <label><input type="checkbox"><span data-i18n="sy_sun">Sun</span></label>
+              </div>
+              <label class="row"><span class="lb" data-i18n="sy_reboot_time">Reboot time</span>
+                <input class="in mono" id="sy-reboot-time" type="time" step="1" required></label>
+              <p class="small mut" data-i18n="sy_reboot_note">Select the days to reboot. Clear all days to disable. The switch clock must be set.</p>
+              <button class="ctl pri" type="submit" style="margin-top:8px" data-i18n="c_apply">Apply</button>
+            </fieldset>
+          </form>
           <div class="actions">
             <button class="ctl danger" id="sy-reboot" data-i18n="sy_reboot">Reboot switch</button>
             <button class="ctl danger" id="sy-factory-reset" data-i18n="sy_factory_reset">Restore factory settings</button>

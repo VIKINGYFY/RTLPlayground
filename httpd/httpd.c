@@ -97,6 +97,15 @@ __xdata uint32_t now;
 #define TSTATE_POSTBODY		6
 #define TSTATE_HEADER		7
 
+uint8_t httpd_flash_busy(void) __banked
+{
+	/* HTTP owns slot 0. The optional Telnet console has its own slot. */
+	__xdata struct httpd_state *s = &uip_conns[0].appstate;
+	return uip_conn_active(0) &&
+		(s->tstate == TSTATE_MULTIPART || s->tstate == TSTATE_POST ||
+		 (s->tstate == TSTATE_TX && s->reset_pending));
+}
+
 extern __xdata uint16_t crc_value;
 __xdata uint16_t crc_final;
 void crc16_bank1(__xdata uint8_t *v) __naked;

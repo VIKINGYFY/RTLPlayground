@@ -51,6 +51,7 @@ state = {
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
     },
     "cmd_history": [],
+    "reboot_schedule": (0, 0, 0),
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -368,6 +369,7 @@ class Handler(SimpleHTTPRequestHandler):
             "pvid": self._parse_pvid,
             "dns": self._parse_dns,
             "ntp": self._parse_ntp,
+            "reboot": self._parse_reboot,
             "lag": self._parse_lag,
             "laghash": self._parse_laghash,
         }
@@ -546,6 +548,19 @@ class Handler(SimpleHTTPRequestHandler):
     def _parse_ntp(self, pieces):
         global state
         return b"NTP on, server ntp.aliyun.com, address 0.0.0.0, interval 60 min, timezone +08:00, dst off\nTime not synchronised"
+
+    def _parse_reboot(self, pieces):
+        if pieces == ["reboot", "schedule"]:
+            return ("%d %d %d" % state["reboot_schedule"]).encode()
+        if pieces[1:2] == ["schedule"] and len(pieces) in (4, 5):
+            try:
+                days, minute, second = (list(map(int, pieces[2:])) + [0])[:3]
+                if 0 <= days <= 127 and 0 <= minute <= 1439 and 0 <= second <= 59:
+                    state["reboot_schedule"] = (days, minute, second)
+                    return b"OK"
+            except ValueError:
+                pass
+        return b"Usage: reboot schedule [<days> <minute> [<second>]]"
 
     def _parse_dns(self,pieces):
         global state

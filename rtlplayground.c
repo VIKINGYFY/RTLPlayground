@@ -1311,6 +1311,8 @@ static void handle_tick(void)
 			igmp_tick();
 		dhcpd_tick();
 		wol_tick();
+		if (scheduled_reboot_due() && !httpd_flash_busy())
+			reset_chip();
 		if ((machine.sds_flags[0] | machine.sds_flags[1]) & SDS_RECOVER_LINK)
 			sds_poll_recovery();
 		link_irq = 1;

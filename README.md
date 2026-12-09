@@ -334,6 +334,16 @@ Use **System → Maintenance → Restore factory settings** to apply the firmwar
 default startup configuration and reboot. Check the DHCP lease for the new
 management address when using the factory DHCP configuration.
 
+Use **System → Maintenance → Scheduled reboot** to choose the days and local
+time. Select all seven days for a daily reboot. Clear all days to disable it.
+The switch waits for a valid clock and skips an occurrence during a firmware
+or configuration upload. Use **Save to flash** to retain the schedule.
+
+The console equivalent is `reboot schedule <days> <minute> [<second>]`.
+Monday is bit 0 of the day mask, `127` selects every day and `0` disables
+the schedule. The minute is counted from local midnight. Run
+`reboot schedule` to read the current setting.
+
 The **System** cards also handle the secondary management IPv4 address, the
 management MAC override, LED controls, and [read-only SNMPv2c](doc/snmp.md).
 Use **Port control** for port mirroring and isolation.

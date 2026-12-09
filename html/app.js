@@ -413,6 +413,11 @@ var LANG = {
         sy_unknown_note: "Unknown lines are highlighted before writing.",
         sy_maint: "Maintenance",
         sy_reboot: "Reboot switch",
+        sy_reboot_schedule: "Scheduled reboot",
+        sy_reboot_time: "Reboot time",
+        sy_reboot_note: "Select the days to reboot. Clear all days to disable. The switch clock must be set.",
+        sy_mon: "Mon", sy_tue: "Tue", sy_wed: "Wed", sy_thu: "Thu",
+        sy_fri: "Fri", sy_sat: "Sat", sy_sun: "Sun",
         sy_factory_reset: "Restore factory settings",
         sy_lang: "Language",
         sy_ip_err: "Invalid IP / netmask / gateway",
@@ -919,6 +924,11 @@ var LANG = {
         sy_unknown_note: "未知行会在写入前高亮显示。",
         sy_maint: "维护",
         sy_reboot: "重启交换机",
+        sy_reboot_schedule: "定时重启",
+        sy_reboot_time: "重启时间",
+        sy_reboot_note: "选择重启的星期，全部取消即关闭。交换机需先完成校时。",
+        sy_mon: "周一", sy_tue: "周二", sy_wed: "周三", sy_thu: "周四",
+        sy_fri: "周五", sy_sat: "周六", sy_sun: "周日",
         sy_factory_reset: "恢复出厂设置",
         sy_lang: "语言",
         sy_ip_err: "IP / 子网掩码 / 网关无效",
@@ -1318,6 +1328,7 @@ var CONF_CMDS = [
     /^l2\s+aging\s+\d+$/,
     /^l2\s+static\s+\d{1,2}\s+(?:delete|\d{1,4}\s+[a-fA-F0-9:-]{17}\s+\d{1,2}(?:\s+(?:name=[a-fA-F0-9]{2,80}|[\d.]+))?)$/,
     /^wol\s+schedule\s+[1-8]\s+(?:delete|(?:off|\d{1,4})\s+[a-f0-9:-]{17}\s+(?:auto|\d{1,4})\s+[a-f0-9]{2,62})$/i,
+    /^reboot\s+schedule\s+\d{1,3}\s+\d{1,4}(?:\s+\d{1,2})?$/,
     /^lldp\s+(on|off)$/,
     /^bw\s+(in|out)\s+\d+\s+\S+$/,
     /^storm\s+\d+\s+(bcast|mcast|ucast|umcast)\s+(off|\d+\s+(pps|kbps))$/,
@@ -4522,6 +4533,45 @@ $("sy-reboot").addEventListener("click", function() {
     });
 });
 
+var rebootFields = $("sy-reboot-fields"), rebootTime = $("sy-reboot-time");
+var rebootDays = Array.from(rebootFields.querySelectorAll("input[type=checkbox]"));
+var rebootSchedule, rebootBusy = false;
+
+async function loadRebootSchedule(command) {
+    if (rebootBusy) return;
+    rebootBusy = rebootFields.disabled = true;
+    try {
+        if (command && command !== rebootSchedule) await postCmd(command);
+    } catch (error) {
+        toast(error.message, "err");
+    }
+    try {
+        var response = await postCmd("reboot schedule", true);
+        var match = /^(\d+) (\d+) (\d+)$/.exec(response.body.trim());
+        if (!match) throw new Error(t("feature_load_error"));
+        var days = Number(match[1]), minute = Number(match[2]), second = Number(match[3]);
+        rebootDays.forEach(function(day, i) { day.checked = !!(days & (1 << i)); });
+        rebootTime.value = [Math.floor(minute / 60), minute % 60, second].map(function(value) {
+            return String(value).padStart(2, "0");
+        }).join(":");
+        rebootSchedule = "reboot schedule " + days + " " + minute + " " + second;
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        rebootBusy = false;
+        rebootFields.disabled = !rebootSchedule;
+    }
+}
+
+$("sy-reboot-form").addEventListener("submit", function(event) {
+    event.preventDefault();
+    var days = rebootDays.reduce(function(mask, day, i) {
+        return day.checked ? mask | (1 << i) : mask;
+    }, 0);
+    var time = rebootTime.value.split(":").map(Number);
+    loadRebootSchedule("reboot schedule " + days + " " + (time[0] * 60 + time[1]) + " " + (time[2] || 0));
+});
+
 $("sy-factory-reset").addEventListener("click", function() {
     var button = this;
     confirmModal(t("sy_factory_q"), t("sy_factory_d"), function() {
@@ -4765,6 +4815,7 @@ tabHooks.system = {
     enter: function() {
         sysLoad();
         ntpLoad();
+        loadRebootSchedule();
         updateLeds();
         startClock();
     },
@@ -4781,6 +4832,7 @@ var CONF_OVERWRITE = [
     /^ip\b/, /^gw\b/, /^netmask\b/, /^hostname\b/,
     /^syslog\s+ip\b/, /^syslog\s+port\b/, /^dns\s+server\b/, /^passwd\b/, /^session\b/,
     /^ntp\s+server\b/, /^ntp\s+interval\b/, /^ntp\s+timezone\b/, /^ntp\s+dst\b/,
+    /^reboot\s+schedule\b/,
     /^vlan\s+\d{1,4}\s+mgmt$/, /^vlan\s+\d{1,4}(?!\s+mgmt\b)/,
     /^pvid\s+\d{1,2}\b/,
     /^port\s+\d{1,2}(?!\s+(name|lldp|dot1x)\b)/, /^port\s+\d{1,2}\s+name\b/,

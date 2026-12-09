@@ -907,6 +907,8 @@ static void scenario_upload_reset_owner(void)
 	      "verified upload records reset intent in its slot");
 
 	uip_conn->appstate.tstate = TSTATE_TX;
+	uip_conn->tcpstateflags = UIP_ESTABLISHED;
+	CHECK(httpd_flash_busy(), "scheduled reboot waits while the upload verdict is pending");
 	uip_conn->mss = MSS_FULL;
 	slen = 10;
 	sent_len = 5;
@@ -919,6 +921,7 @@ static void scenario_upload_reset_owner(void)
 	httpd_appcall();
 	CHECK(reset_calls == 1 && slen == 0,
 	      "final verdict ACK resets after all response bytes are acknowledged");
+	CHECK(!httpd_flash_busy(), "completed upload releases the scheduled reboot guard");
 
 	/* No verdict ACK: a later connection reuses the same slot. */
 	reset_calls = 0;
