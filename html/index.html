@@ -430,7 +430,7 @@ applyTheme();
     <button type="button" id="dirty" aria-haspopup="dialog" data-i18n="hdr_dirty" data-i18n-t="hdr_dirty_t">Unsaved changes</button>
     <div id="top-actions">
       <form method="post" action="/logout" id="logout-form">
-        <button type="submit" class="ctl" data-i18n="hdr_logout">Log out</button>
+        <button type="submit" class="ctl danger" data-i18n="hdr_logout">Log out</button>
       </form>
       <button class="ctl" id="saveBtn" data-i18n="hdr_save" data-i18n-t="hdr_save_t">Save to flash</button>
     </div>
@@ -815,7 +815,7 @@ applyTheme();
                 <label><input type="checkbox"><span data-i18n="sy_sun">Sun</span></label>
               </div>
               <label class="row"><span class="lb" data-i18n="sy_reboot_time">Reboot time</span>
-                <input class="in mono" id="sy-reboot-time" type="time" step="1" required></label>
+                <input class="in mono" id="sy-reboot-time" type="time" required></label>
               <p class="small mut" data-i18n="sy_reboot_note">Select the days to reboot. Clear all days to disable. The switch clock must be set.</p>
               <button class="ctl pri" type="submit" style="margin-top:8px" data-i18n="c_apply">Apply</button>
             </fieldset>

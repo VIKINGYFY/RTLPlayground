@@ -51,7 +51,7 @@ state = {
         64: {"active": True, "name": "sixtyFour", "untagged": [1], "tagged": [2], "pvid":[1]}
     },
     "cmd_history": [],
-    "reboot_schedule": (0, 0, 0),
+    "reboot_schedule": (0, 0),
     "mgmt_vlan": 1,
     "lacp_enabled": True,
     "lags": [
@@ -551,16 +551,16 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _parse_reboot(self, pieces):
         if pieces == ["reboot", "schedule"]:
-            return ("%d %d %d" % state["reboot_schedule"]).encode()
-        if pieces[1:2] == ["schedule"] and len(pieces) in (4, 5):
+            return ("%d %d" % state["reboot_schedule"]).encode()
+        if pieces[1:2] == ["schedule"] and len(pieces) == 4:
             try:
-                days, minute, second = (list(map(int, pieces[2:])) + [0])[:3]
-                if 0 <= days <= 127 and 0 <= minute <= 1439 and 0 <= second <= 59:
-                    state["reboot_schedule"] = (days, minute, second)
+                days, minute = map(int, pieces[2:])
+                if 0 <= days <= 127 and 0 <= minute <= 1439:
+                    state["reboot_schedule"] = (days, minute)
                     return b"OK"
             except ValueError:
                 pass
-        return b"Usage: reboot schedule [<days> <minute> [<second>]]"
+        return b"Usage: reboot schedule [<days> <minute>]"
 
     def _parse_dns(self,pieces):
         global state

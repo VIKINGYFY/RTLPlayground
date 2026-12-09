@@ -586,31 +586,24 @@ static void parse_reboot_schedule(void) __reentrant
 		itoa_short(reboot_schedule.days);
 		write_char(' ');
 		itoa_short(reboot_schedule.minute);
-		write_char(' ');
-		itoa_short(reboot_schedule.second);
 		write_char('\n');
 		return;
 	}
 
-	if (cmd_words_len < 4 || cmd_words_len > 5)
+	/* Older startup files may have a seconds field. Apply their minute. */
+	if (cmd_words_len != 4 &&
+	    (save_cmd || cmd_words_len != 5 || !cmd_word_number(4, 59)))
 		goto invalid;
-	uint8_t second = 0;
-	if (cmd_words_len == 5) {
-		if (!cmd_word_number(4, 59))
-			goto invalid;
-		second = atoi_results_short;
-	}
 	if (!cmd_word_number(2, 127))
 		goto invalid;
 	uint8_t days = atoi_results_short;
-	/* Read minutes last because each parse replaces atoi_results_short. */
 	if (!cmd_word_number(3, 1439))
 		goto invalid;
-	scheduled_reboot_set(days, atoi_results_short, second);
+	scheduled_reboot_set(days, atoi_results_short);
 	return;
 
 invalid:
-	cmd_error("Usage: reboot schedule [<days> <minute> [<second>]]\n");
+	cmd_error("Usage: reboot schedule [<days> <minute>]\n");
 }
 
 static void wol_schedule_show(void) __reentrant

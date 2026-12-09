@@ -214,7 +214,7 @@ void ntp_init(void) __banked
 	ntp_state.phase = NTP_IDLE;
 	ntp_state.synced = 0;
 	ntp_state.conn = 0;
-	scheduled_reboot_set(0, 0, 0);
+	scheduled_reboot_set(0, 0);
 }
 
 
@@ -274,11 +274,10 @@ uint32_t ntp_local_time(int16_t *offset) __banked __reentrant
 	return utc + (int32_t)local_offset * 60;
 }
 
-void scheduled_reboot_set(uint8_t days, uint16_t minute, uint8_t second) __banked __reentrant
+void scheduled_reboot_set(uint8_t days, uint16_t minute) __banked __reentrant
 {
 	reboot_schedule.days = days;
 	reboot_schedule.minute = minute;
-	reboot_schedule.second = second;
 	reboot_last_utc = 0;
 }
 
@@ -295,7 +294,7 @@ bool scheduled_reboot_due(void) __banked __reentrant
 		return false;
 
 	ntp_t = utc;
-	if (ntp_divmod(60) != reboot_schedule.second)
+	if (ntp_divmod(60))
 		return false;
 	uint32_t utc_minute = ntp_t;
 	int16_t offset = ntp_local_offset(utc);

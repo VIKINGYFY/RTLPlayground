@@ -36,7 +36,6 @@ extern __xdata struct ntp_state ntp_state;
 struct reboot_schedule {
 	uint16_t minute;
 	uint8_t days; /* Monday is bit 0. Zero disables the schedule. */
-	uint8_t second;
 };
 
 extern __xdata struct reboot_schedule reboot_schedule;
@@ -50,7 +49,7 @@ uint32_t ntp_local_time(int16_t *offset) __banked __reentrant;
 void ntp_show_time(void) __banked __reentrant;
 void ntp_callback(uint16_t lport) __banked __reentrant;
 void ntp_parse(void) __banked __reentrant;
-void scheduled_reboot_set(uint8_t days, uint16_t minute, uint8_t second) __banked __reentrant;
+void scheduled_reboot_set(uint8_t days, uint16_t minute) __banked __reentrant;
 bool scheduled_reboot_due(void) __banked __reentrant;
 
 #endif

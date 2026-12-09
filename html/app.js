@@ -4553,14 +4553,14 @@ async function loadRebootSchedule(command) {
     }
     try {
         var response = await postCmd("reboot schedule", true);
-        var match = /^(\d+) (\d+) (\d+)$/.exec(response.body.trim());
+        var match = /^(\d+) (\d+)$/.exec(response.body.trim());
         if (!match) throw new Error(t("feature_load_error"));
-        var days = Number(match[1]), minute = Number(match[2]), second = Number(match[3]);
+        var days = Number(match[1]), minute = Number(match[2]);
         rebootDays.forEach(function(day, i) { day.checked = !!(days & (1 << i)); });
-        rebootTime.value = [Math.floor(minute / 60), minute % 60, second].map(function(value) {
+        rebootTime.value = [Math.floor(minute / 60), minute % 60].map(function(value) {
             return String(value).padStart(2, "0");
         }).join(":");
-        rebootSchedule = "reboot schedule " + days + " " + minute + " " + second;
+        rebootSchedule = "reboot schedule " + days + " " + minute;
     } catch (error) {
         toast(error.message, "err");
     } finally {
@@ -4575,7 +4575,7 @@ $("sy-reboot-form").addEventListener("submit", function(event) {
         return day.checked ? mask | (1 << i) : mask;
     }, 0);
     var time = rebootTime.value.split(":").map(Number);
-    loadRebootSchedule("reboot schedule " + days + " " + (time[0] * 60 + time[1]) + " " + (time[2] || 0));
+    loadRebootSchedule("reboot schedule " + days + " " + (time[0] * 60 + time[1]));
 });
 
 $("sy-factory-reset").addEventListener("click", function() {
@@ -4661,8 +4661,13 @@ $("cfgbackup").addEventListener("click", async function() {
     try {
         var response = await api("/config", undefined, true);
         if (!response.ok) throw new Error(t("feature_load_error"));
+        var now = new Date();
+        var parts = [now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()]
+            .map(function(value) { return String(value).padStart(2, "0"); });
+        var host = (S.info.hostname || location.hostname).replace(/[<>:"/\\|?*\x00-\x1f]/g, "_");
+        var stamp = now.getFullYear() + parts[0] + parts[1] + "-" + parts.slice(2).join("");
         var url = URL.createObjectURL(response.body);
-        var link = h("a", { href: url, download: "rtlplayground-startup.txt" });
+        var link = h("a", { href: url, download: "rtlplayground-" + host + "-" + stamp + ".txt" });
         document.body.appendChild(link);
         link.click();
         link.remove();
