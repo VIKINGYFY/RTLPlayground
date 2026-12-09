@@ -157,6 +157,11 @@
     "pcb": "PCB_SWTG118AS_V2_1_17462"
   },
   {
+    "machine": "HY_IG204",
+    "friendly_name": "HY-IG204",
+    "pcb": "PB_2131"
+  },
+  {
     "machine": "IKUAI_IK_S3009MT",
     "friendly_name": "iKuai IK-S3009MT",
     "pcb": "IK_S3009MT"
