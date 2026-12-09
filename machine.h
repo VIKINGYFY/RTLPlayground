@@ -114,7 +114,6 @@ enum sds_type {
 };
 
 enum sds_flags {
-	SDS_SKIP_PHY_RESET = 1 << 0,   // Skip the RTL8221B MMD30.0x758b sequence.
 	SDS_SKIP_SGMII_REG04 = 1 << 1, // Leave PCS REG04 bit 2 unchanged in (Hi)SGMII.
 	SDS_USE_AN_PATCH_B = 1 << 2,   // Use revision-B analog tuning on non-N silicon.
 	SDS_RECOVER_LINK = 1 << 3,    // Poll for loss of SerDes sync or link.
