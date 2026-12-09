@@ -1827,8 +1827,12 @@ function sfpDiagnosticRows(p) {
     var rows = [];
     var ext = p.sfp_options & 0x40;
     var hasState = ext && /^0x[0-9a-f]{2}$/i.test(p.sfp_state);
+    if (p.sfp_ddm_inferred && (!hasState || (Number(p.sfp_state) & 1))) {
+        ext = 0;
+        hasState = false;
+    }
     if (ext) {
-        var reported = p.sfp_rj45 ? t("p_reported") : "";
+        var reported = p.sfp_ddm_inferred ? t("p_reported") : "";
         var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
         var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
         if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);

@@ -32,7 +32,7 @@ const ethernetCodes = [
     [6, 0x02, "1000BASE-LX"], [6, 0x01, "1000BASE-SX"]
 ];
 
-function moduleFields(hex, label, rj45) {
+function moduleFields(hex, label) {
     if (!/^[0-9a-f]{192}$/i.test(hex)) return [];
     const data = hex.match(/../g).map(byte => parseInt(byte, 16));
     if (data[0] !== 3) return [];
@@ -41,7 +41,7 @@ function moduleFields(hex, label, rj45) {
     const compliance = ethernetCodes
         .filter(([offset, bit]) => data[offset] & bit).map(([, , standard]) => standard);
     if ((data[3] & 1) && data[36]) compliance.push("0x" + hex.slice(72, 74).toUpperCase());
-    const connectorCode = rj45 ? 34 : data[2];
+    const connectorCode = data[2];
     const connector = connectorCode && (connectorTypes[connectorCode] || "0x" + hex.slice(4, 6).toUpperCase());
     const copper = data[8] & 0x0c;
     const wavelength = data[60] * 256 + data[61];
@@ -64,7 +64,7 @@ let tableLayout;
 function renderModuleTable(ports, identity, label) {
     const state = t("p_state");
     const modules = ports.map(port => {
-        const fields = port.enabled ? moduleFields(identity[port.port], label, port.sfp_rj45) : [];
+        const fields = port.enabled ? moduleFields(identity[port.port], label) : [];
         if (port.enabled && !fields.length) {
             fields.push(
                 [label.vendor, port.sfp_vendor || "–"],
