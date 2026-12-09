@@ -834,15 +834,18 @@ applyTheme();
       </div>
       <div class="grid2 system-editors">
         <div class="card"><h2><span data-i18n="sy_startup">Startup configuration</span>
-          <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot</span></span></h2>
+          <span class="hint"><span id="cfgbytes"></span>, <span data-i18n="sy_replayed">replayed on every boot, with unknown lines highlighted before writing</span></span></h2>
           <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
-          <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
-            <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
-            <button class="ctl" id="cfgbackup" data-i18n="sy_cfg_backup">Download backup</button>
-            <button class="ctl" id="cfgimport" data-i18n="sy_cfg_import">Import file</button>
-            <input type="file" id="cfgfile" accept=".txt,.cfg,.conf,text/plain" hidden>
-            <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
-            <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
+          <div class="actions" id="cfg-actions" style="margin-top:10px">
+            <div class="actions">
+              <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
+              <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
+            </div>
+            <div class="actions" style="margin-inline-start:auto">
+              <button class="ctl" id="cfgbackup" data-i18n="sy_cfg_backup">Download backup</button>
+              <button class="ctl" id="cfgimport" data-i18n="sy_cfg_import">Import file</button>
+              <input type="file" id="cfgfile" accept=".txt,.cfg,.conf,text/plain" hidden>
+            </div>
           </div>
         </div>
         <div class="card" id="sy-console"><h2 data-i18n="sy_console">Console</h2>
