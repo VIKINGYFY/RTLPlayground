@@ -334,6 +334,10 @@ Use **System → Maintenance → Restore factory settings** to apply the firmwar
 default startup configuration and reboot. Check the DHCP lease for the new
 management address when using the factory DHCP configuration.
 
+Use **System → Startup configuration → Download backup** to save a copy of
+the startup file. **Import file** opens the same review dialog as the editor.
+The confirmed file takes effect the next time the switch boots.
+
 Use **System → Maintenance → Scheduled reboot** to choose the days and local
 time. Select all seven days for a daily reboot. Clear all days to disable it.
 The switch waits for a valid clock and skips an occurrence during a firmware

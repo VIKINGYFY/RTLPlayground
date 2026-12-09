@@ -409,6 +409,9 @@ var LANG = {
         sy_startup: "Startup configuration",
         sy_replayed: "replayed on every boot",
         sy_reload: "Reload from flash",
+        sy_cfg_backup: "Download backup",
+        sy_cfg_import: "Import file",
+        sy_cfg_bad_file: "Select a nonempty UTF-8 configuration file.",
         sy_write: "Write to flash",
         sy_unknown_note: "Unknown lines are highlighted before writing.",
         sy_maint: "Maintenance",
@@ -920,6 +923,9 @@ var LANG = {
         sy_startup: "启动配置",
         sy_replayed: "每次启动时重新执行",
         sy_reload: "从 Flash 重新读取",
+        sy_cfg_backup: "下载备份",
+        sy_cfg_import: "导入文件",
+        sy_cfg_bad_file: "请选择非空的 UTF-8 配置文件。",
         sy_write: "写入 Flash",
         sy_unknown_note: "未知行会在写入前高亮显示。",
         sy_maint: "维护",
@@ -1225,7 +1231,7 @@ document.querySelectorAll(".match-control-width, [data-fit-selects]").forEach(fu
 var _q = Promise.resolve();
 var fwUpdating = false;
 
-function api(path, opts) {
+function api(path, opts, binary) {
     return new Promise(function(resolve, reject) {
         _q = _q.then(function() {
             if (fwUpdating) {
@@ -1244,7 +1250,7 @@ function api(path, opts) {
                     if (!fwUpdating) location.href = "/login.html";
                     throw new Error("auth");
                 }
-                return r.text().then(function(body) {
+                return (binary ? r.blob() : r.text()).then(function(body) {
                     clearTimeout(to);
                     resolve({
                         ok: r.ok,
@@ -4649,6 +4655,43 @@ $("cfgreload").addEventListener("click", cfgReload);
 $("cfgwrite").addEventListener("click", function() {
     writeConfig(unmaskConfig($("cfgedit").value, configSecrets), t("cw_title"));
 });
+
+$("cfgbackup").addEventListener("click", async function() {
+    this.disabled = true;
+    try {
+        var response = await api("/config", undefined, true);
+        if (!response.ok) throw new Error(t("feature_load_error"));
+        var url = URL.createObjectURL(response.body);
+        var link = h("a", { href: url, download: "rtlplayground-startup.txt" });
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+    } catch (error) {
+        toast(error.message, "err");
+    } finally {
+        this.disabled = false;
+    }
+});
+
+$("cfgimport").addEventListener("click", function() { $("cfgfile").click(); });
+$("cfgfile").addEventListener("change", async function() {
+    var file = this.files[0];
+    this.value = "";
+    if (!file) return;
+    if (file.size > 4095) {
+        toast(t("cw_toolarge"), "err");
+        return;
+    }
+    try {
+        var config = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+        if (!config.trim() || config.includes("\0")) throw new Error();
+        writeConfig(config, t("cw_title"));
+    } catch (_) {
+        toast(t("sy_cfg_bad_file"), "err");
+    }
+});
+
 function tzText(m) {
     var a = Math.abs(m);
     return (m < 0 ? "-" : "+") + String(Math.floor(a / 60)).padStart(2, "0") + ":" + String(a % 60).padStart(2, "0")

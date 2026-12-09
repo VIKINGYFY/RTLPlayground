@@ -838,6 +838,9 @@ applyTheme();
           <textarea class="cfg" id="cfgedit" spellcheck="false"></textarea>
           <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap">
             <button class="ctl" id="cfgreload" data-i18n="sy_reload">Reload from flash</button>
+            <button class="ctl" id="cfgbackup" data-i18n="sy_cfg_backup">Download backup</button>
+            <button class="ctl" id="cfgimport" data-i18n="sy_cfg_import">Import file</button>
+            <input type="file" id="cfgfile" accept=".txt,.cfg,.conf,text/plain" hidden>
             <button class="ctl pri" id="cfgwrite" data-i18n="sy_write">Write to flash</button>
             <span class="small mut" style="align-self:center" data-i18n="sy_unknown_note">Unknown lines are highlighted before writing.</span>
           </div>
