@@ -121,6 +121,7 @@ Build-verified board profiles awaiting hardware testing
 LEDE board profiles awaiting local hardware verification:
 
 - [DQ-SH1204](devices/PCB-K0402W-V2.0.md)
+- [Hisource Hi-K0501WS V1.0](devices/PCB-K0501W-V1.0.md)
 - [JOJOLINK JL-MS206F-25G](devices/SR-S25G2206F-N-V1.2.md)
 - [keepLiNK KP-9000-4GHML](devices/2M-PCB79-4GH-V1.1.md)
 - [keepLiNK KP-9000-9XHPML-X V3.1 PoE](poe-rtl8238b.md)
