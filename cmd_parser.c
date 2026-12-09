@@ -1582,7 +1582,7 @@ bool sfp_print_measurements(uint8_t sfp)
 		return false;
 
 	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
-	if (!(sfp_options[sfp] & 0x40))
+	if (!(sfp_options[sfp] & SFP_DDM_SUPPORTED) && !sfp_ddm_inferred[sfp])
 		return true;
 	if (!sfp_read_block(sfp, 224, 16))
 		return false;
