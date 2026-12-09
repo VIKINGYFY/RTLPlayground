@@ -114,6 +114,7 @@ var LANG = {
         changes_updated: "The pending changes were updated. Review them before discarding.",
         hdr_save: "Save to flash",
         hdr_save_t: "Save running config to flash",
+        hdr_logout: "Log out",
         th_auto: "System",
         sy_display: "Display",
         sy_theme: "Theme",
@@ -619,6 +620,7 @@ var LANG = {
         changes_updated: "待保存的更改已更新，请核对后再丢弃。",
         hdr_save: "保存到 Flash",
         hdr_save_t: "将运行配置保存到 Flash",
+        hdr_logout: "退出登录",
         th_auto: "跟随系统",
         sy_display: "显示",
         sy_theme: "主题",
@@ -5117,6 +5119,20 @@ function saveRunningConfig(network, mac) {
     });
 }
 $("saveBtn").addEventListener("click", function() { saveRunningConfig(); });
+$("logout-form").addEventListener("submit", async function(event) {
+    event.preventDefault();
+    var button = this.querySelector("button");
+    button.disabled = true;
+    try {
+        // Let the request queue finish the POST before opening a new page.
+        var response = await api("/logout", {method: "POST", redirect: "manual"});
+        if (response.status !== 0) throw new Error(t("feature_load_error"));
+        location.replace("/login.html");
+    } catch (error) {
+        button.disabled = false;
+        toast(error.message, "err");
+    }
+});
 
 var fwBuf = null,
     fwOther = false;

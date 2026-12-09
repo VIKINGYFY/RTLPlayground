@@ -664,7 +664,7 @@ static void run_login_body(__xdata uint8_t *body)
 		slen = strtox(outbuf, LOGIN_REDIRECT "/index.html\r\n"
 				      "Set-Cookie: session=");
 		session_new();
-		slen += strtox(outbuf + slen, "; SameSite=Strict\r\n\r\n");
+		slen += strtox(outbuf + slen, "; Path=/; SameSite=Strict; HttpOnly\r\n\r\n");
 	} else {
 		dbg_string("Password invalid!\n");
 		slen = strtox(outbuf, LOGIN_REDIRECT "/login.html?error=1\r\n\r\n");
@@ -797,6 +797,13 @@ void handle_post(uint16_t body_off)
 				slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 				s->reset_pending = RESET_FACTORY;
 			}
+			return;
+		}
+		if (!strcmp(request_path, "logout")) {
+			if (content_length || body_off != uip_len)
+				send_bad_request();
+			else
+				session_logout();
 			return;
 		}
 		if (!content_type) {

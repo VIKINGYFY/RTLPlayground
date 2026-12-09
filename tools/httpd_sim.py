@@ -142,12 +142,15 @@ class Handler(SimpleHTTPRequestHandler):
             302, headers=(("Location", location), *headers)
         )
 
-    def _authenticated(self):
+    def _session(self):
         for item in self.headers.get("Cookie", "").split(";"):
             name, _, value = item.strip().partition("=")
             if name == "session" and value in sessions:
-                return True
-        return False
+                return value
+        return None
+
+    def _authenticated(self):
+        return self._session() is not None
 
     def _protected(self):
         if not self._authenticated():
@@ -240,6 +243,16 @@ class Handler(SimpleHTTPRequestHandler):
                     ),),
                 )
             return self._redirect("/login.html?error=1")
+
+        if path == "/logout":
+            if self.headers.get("Content-Length", "0") != "0":
+                return self._send(400)
+            sessions.discard(self._session())
+            return self._send(303, headers=(
+                ("Location", "/login.html"),
+                ("Set-Cookie", "session=; Path=/; Max-Age=0; SameSite=Strict; HttpOnly"),
+                ("Cache-Control", "no-store"),
+            ))
 
         if self._protected():
             return

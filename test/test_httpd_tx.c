@@ -1612,6 +1612,24 @@ static void scenario_login_without_cookie_replaces_least_recently_used(void)
 	fake_now = 0;
 }
 
+static void scenario_logout(void)
+{
+	static const char post[] =
+		"POST /logout HTTP/1.1\r\n"
+		"Cookie: session=aaaaaaaaaaaa\r\n"
+		"Content-Length: 0\r\n\r\n";
+
+	login_session_start();
+	fill_sessions();
+	client_send(TCP_ACK | TCP_PSH, post, (int)strlen(post));
+	CHECK(stream_contains("HTTP/1.1 303 See Other\r\n") &&
+	      stream_contains("Location: /login.html\r\n") && stream_contains("Max-Age=0;"),
+	      "logout: redirect to login and expire the browser cookie");
+	CHECK(!*slot_id(1) && others_kept(0, 2, 3),
+	      "logout: invalidate only the session that logged out");
+	fake_now = 0;
+}
+
 static int cookie_opens(const char *cookie, const char *stored)
 {
 	char get[256];
@@ -2246,6 +2264,7 @@ int main(int argc, char **argv)
 
 	scenario_login_with_valid_cookie_reuses_its_slot();
 	scenario_login_without_cookie_replaces_least_recently_used();
+	scenario_logout();
 	scenario_session_cookie_must_match();
 	scenario_dhcp_server();
 	scenario_dhcp_settings();
