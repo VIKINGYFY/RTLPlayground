@@ -1137,6 +1137,8 @@ void send_ports(void)
 				} else {
 					bool_to_json(sfp_pins_last & (0x2 << (sfp << 2)));
 				}
+				if (sfp_quirks[sfp] & SFP_QUIRK_RJ45)
+					str_code_to_html("," JSONQUOTE("sfp_rj45") ":true");
 			} else {
 				bool_to_json(0);
 			}

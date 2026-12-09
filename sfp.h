@@ -3,6 +3,11 @@
 
 #define SFP_WAKE_TICKS	100
 
+enum sfp_quirk {
+	SFP_QUIRK_DDM = (1 << 0),
+	SFP_QUIRK_RJ45 = (1 << 1),
+};
+
 extern __xdata uint8_t sfp_pins_last;
 extern __xdata char sfp_module_vendor[2][17];
 extern __xdata char sfp_module_model[2][17];

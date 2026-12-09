@@ -35,10 +35,6 @@ __xdata struct timer sfp_wake[2];
 static __xdata uint8_t sfp_wake_pending[2];
 
 
-__code enum sfp_quirk {
-	SFP_QUIRK_DDM = (1 << 0),
-};
-
 struct sfp_quirk_entry {
 	__code const char *vendor; // Set vendor or model to 0 to act as wildcard
 	__code const char *model;
@@ -47,6 +43,8 @@ struct sfp_quirk_entry {
 
 static __code const struct sfp_quirk_entry sfp_quirk_table[] = {
 	{ "QSFPTEK", "QT-SFP+-T", SFP_QUIRK_DDM },
+	/* This copper module reports LC and omits the DDM bit in its 2.5G profile. */
+	{ "OEM", "SFP+10G-T-H", SFP_QUIRK_DDM | SFP_QUIRK_RJ45 },
 };
 
 
@@ -133,14 +131,10 @@ void sfp_apply_quirks(uint8_t sfp) __banked __reentrant
 		}
 	}
 
-	if (sfp_quirks[sfp] & SFP_QUIRK_DDM) {
-		if (!(sfp_options[sfp] & 0x40)) {
-			// The module reports that DDM is not implemented, but try a dummy read to confirm
-			// 0xff would mean a failed I2C read or an impossible (per spec) voltage greater than 6.5V
-			if (sfp_read_block(sfp, 226, 1) && sfp_buf[0] != 0xff) {
-				sfp_options[sfp] |= 0x40;
-			}
-		}
+	if ((sfp_quirks[sfp] & SFP_QUIRK_DDM) && !(sfp_options[sfp] & 0x40)) {
+		/* Probe the A2h supply-voltage MSB. 00 and ff are implausible for a powered module. */
+		if (sfp_read_block(sfp, 226, 1) && sfp_buf[0] != 0 && sfp_buf[0] != 0xff)
+			sfp_options[sfp] |= 0x40;
 	}
 }
 
@@ -231,6 +225,8 @@ void handle_sfp(void) __banked
 		if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			if (sfp_pins_last & (0x1 << (sds << 2))) {
 				sfp_pins_last &= ~(0x01 << (sds << 2));
+				sfp_quirks[sds] = 0;
+				sfp_options[sds] = 0;
 				sfp_disable_tx(sds);
 				print_string("\n<MODULE INSERTED>  port: "); print_phys_port(port); write_char('\n');
 				timer_set(&sfp_wake[sds], SFP_WAKE_TICKS);
