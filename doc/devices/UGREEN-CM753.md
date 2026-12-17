@@ -1,4 +1,4 @@
-# UGREEN CM753
+# UGREEN CM753-35048 A1
 
 The CM753-35048 A1 PCB has five 2.5 GbE RJ45 ports and one 10 GbE SFP+
 port. The RTL8372N handles four copper ports directly. The profile assigns
