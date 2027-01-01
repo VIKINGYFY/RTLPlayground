@@ -2012,8 +2012,11 @@ function calRx(val, cal) {
         v.getFloat32(8) * Math.pow(val, 2) + v.getFloat32(12) * val + v.getFloat32(16);
 }
 
-function dBm(mw) {
-    return 10 * Math.log10(Math.max(mw, 1e-4))
+function sfpPower(raw) {
+    if (!Number.isFinite(raw) || raw < 0) return "–";
+    if (!raw) return "0 mW";
+    var mw = raw / 10000;
+    return mw.toFixed(4) + " mW / " + (10 * Math.log10(mw)).toFixed(2) + " dBm";
 }
 
 function hasSfpWord(value) {
@@ -2022,30 +2025,20 @@ function hasSfpWord(value) {
 
 function sfpDiagnosticRows(p) {
     var rows = [];
-    var ext = p.sfp_options & 0x40;
-    var hasState = ext && /^0x[0-9a-f]{2}$/i.test(p.sfp_state);
-    if (p.sfp_ddm_inferred && (!hasState || (Number(p.sfp_state) & 1))) {
-        ext = 0;
-        hasState = false;
-    }
-    if (ext) {
-        var tx = calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal) / 10000;
-        var rx = calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal) / 10000;
-        if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
-        if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-        if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-        if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), tx.toFixed(3) + " mW / " + dBm(tx).toFixed(2) + " dBm"]);
-        if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), rx.toFixed(3) + " mW / " + dBm(rx).toFixed(2) + " dBm"]);
-        if (hasState) rows.push([t("p_txfault"), t((Number(p.sfp_state) & 0x4) ? "c_yes" : "c_no")]);
-        if (hasState) rows.push([t("p_txdis"), t((Number(p.sfp_state) & 0x80) ? "c_yes" : "c_no")]);
-    }
-    var losPin = (p.sfp_los != null) ? !!Number(p.sfp_los) : null;
-    var losMod = hasState ? !!(Number(p.sfp_state) & 0x2) : null;
-    if (losPin != null || losMod != null) {
-        var v = (losMod != null && losPin != null && losMod !== losPin) ?
-            ("pin=" + losPin + " mod=" + losMod + " !") : t((losMod != null ? losMod : losPin) ? "c_yes" : "c_no");
-        rows.push([t("p_rxlos"), v]);
-    }
+    var state = /^0x[0-9a-f]{2}$/i.test(p.sfp_state) ? Number(p.sfp_state) : null;
+    var los = t("p_rxlos");
+    if (p.sfp_los != null) rows.push([los + " (GPIO)", t(Number(p.sfp_los) ? "c_yes" : "c_no")]);
+    if (!(p.sfp_options & 0x40) || (state & 1) || (p.sfp_ddm_inferred && state == null)) return rows;
+
+    if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
+    if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
+    if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
+    if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), sfpPower(calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal))]);
+    if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), sfpPower(calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal))]);
+    if (state == null) return rows;
+    rows.push([t("p_txfault"), t(state & 4 ? "c_yes" : "c_no")]);
+    rows.push([t("p_txdis"), t(state & 0x80 ? "c_yes" : "c_no")]);
+    rows.push([los + " (A2h)", t(state & 2 ? "c_yes" : "c_no")]);
     return rows;
 }
 

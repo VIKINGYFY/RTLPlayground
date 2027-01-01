@@ -2,22 +2,22 @@ const fieldLabels = {
     en: {
         field: "Field", presence: "Module presence", inserted: "Inserted", empty: "Empty slot",
         type: "Transceiver type", connector: "Connector", compliance: "Ethernet compliance",
-        medium: "Medium", wavelength: "Wavelength", rate: "Nominal bit rate",
+        medium: "Medium (A0h)", wavelength: "Wavelength (A0h)", rate: "Nominal signaling rate",
         oui: "Vendor OUI", vendor: "Vendor", model: "Part number", revision: "Revision",
         serial: "Serial number", date: "Date code",
         reading: "Reading SFP modules…", unreadable: "Module information could not be read.",
         passive: "Passive copper cable", active: "Active copper cable", optical: "Optical fiber",
-        twistedPair: "Copper twisted pair"
+        twistedPair: "Copper twisted pair", outOfBand: "Outside stated band"
     },
     zh: {
         field: "项目", presence: "模块状态", inserted: "已插入", empty: "未插入",
         type: "收发器类型", connector: "连接器", compliance: "以太网合规代码",
-        medium: "传输介质", wavelength: "波长", rate: "标称比特率",
+        medium: "传输介质 (A0h)", wavelength: "波长 (A0h)", rate: "标称信号速率",
         oui: "供应商 OUI", vendor: "供应商名称", model: "模块型号", revision: "模块修订",
         serial: "序列号", date: "日期代码",
         reading: "正在读取 SFP 模块…", unreadable: "无法读取模块信息。",
         passive: "无源铜缆", active: "有源铜缆", optical: "光纤",
-        twistedPair: "铜双绞线"
+        twistedPair: "铜双绞线", outOfBand: "超出声明波段"
     }
 };
 
@@ -25,11 +25,12 @@ const connectorTypes = {
     1: "SC", 7: "LC", 8: "MT-RJ", 9: "MU", 11: "Optical pigtail",
     12: "MPO 1×12", 33: "Copper pigtail", 34: "RJ45", 35: "Fixed connector"
 };
+// A0h byte, mask, Ethernet code and applicable transmitter wavelength range in nm.
 const ethernetCodes = [
-    [3, 0x80, "10GBASE-ER"], [3, 0x40, "10GBASE-LRM"],
-    [3, 0x20, "10GBASE-LR"], [3, 0x10, "10GBASE-SR"],
+    [3, 0x80, "10GBASE-ER", 1530, 1565], [3, 0x40, "10GBASE-LRM", 1260, 1355],
+    [3, 0x20, "10GBASE-LR", 1260, 1355], [3, 0x10, "10GBASE-SR", 840, 860],
     [6, 0x08, "1000BASE-T"], [6, 0x04, "1000BASE-CX"],
-    [6, 0x02, "1000BASE-LX"], [6, 0x01, "1000BASE-SX"]
+    [6, 0x02, "1000BASE-LX", 1270, 1355], [6, 0x01, "1000BASE-SX", 770, 860]
 ];
 
 function moduleFields(hex, label) {
@@ -38,8 +39,8 @@ function moduleFields(hex, label) {
     if (data[0] !== 3) return [];
     const ascii = (offset, length) => data.slice(offset, offset + length)
         .map(byte => byte >= 32 && byte <= 126 ? String.fromCharCode(byte) : " ").join("").trim();
-    const compliance = ethernetCodes
-        .filter(([offset, bit]) => data[offset] & bit).map(([, , standard]) => standard);
+    const codes = ethernetCodes.filter(([offset, bit]) => data[offset] & bit);
+    const compliance = codes.map(([, , standard]) => standard);
     if ((data[3] & 1) && data[36]) compliance.push("0x" + hex.slice(72, 74).toUpperCase());
     const connectorCode = data[2];
     const connector = connectorCode && (connectorTypes[connectorCode] || "0x" + hex.slice(4, 6).toUpperCase());
@@ -53,11 +54,16 @@ function moduleFields(hex, label) {
         (data[9] === 0x40 && !copper && !wavelength && !data[3] && !data[6] && !data[36]);
     const medium = twistedPair ? label.twistedPair : copper & 4 ? label.passive : copper & 8 ? label.active :
         optical ? label.optical : "";
+    // Report contradictions without changing the medium or substituting a guessed wavelength.
+    let wave = medium === label.optical && wavelength + " nm";
+    const [, , , min, max] = codes[0] || [];
+    if (wave && compliance.length === 1 && min && (wavelength < min || wavelength > max))
+        wave = label.outOfBand + " (0x" + hex.slice(120, 124).toUpperCase() + ")";
     return [
         [label.type, "SFP/SFP+/SFP28"], [label.connector, connector],
         [label.compliance, compliance.join(", ")], [label.medium, medium],
-        [label.wavelength, medium === label.optical && wavelength + " nm"],
-        [label.rate, rate && rate + " Mbps"], [label.oui, oui],
+        [label.wavelength, wave],
+        [label.rate, rate && rate + " MBd"], [label.oui, oui],
         [label.vendor, ascii(20, 16)], [label.model, ascii(40, 16)],
         [label.revision, ascii(56, 4)], [label.serial, ascii(68, 16)], [label.date, ascii(84, 8)]
     ].map(([name, value]) => [name, value || "–"]);
@@ -121,7 +127,7 @@ export async function refresh() {
     const ports = S.ports.filter(port => port.isSFP);
     const present = ports.filter(port => port.enabled);
     const key = JSON.stringify(present.map(port =>
-        [port.port, port.sfp_vendor, port.sfp_model, port.sfp_serial]));
+        [port.port, port.sfp_vendor, port.sfp_model, port.sfp_serial, port.sfp_options, port.link]));
     if (key !== moduleKey) {
         moduleKey = key;
         identity = {};
@@ -129,7 +135,7 @@ export async function refresh() {
     }
     const status = $("sfp-status");
     if (present.length && !reading && Date.now() >= readAfter) {
-        // This endpoint reads the EEPROM over I²C. The port poll supplies live diagnostics.
+        // A host rate change can replace the A0h contents without a hotplug event.
         reading = true;
         readAfter = Date.now() + 15000;
         status.textContent = label.reading;
