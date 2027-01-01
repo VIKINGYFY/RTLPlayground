@@ -1132,12 +1132,15 @@ newdata:
 				send_poe();
 #endif
 			} else if (!strcmp(q, "/vlan.json")) {
-				if (!index_query(query_args, "vid=", 1, 4094) || send_vlan(short_parsed))
+				if (!index_query(query_args, "vid=", 0, UINT16_MAX))
 					send_bad_request();
-			} else if (is_word(q, "/counters.json")) {
-				if (!index_query(query_args, "port=", 0, 255) ||
-				    send_counters(short_parsed))
+				else if (!send_vlan(short_parsed))
+					send_not_found();
+			} else if (!strcmp(q, "/counters.json")) {
+				if (!index_query(query_args, "port=", 0, UINT8_MAX))
 					send_bad_request();
+				else if (!send_counters(short_parsed))
+					send_not_found();
 			} else if (is_word(q, "/dot1x.json")) {
 				send_dot1x();
 			} else if (is_word(q, "/eee.json")) {

@@ -12,6 +12,8 @@ The HORACO HC-SWTGW218AS is also sold with the
 on the PCB before flashing.
 
 The PHY and flash-chip models for the tested HORACO units remain unverified.
+The V2.0 and V2.1 profiles pulse GPIO36 at startup to reset the RTL8224
+and clear settings left by an earlier boot.
 
 
 ## Photos

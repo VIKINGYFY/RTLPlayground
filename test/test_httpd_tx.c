@@ -214,7 +214,6 @@ bool strstart(const uint8_t *a, const uint8_t *b)
 
 bool strstart_x(const uint8_t *a, const uint8_t *b) { return strstart(a, b); }
 
-bool send_counters(uint8_t phys_port);
 void send_ports(void) { }
 void send_traffic(bool include_errors) { (void)include_errors; }
 void send_multicast(void) { }
@@ -252,8 +251,18 @@ static void route_stub(unsigned endpoint, unsigned argument)
 	slen = strtox(outbuf, "HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n{}");
 }
 void send_vlanlist(uint16_t start) { route_stub(7, start); }
-bool send_vlan(uint16_t vlan) { route_stub(8, vlan); return false; }
-bool send_counters(uint8_t phys_port) { route_stub(9, phys_port); return false; }
+bool send_vlan(uint16_t vlan)
+{
+	if (!vlan || vlan == 12 || vlan >= 4095) return false;
+	route_stub(8, vlan);
+	return true;
+}
+bool send_counters(uint8_t phys_port)
+{
+	if (!phys_port || phys_port > 9) return false;
+	route_stub(9, phys_port);
+	return true;
+}
 void send_l2(uint16_t idx) { route_stub(10, idx); }
 void l2_delete(uint16_t idx) { route_stub(11, idx); }
 void send_acl(void) { route_stub(1, 0); }
@@ -1526,7 +1535,7 @@ static void scenario_json_routes(void)
 		{"/l2.json?idx=0", 10, 0}, {"/l2.json?idx=4095", 10, 4095},
 		{"/l2_del.json?idx=0", 11, 0}, {"/l2_del.json?idx=4095", 11, 4095},
 		{"/vlanlist.json?from=0", 0, 0}, {"/vlanlist.json?from=4095", 0, 0},
-		{"/vlan.json?vid=0", 0, 0}, {"/vlan.json?vid=12x", 0, 0},
+		{"/vlan.json?vid=12x", 0, 0},
 		{"/aclrule.json", 0, 0}, {"/aclrule.json?idx=", 0, 0},
 		{"/aclrule.json?idx=0", 0, 0}, {"/aclrule.json?idx=65", 0, 0},
 		{"/aclrule.json?idx=6553601", 0, 0}, {"/aclrule.json?idx=1x", 0, 0},
@@ -1550,6 +1559,17 @@ static void scenario_json_routes(void)
 		snprintf(label, sizeof label, "JSON route validates %s", requests[i].path);
 		CHECK(route_endpoint == requests[i].endpoint && route_argument == requests[i].argument
 		      && stream_contains(requests[i].endpoint ? "HTTP/1.1 200 OK" : "HTTP/1.1 400 Bad Request"), label);
+	}
+	static const char *missing[] = {
+		"/vlan.json?vid=0", "/vlan.json?vid=12", "/vlan.json?vid=4095",
+		"/vlan.json?vid=65535", "/counters.json?port=0", "/counters.json?port=10"
+	};
+	for (unsigned i = 0; i < sizeof(missing) / sizeof(missing[0]); i++) {
+		session_start(MSS_FULL);
+		strcpy(session_id, "0123456789ab");
+		snprintf(get, sizeof get, "GET %s HTTP/1.1\r\nHost: sw\r\nCookie: session=0123456789ab\r\n\r\n", missing[i]);
+		client_send(TCP_ACK | TCP_PSH, get, (int)strlen(get));
+		CHECK(stream_contains("HTTP/1.1 404"), missing[i]);
 	}
 	/* Each new read endpoint must pass the existing session check. */
 	for (unsigned i = 0; i < sizeof(requests) / sizeof(requests[0]); i++) {

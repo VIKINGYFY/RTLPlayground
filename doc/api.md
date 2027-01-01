@@ -171,7 +171,7 @@ Array of ports EEE configuration and status
     "hostname":"RTLPlayground",
     "sw_ver":"20261105-r1-af3957e",
     "build_date":"2026-11-05 13:29:46",
-    "hw_ver":"Hisource Hi-K0801WS",
+    "hw_ver":"Hisource Hi-K0801WS V2.0",
     "pcb_ver": "PCB_K0801W_V2_0",
     "chip_temp":"47.3 C",
     "flash_size":"2 MB",
@@ -456,8 +456,11 @@ for ports 1–8. Each entry includes `port`. A successful controller read adds
 
 ## vlan
 
-Use `/vlan.json?vid=<1-4094>`. A malformed ID returns HTTP 400. A missing
-VLAN returns 404. A table timeout returns 503 and discards partial results.
+Use `/vlan.json?vid=<1-4094>` or `/counters.json?port=<physical port>`.
+Missing or malformed arguments and decimal values that overflow the field
+(16 bits for VID, 8 for port) return HTTP 400. Reserved or absent VLANs
+and nonexistent ports return 404. A table timeout discards partial results
+and returns 503.
 A failed VLAN or PVID command stops the batch. Earlier commands may already
 have taken effect, so reload the table before retrying.
 

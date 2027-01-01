@@ -16,6 +16,17 @@ wiring and SFP+ detection pin differ from V2.0.2.
 > [!CAUTION]
 > This device contains a mains voltage power supply, which is a potentially lethal hazard. Even after the device is unplugged, high-voltage capacitors can remain charged afterward and may still shock you. Do not attempt to open/disassemble a mains powered device unless you understand how to do so safely.
 
+### Brands
+
+| Product | Flash | Build target |
+| --- | --- | --- |
+| HORACO ZX-AFGW-SWTG218ANS-150 | 2 MiB FM25Q16A | `MACHINE=HORACO_ZX_AFGW_SWTG218ANS_150` |
+| XikeStor SKS3200-8E1X-P | 2 MiB 25Q16JVSIQ | `MACHINE=XIKESTOR_SKS3200_8E1X_P` |
+
+Both targets use the same port layout and GPIO30 for SFP+ detection.
+The following label, LEDs and test results refer to the HORACO unit.
+Verify the SYS/PWR wiring on XikeStor before enabling a blinking SYS LED.
+
 ### Label specifications
 
 - **Brand**: HORACO
@@ -30,12 +41,6 @@ wiring and SFP+ detection pin differ from V2.0.2.
   - 1 × SFP+: 1G / 2.5G / 10G
 - **Power input**: internal AC power supply, 150 W for PoE AC100-240V, 150W, 802.3af/at (PoE-150W53-NN1)
 - **Stock firmware**: web-managed PoE switch, OEM V100.9.9
-
-### Build target
-
-```
-make MACHINE=HORACO_ZX_AFGW_SWTG218ANS_150
-```
 
 ### What works
 

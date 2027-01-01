@@ -461,16 +461,13 @@ static void vlan_fields(uint16_t vlan)
 bool send_vlan(uint16_t vlan)
 {
 	if (!vlan || vlan >= 4095)
-		return true;
+		return false;
 	if (vlan_get_configured(vlan) < 0) {
 		table_unavailable();
-		return false;
+		return true;
 	}
-	if (!(sfr_data[0] & 0x02)) {
-		slen = strtox(outbuf, "HTTP/1.1 404 Not Found\r\nConnection: close\r\n"
-				     "Content-Type: text/plain\r\n\r\nVLAN does not exist\n");
+	if (!(sfr_data[0] & 0x02))
 		return false;
-	}
 
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("sending VLAN\n");
@@ -484,7 +481,7 @@ bool send_vlan(uint16_t vlan)
 	}
 	char_to_html(']');
 	char_to_html('}');
-	return false;
+	return true;
 }
 
 static bool select_counter(uint8_t counter, uint8_t port) __reentrant
@@ -495,21 +492,19 @@ static bool select_counter(uint8_t counter, uint8_t port) __reentrant
 	return false;
 }
 
-/* Return true only for invalid ports. Timeouts already have a response. */
 bool send_counters(uint8_t phys_port)
 {
 	uint8_t log_port = phys_to_log_port(phys_port);
 	if (IS_PHYS_PORT_INVALID(log_port))
-		goto err;
+		return false;
 
-	dbg_string("send_counters called: "); dbg_byte(log_port); dbg_char('\n');
 	slen = strtox(outbuf, HTTP_RESPONSE_JSON);
 	dbg_string("sending counters\n"); dbg_byte(log_port);
 
 	char_to_html('[');
 	for (uint8_t counter = 0; counter < 0x37; counter++) {
 		if (!select_counter(counter, log_port))
-			return false;
+			return true;
 		str_code_to_html("\"0x");
 		counter_to_html();
 		char_to_html('\"');
@@ -517,11 +512,6 @@ bool send_counters(uint8_t phys_port)
 			char_to_html(',');
 	}
 	char_to_html(']');
-
-	return false;
-
-err:
-	dbg_string("Error: counters: phy_port_idx don't exists\n");
 	return true;
 }
 

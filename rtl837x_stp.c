@@ -566,7 +566,8 @@ static void stp_loop_hold_peer(uint8_t port, uint8_t by) __reentrant
 		return;
 	if (!STP_RUNS(port))
 		return;
-	if (!port_timers[port]) {
+	/* The loop can return after the first delay, while we learn again. */
+	if (!port_timers[port] || stp_state_get(port) != STP_DISCARDING) {
 		print_string("STP: loop detected, blocking port ");
 		print_port_nl(port);
 		stp_state_set(port, STP_DISCARDING);

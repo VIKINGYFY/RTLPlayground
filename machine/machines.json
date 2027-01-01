@@ -113,8 +113,13 @@
     "pcb": "PCB_K0501W_V1_0"
   },
   {
-    "machine": "HISOURCE_HI_K0801WS",
-    "friendly_name": "Hisource Hi-K0801WS",
+    "machine": "HISOURCE_HI_K0801WS_V1_0",
+    "friendly_name": "Hisource Hi-K0801WS V1.0",
+    "pcb": "PCB_K0801W_V1_0"
+  },
+  {
+    "machine": "HISOURCE_HI_K0801WS_V2_0",
+    "friendly_name": "Hisource Hi-K0801WS V2.0",
     "pcb": "PCB_K0801W_V2_0"
   },
   {
@@ -197,6 +202,11 @@
     "machine": "IKUAI_IK_S3009MT",
     "friendly_name": "iKuai IK-S3009MT",
     "pcb": "IK_S3009MT"
+  },
+  {
+    "machine": "IPTIME_HG25005T1",
+    "friendly_name": "ipTIME HG25005T1",
+    "pcb": "HG25005T1"
   },
   {
     "machine": "JOJOLINK_JL_MS206F_25G",
@@ -354,15 +364,15 @@
     "pcb": "2088500793"
   },
   {
-    "machine": "MERCURY_SE109_PRO_V1_0",
-    "friendly_name": "Mercury SE109 Pro V1.0",
-    "pcb": "2088500906"
-  },
-  {
     "machine": "MERCURY_SE109P_PRO",
     "friendly_name": "Mercury SE109P Pro",
     "pcb": "2088501109",
     "pse_profile": "ip808ar"
+  },
+  {
+    "machine": "MERCURY_SE109_PRO_V1_0",
+    "friendly_name": "Mercury SE109 Pro V1.0",
+    "pcb": "2088500906"
   },
   {
     "machine": "MERCUSYS_MS108GS_M2",
@@ -421,6 +431,11 @@
     "machine": "NICGIGA_S25_0402_N",
     "friendly_name": "NICGIGA S25-0402-N",
     "pcb": "SR_S25G2206F_N_V1_2"
+  },
+  {
+    "machine": "NPA_AP_7024_2_5G",
+    "friendly_name": "NPA AP-7024-2.5G",
+    "pcb": "F7005_2_5GPOE_V1_0"
   },
   {
     "machine": "OEM_GRJ_4GT_2SX",
@@ -531,6 +546,11 @@
     "pcb": "PCB_SWTG018AS_V2_1_0_19030"
   },
   {
+    "machine": "SODOLA_SL902_SWTG024AS",
+    "friendly_name": "SODOLA SL902-SWTG024AS",
+    "pcb": "PCB_SWTG024AS_V2_1_1_19023"
+  },
+  {
     "machine": "SODOLA_SL902_SWTGW124AS",
     "friendly_name": "SODOLA SL902-SWTGW124AS",
     "pcb": "PCB_SWTG024AS_V2_1_1_19023"
@@ -629,6 +649,11 @@
     "pcb": "PCB_SWTG018AS_V2_1_0_19030"
   },
   {
+    "machine": "XIKESTOR_SKS3200_8E1X_P",
+    "friendly_name": "XikeStor SKS3200-8E1X-P",
+    "pcb": "PCB_AFG_SWTG118ANS_V1_2_17459"
+  },
+  {
     "machine": "XIKESTOR_SKS3210_4E2X",
     "friendly_name": "XikeStor SKS3210-4E2X",
     "pcb": "PCB_SWTG024AS_V2_0_17452"
@@ -646,6 +671,11 @@
   {
     "machine": "YULINCA_2G09110GSMN",
     "friendly_name": "YuLinca 2G09110GSMN",
+    "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
+  },
+  {
+    "machine": "YULINCA_2G09110GSN",
+    "friendly_name": "YuLinca 2G09110GSN",
     "pcb": "PCB_SWTG018AS_A_V2_0_1_19649"
   },
   {

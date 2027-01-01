@@ -2,7 +2,7 @@
 
 This is the documentation for the board marked as `SWTG118AS-V2.1-17462`.
 It is a revision of the [PCB-SWTG118AS-V2.0-16029](PCB-SWTG118AS-V2.0-16029.md)
-board with a different SFP detect pin.
+board.
 
 ## Brands
 
@@ -14,8 +14,9 @@ board with a different SFP detect pin.
 ## Machine target
 
 Select the machine target by the PCB silkscreen, not by the retail model name.
-The `SWTG118AS-V2.1-17462` boards use the GPIO38 SFP detect pin, so they must
-not use the V2.0-16029 definition, which expects GPIO30.
+The V2.1 build shares GPIO36 for RTL8224 reset and GPIO30 for SFP detection
+with V2.0. Confirm the detect pin on the actual unit. The earlier GPIO38
+report concerned [SKS3200-8E1X on a different PCB](PCB-SWTG018AS-V2.1.0_19030.md).
 
 | Device | Machine target |
 | --- | --- |

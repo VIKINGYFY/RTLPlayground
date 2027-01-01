@@ -20,6 +20,9 @@
     work, and the fitted T25S40 cannot be read in DIO mode on this board, so the
     target selects single-IO flash reads (`flash_sio`). New machine target
     `MACHINE=HYWS_SGT0204S`, see `doc/devices/2G5F4_10G2_V1.01.md`.
+  - Add `MACHINE=NPA_AP_7024_2_5G` for the RTL8372N
+    [F7005-2.5GPOE-V1.0](doc/devices/F7005-2.5GPOE-V1.0.md) with two
+    independent SFP+ buses and single-IO reads for its 512 KiB T25S40.
 
 - Web UI
   - Compress the embedded assets (minify + gzip) and switch to a single-page layout. #315
@@ -28,6 +31,9 @@
     firmware images are checked in the browser before upload. #429
 
 ## Changed
+  - Add `MACHINE=NPA_AP_7024_2_5G` for the RTL8372N
+    [F7005-2.5GPOE-V1.0](doc/devices/F7005-2.5GPOE-V1.0.md) with two
+    independent SFP+ buses and single-IO reads for its 512 KiB T25S40.
 
 - Web UI
   - The web session expires after one hour without a request (was 200 seconds). The UI stops
@@ -51,6 +57,9 @@
     does not hold a written value: NTP never retried after a failed first attempt at boot and
     froze the clock after a sync.
   - Uptime stayed 0 with an empty SFP slot on SDS 0: SDS 0 now stays in SGMII instead of off.
+  - Add `MACHINE=NPA_AP_7024_2_5G` for the RTL8372N
+    [F7005-2.5GPOE-V1.0](doc/devices/F7005-2.5GPOE-V1.0.md) with two
+    independent SFP+ buses and single-IO reads for its 512 KiB T25S40.
 
 - Web UI
   - Firefox no longer fills a saved login into the new admin password fields. It also put the

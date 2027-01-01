@@ -20,8 +20,10 @@ encodings can occur on these copper ports. This register state
 (`0x6548 = 0x00000141`, `0x6544 = 0x0000017c`) was verified on hardware with
 `regset`. The SFP+ LED set is unchanged. #22
 
-The reported ZX-SWTG015AS ships with a 256 KiB ZD25WD20J. Its 512 KiB image
-was tested with a 16 MiB replacement. Confirm the PCB revision and flash
+Two Flash sizes have been reported for ZX-SWTG015AS. The unit with a
+256 KiB ZD25WD20J needed a replacement and was tested with 16 MiB.
+The [W25Q40 unit](https://github.com/RTLPlayground/firmware/pull/1191)
+fits the 512 KiB image and requires a programmer for subsequent updates. Confirm the PCB revision and flash
 capacity on the MokerLink unit before installing its image.
 The SFP+ link speed shown by the switch describes the switch-to-module
 link. A multi-rate copper module can independently negotiate its RJ45

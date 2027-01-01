@@ -42,5 +42,5 @@ These profiles select the RTL8373 family.
 
 | Product | Build command |
 | --- | --- |
-| Hisource Hi-K0801WS | `make MACHINE=HISOURCE_HI_K0801WS` |
+| Hisource Hi-K0801WS V2.0 | `make MACHINE=HISOURCE_HI_K0801WS_V2_0` |
 | MiMC D8S1TX | `make MACHINE=MIMC_D8S1TX` |

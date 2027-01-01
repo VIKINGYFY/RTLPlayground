@@ -89,13 +89,17 @@ static void t_vlan(void)
 	port_pvid_set(0, 10);
 	port_pvid_set(2, 10);
 	port_pvid_set(4, 20);
-	send_vlan(10);
+	CHECK(send_vlan(10), "a configured VLAN is sent");
 	char want[32];
 	snprintf(want, sizeof want, "\"untagged_members\":[");
 	CHECK(has(want), "untagged_members is the entry word");
 	CHECK(has("\"name\":\"lab\""), "name comes from the name table");
 	CHECK(has("\"pvid\":[1,3]"), "pvid array has ports 1 and 3, not 5");
 	CHECK(balanced(), "valid JSON");
+	slen = 0;
+	CHECK(!send_vlan(11) && !slen, "a missing VLAN produces no body");
+	CHECK(!send_vlan(0xfff) && !slen, "VLAN 4095 is reserved");
+	CHECK(!send_vlan(0xffff) && !slen, "an out-of-range VID produces no body");
 	send_vlanlist(10);
 	CHECK(has("\"id\":10,\"name\":\"lab\",\"untagged_members\":[1,5],\"tagged_members\":[3]"),
 	      "VLAN list membership matches the per-VLAN endpoint");
@@ -401,7 +405,9 @@ static void t_status_counters(void)
 	      "summary skips one shared error counter read per port");
 	hw_counter_set(0, STAT_COUNTER_TX_PKTS, 0x100000005ULL);
 	out_reset();
-	send_counters(1);
+	slen = 0;
+	CHECK(!send_counters(0) && !slen, "port zero does not exist");
+	CHECK(send_counters(1), "a physical port has counters");
 	CHECK(has("\"0x100000005\"") && has("\"0x0\""), "/counters.json prints them the same way");
 	CHECK(slen <= TCP_OUTBUF_SIZE, "fits the buffer");
 	CHECK(balanced(), "valid JSON");

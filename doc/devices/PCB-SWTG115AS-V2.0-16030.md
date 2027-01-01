@@ -5,8 +5,6 @@
 |Brand|Type|Managed|PCB|Flash|Chip RTL|
 |---|---|---|---|---|---|
 | Lianguo | ZX-SWTGW215AS | Yes | PCB-SWTG115AS-V2.0 | FM25Q16A | 8372 |
-| sold as Lianguo, actual device unbranded | ZX-SWTGW215AS | Yes | PCB-SWTG115AS-V2.1 | W25Q16JVSIQ (2MiB) | 8372 |
-| SODOLA | SL-SWTGW215AS-D | Yes | SWTG115AS-V2.1-17433 | W25Q16JVSIQ (2MiB) | 8372 |
 
 ## RTLPlayground target
 
@@ -26,10 +24,7 @@ Port 5 RJ45 is interfaced through a RTL8221B IC.
 <img src="photos/PCB-SWTG115AS-V2.0-16030/pcb_top.jpg" width="300" />
 <img src="photos/PCB-SWTG115AS-V2.0-16030/pcb_bottom.jpg" width="300" />
 
-## PCB (V2.1)
-
-<img src="photos/PCB-SWTG115AS-V2.1-17443/pcb-top.jpg" width="300" />
-<img src="photos/PCB-SWTG115AS-V2.1-17443/pcb-bottom.jpg" width="300" />
+See [V2.1](PCB-SWTG115AS-V2.1-17443.md) for the later board and its build target.
 
 ## Connectors
 
