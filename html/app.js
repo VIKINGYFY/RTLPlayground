@@ -1747,6 +1747,7 @@ tabHooks.dot1x = loadFeature("dot1x", async function(ticket) {
     tabHooks.dot1x = page.initDot1x();
 });
 
+var sfpPage;
 async function updateSfpPage() {
     var ticket = tabTicket("ports");
     if (!tabTicketCurrent(ticket)) return;
@@ -1754,8 +1755,8 @@ async function updateSfpPage() {
     panel.hidden = !S.ports.some(function(port) { return port.isSFP; });
     if (panel.hidden) return;
     try {
-        var page = await serial(function() { return import("/sfp.js"); });
-        if (tabTicketCurrent(ticket)) await page.refresh();
+        if (!sfpPage) sfpPage = await serial(function() { return import("/sfp.js"); });
+        if (tabTicketCurrent(ticket)) await sfpPage.refresh();
     } catch (error) {
         if (tabTicketCurrent(ticket)) $("sfp-status").textContent = t("feature_load_error");
     }
@@ -1874,6 +1875,10 @@ function needPorts(fn) {
     return pollStatus().then(function() {
         if (tabTicketCurrent(ticket)) return fn();
     }).catch(function() {});
+}
+
+function portNumber(p) {
+    return p.port + (p.isSFP ? "(SFP)" : "");
 }
 
 function portLabel(p) {
@@ -2023,23 +2028,31 @@ function hasSfpWord(value) {
     return /^0x[0-9a-f]{4}$/i.test(value);
 }
 
-function sfpDiagnosticRows(p) {
-    var rows = [];
-    var state = /^0x[0-9a-f]{2}$/i.test(p.sfp_state) ? Number(p.sfp_state) : null;
-    var los = t("p_rxlos");
-    if (p.sfp_los != null) rows.push([los + " (GPIO)", t(Number(p.sfp_los) ? "c_yes" : "c_no")]);
-    if (!(p.sfp_options & 0x40) || (state & 1) || (p.sfp_ddm_inferred && state == null)) return rows;
+// The module table, hover and details use the same diagnostic order.
+const sfpDiagnosticLabels = {
+    gpio: t("p_rxlos") + "(GPIO)", los: t("p_rxlos") + "(A2h)",
+    fault: t("p_txfault"), disabled: t("p_txdis"),
+    rx: t("p_rxpower"), tx: t("p_txpower"), bias: t("p_txbias"),
+    temp: t("p_temp"), vcc: t("p_vcc")
+};
 
-    if (hasSfpWord(p.sfp_temp)) rows.push([t("p_temp"), (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C"]);
-    if (hasSfpWord(p.sfp_vcc)) rows.push([t("p_vcc"), (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V"]);
-    if (hasSfpWord(p.sfp_txbias)) rows.push([t("p_txbias"), (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA"]);
-    if (hasSfpWord(p.sfp_txpower)) rows.push([t("p_txpower"), sfpPower(calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal))]);
-    if (hasSfpWord(p.sfp_rxpower)) rows.push([t("p_rxpower"), sfpPower(calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal))]);
-    if (state == null) return rows;
-    rows.push([t("p_txfault"), t(state & 4 ? "c_yes" : "c_no")]);
-    rows.push([t("p_txdis"), t(state & 0x80 ? "c_yes" : "c_no")]);
-    rows.push([los + " (A2h)", t(state & 2 ? "c_yes" : "c_no")]);
-    return rows;
+function sfpDiagnostics(p) {
+    var values = {};
+    if (p.sfp_los != null) values.gpio = t(Number(p.sfp_los) ? "c_yes" : "c_no");
+    var state = /^0x[0-9a-f]{2}$/i.test(p.sfp_state) ? Number(p.sfp_state) : null;
+    if (!(p.sfp_options & 0x40) || (state & 1) || (p.sfp_ddm_inferred && state == null)) return values;
+
+    if (state != null) {
+        values.los = t(state & 2 ? "c_yes" : "c_no");
+        values.fault = t(state & 4 ? "c_yes" : "c_no");
+        values.disabled = t(state & 0x80 ? "c_yes" : "c_no");
+    }
+    if (hasSfpWord(p.sfp_rxpower)) values.rx = sfpPower(calRx(pU16(p.sfp_rxpower), p.sfp_rxpower_cal));
+    if (hasSfpWord(p.sfp_txpower)) values.tx = sfpPower(calSO(pU16(p.sfp_txpower), p.sfp_txpower_cal));
+    if (hasSfpWord(p.sfp_txbias)) values.bias = (calSO(pU16(p.sfp_txbias), p.sfp_txbias_cal) / 500).toFixed(1) + " mA";
+    if (hasSfpWord(p.sfp_temp)) values.temp = (calSO(pI16(p.sfp_temp), p.sfp_temp_cal) / 256).toFixed(1) + " \u00b0C";
+    if (hasSfpWord(p.sfp_vcc)) values.vcc = (calSO(pU16(p.sfp_vcc), p.sfp_vcc_cal) / 10000).toFixed(2) + " V";
+    return values;
 }
 
 function portRows(p) {
@@ -2054,7 +2067,9 @@ function portRows(p) {
     });
     if (p.isSFP) {
         if (p.sfp_vendor) rows.push([t("p_module"), [p.sfp_vendor, p.sfp_model, p.sfp_serial].filter(Boolean).join(" / ")]);
-        rows.push(...sfpDiagnosticRows(p));
+        var diagnostics = sfpDiagnostics(p);
+        for (var key in sfpDiagnosticLabels)
+            if (diagnostics[key]) rows.push([sfpDiagnosticLabels[key], diagnostics[key]]);
     } else if (p.adv) {
         rows.push([t("p_adv"), p.adv.join(", ").replaceAll("-HD"," " + t("c_half")).replaceAll("-FD"," " + t("c_full")) || "-"]);
     }
@@ -2360,7 +2375,7 @@ function buildPorts() {
             }));
         });
         var tr = tb.insertRow();
-        tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
+        tr.insertCell().textContent = portNumber(p);
         var sw = h("label", {
             class: "switch"
         }, [h("input", {
@@ -4112,7 +4127,7 @@ function eeeLoad() {
             tb.replaceChildren();
             s.forEach(function(p) {
                 var tr = tb.insertRow();
-                tr.insertCell().textContent = p.port + (p.isSFP ? " (SFP)" : "");
+                tr.insertCell().textContent = portNumber(p);
                 for (var c = 0; c < 4; c++) tr.insertCell().textContent = "-";
                 if (p.isSFP) return;
                 tr.cells[1].replaceChildren(h("label", {class: "switch"}, [
