@@ -14,6 +14,7 @@
 #include "rtl837x_common.h"
 #include "rtl837x_port.h"
 #include "machine.h"
+#include "sfp.h"
 #include "uip.h"
 #include "rtl837x_flash.h"
 #include "syslog.h"
@@ -98,12 +99,9 @@ uint32_t second_counter;
 uint8_t  vlan_names[VLAN_NAMES_SIZE];
 uint16_t vlan_ptr;
 uint8_t  sfp_pins_last = 0xff;
-uint8_t  sfp_options[2];
+uint8_t  sfp_id[2][SFP_ID_SIZE];
 bool     sfp_ddm_inferred[2];
 uint8_t  sfp_speed[2];
-char     sfp_module_vendor[2][17];
-char     sfp_module_model[2][17];
-char     sfp_module_serial[2][17];
 char     port_names[9][PORT_NAME_SIZE];
 struct flash_region_t flash_region;
 struct syslog_state syslog_state;
@@ -154,7 +152,8 @@ bool     flash_read_bulk_checked(uint8_t *dst)
 	return true;
 }
 const char *get_flash_size_str(void) { return "2M"; }
-uint8_t  sfp_read_reg(uint8_t slot, uint8_t reg) { (void)slot; (void)reg; return 0; }
+bool sfp_ready(uint8_t slot) { (void)slot; return false; }
+bool sfp_read_ddm(uint8_t slot) { (void)slot; return false; }
 bool     gpio_pin_test(uint8_t pin) { (void)pin; return false; }
 uint16_t test_phy_status[10];
 void phy_read(uint8_t phy_id, uint8_t dev_id, uint16_t reg)

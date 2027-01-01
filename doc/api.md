@@ -344,9 +344,25 @@ HTTP 503 if the statistics engine times out.
 | `port` | Physical port number
 | `name` | User entered name
 | `isSFP` | Is SFP port
-| `enabled` | Is port enabled/disabled in the firmware
+| `enabled` | Administrative state for copper ports, module presence for SFP slots
 | `adv` | List of advertised link modes
 | `mtu` | Maximum Transmission Unit
+| `sfp_options` | A0h byte 92 with bit 6 also set for verified, unadvertised diagnostics
+| `sfp_ddm_inferred` | Present and true when the switch verified diagnostics through A2h
+| `sfp_state` | A2h byte 110, including the module's RX LOS flag in bit 1
+| `sfp_los` | RX LOS input on the board, or null if the pin is unavailable
+
+Live readings come from A2h. They are omitted when a read fails, the module
+requires address switching or its diagnostics are still initializing.
+
+## sfp
+
+`/sfp.json` maps physical port numbers to the first 96 bytes of A0h as
+192 hexadecimal digits per module. Slots are omitted while empty or during
+setup. The switch caches the original bytes, including padding and checksums.
+In auto mode it polls the nominal rate and reloads the identification data
+when that rate changes. The link speed describes the switch interface.
+A module with rate conversion can negotiate a different speed on its cable.
 
 ## poe
 

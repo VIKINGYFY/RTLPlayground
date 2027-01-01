@@ -1731,15 +1731,13 @@ err:
 	return;
 }
 
-bool sfp_print_measurements(uint8_t sfp)
+static bool sfp_print_measurements(uint8_t sfp)
 {
-	if (!sfp_read_block(sfp, 92, 1))
-		return false;
-
-	print_string("Options: "); print_byte(sfp_buf[0]); write_char('\n');
-	if (!(sfp_options[sfp] & SFP_DDM_SUPPORTED) && !sfp_ddm_inferred[sfp])
+	uint8_t options = sfp_id[sfp][SFP_OPTIONS];
+	print_string("Options: "); print_byte(options); write_char('\n');
+	if (!(options & SFP_DDM_SUPPORTED) && !sfp_ddm_inferred[sfp])
 		return true;
-	if (!sfp_read_block(sfp, 224, 16))
+	if (!sfp_read_ddm(sfp))
 		return false;
 	print_string("Temp: "); print_byte(sfp_buf[0]); print_byte(sfp_buf[1]); write_char('\n');
 	print_string("Vcc: "); print_byte(sfp_buf[2]); print_byte(sfp_buf[3]); write_char('\n');
@@ -1772,15 +1770,16 @@ void parse_sfp(void)
 				print_string(" - empty\n");
 				continue;
 			}
-			if (!sfp_read_block(slot, 11, 2)) {
-				print_string(" - I2C read failed on this slot\n");
+			if (!sfp_ready(slot)) {
+				print_string(" - reading module\n");
 				continue;
 			}
-			print_string(" - Rate: "); print_byte(sfp_buf[1]);
-			print_string("  Encoding: "); print_byte(sfp_buf[0]);
+			print_string(" - Rate: "); print_byte(sfp_id[slot][SFP_RATE]);
+			print_string("  Encoding: "); print_byte(sfp_id[slot][SFP_ENCODING]);
 			write_char('\n');
-			if (!sfp_print_info(slot) || !sfp_print_measurements(slot))
-				print_string("I2C read failed on this slot\n");
+			sfp_print_info(slot);
+			if (!sfp_print_measurements(slot))
+				print_string("Diagnostics unavailable\n");
 		}
 		return;
 	}

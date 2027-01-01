@@ -24,29 +24,19 @@ extern __code const struct machine machine;
 // SFP2 b4 = 1 => module missing, b5 = 1 => LOS;
 
 __xdata uint8_t sfp_pins_last;
-__xdata char sfp_module_vendor[2][17];
-__xdata char sfp_module_model[2][17];
-__xdata char sfp_module_serial[2][17];
-__xdata uint8_t sfp_options[2];
+__xdata uint8_t sfp_id[2][SFP_ID_SIZE];
 __xdata bool sfp_ddm_inferred[2];
 __xdata uint8_t sfp_buf[16];	/* scratch for one I2C transaction, the controller reads at most 16 bytes */
 __xdata uint8_t sfp_speed[2];
-__xdata struct timer sfp_wake[2];
+static __xdata struct timer sfp_wake[2];
 static __xdata uint8_t sfp_wake_state[2];
-#ifdef BOARD_SFP_RATE_POLL
-static __xdata uint8_t sfp_rate[2];
-#endif
-
-#define SFP_DDM_ADDRESS_CHANGE	0x04
 
 enum sfp_wake_state {
 	SFP_WAKE_IDLE,
 	SFP_WAKE_MODULE,
 	SFP_WAKE_DDM,
+	SFP_WAKE_RETRY,
 };
-
-
-
 
 static inline uint8_t sfp_rate_to_sds_config(uint8_t rate)
 {
@@ -56,88 +46,46 @@ static inline uint8_t sfp_rate_to_sds_config(uint8_t rate)
 		return SDS_1000BASEX;
 	if (rate >= 0x19 && rate <= 0x20)  // Ethernet 2.5 GBit
 		return SDS_2500BASEX;
-#ifdef BOARD_SFP_RATE_POLL
-	if (rate == 0xff) // Ignore an unready EEPROM during module swaps.
-		return 0xff;
-#endif
 	if (rate >= 0x62) // Force higher rates to 10G (e.g., 25G, 50G)
 		return SDS_10GBASER;
 
 	return 0xff;
 }
 
-
-
-
-bool sfp_print_info(uint8_t sfp) __banked
+void sfp_print_info(uint8_t sfp) __banked
 {
-	// This loops over the Vendor-name, Vendor OUI, Vendor PN and Vendor rev ASCII fields
-	for (uint8_t i = 16; i < 64; i++) {
-		if (!(i & 0xf) && !sfp_read_block(sfp, i, 16))
-			return false;
-		if (i < 20 || i >= 60 || (i >= 36 && i < 40)) // Skip Non-ASCII codes
-			continue;
-		uint8_t c = sfp_buf[i & 0xf];
+	for (uint8_t i = SFP_VENDOR; i < 60; i++) {
+		if (i == 36)
+			i = SFP_MODEL;
+		uint8_t c = sfp_id[sfp][i];
 		if (c)
 			write_char(c);
 	}
-	print_string("\n");
-
-	return true;
+	write_char('\n');
 }
 
-
-// Normalize strings from EEPROM by removing any trailing spaces; this allows simpler comparisons
-bool sfp_read_field(__xdata char *dst, uint8_t sfp, uint8_t start, uint8_t length) __banked __reentrant
+/* A2h 96..110 holds the five live readings and Data_Not_Ready. */
+bool sfp_read_ddm(uint8_t slot) __banked
 {
-	if (!sfp_read_block(sfp, start, length))
-		return false;
-
-	dst[length] = NUL;
-	for (uint8_t i = 0; i < length; i++) {
-		uint8_t c = sfp_buf[i];
-		if (c && (c < 0x20 || c > 0x7e || c == '"' || c == '\\'))
-			c = '.';
-		dst[i] = c;
-	}
-
-	while (length-- > 0 && (dst[length] == ' ' || dst[length] == NUL))
-		dst[length] = NUL;
-
-	return true;
+	return !(sfp_id[slot][SFP_OPTIONS] & SFP_DDM_ADDRESS_CHANGE) &&
+	       sfp_read_block(slot, SFP_A2(96), 15) && !(sfp_buf[14] & 1);
 }
-
-
-
-bool sfp_get_info(uint8_t sfp) __banked
-{
-	if (!sfp_read_field(sfp_module_vendor[sfp], sfp, 20, 16))
-		return false;
-	if (!sfp_read_field(sfp_module_model[sfp], sfp, 40, 16))
-		return false;
-
-	return sfp_read_field(sfp_module_serial[sfp], sfp, 68, 16);
-}
-
-
 
 static bool sfp_probe_ddm(uint8_t sfp) __reentrant
 {
-	/* Verify the SFP identifier and read A2h bytes 96–111 (live diagnostics). */
-	if (!sfp_read_block(sfp, 0, 1) || sfp_buf[0] != 0x03 || !sfp_read_block(sfp, 224, 16))
+	if (!sfp_read_ddm(sfp))
 		return false;
-
 	uint16_t voltage = ((uint16_t)sfp_buf[2] << 8) | sfp_buf[3];
-	if ((sfp_buf[14] & 1) || voltage == 0 || voltage == 0xffff)
+	if (!voltage || voltage == 0xffff)
 		return false;
 	/* Without external calibration, Vcc is reported in units of 100 µV. */
-	if (!(sfp_options[sfp] & SFP_DDM_EXTERNAL_CAL) && (voltage < 25000 || voltage > 45000U))
+	if (!(sfp_id[sfp][SFP_OPTIONS] & SFP_DDM_EXTERNAL_CAL) && (voltage < 25000 || voltage > 45000U))
 		return false;
 
 	/* Validate the A2h voltage alarm thresholds and the SFF-8472 CC_DMI sum. */
 	uint8_t checksum = 0;
 	for (uint8_t offset = 0; offset < 96; offset += 16) {
-		if (!sfp_read_block(sfp, 0x80 | offset, 16))
+		if (!sfp_read_block(sfp, SFP_A2(offset), 16))
 			return false;
 		if (offset == 0) {
 			uint16_t high = ((uint16_t)sfp_buf[8] << 8) | sfp_buf[9];
@@ -152,8 +100,7 @@ static bool sfp_probe_ddm(uint8_t sfp) __reentrant
 	return checksum == sfp_buf[15];
 }
 
-
-/* Inititalize SFP GPIOs */
+/* Initialize SFP GPIOs */
 void setup_sfp_gpio(void) __banked
 {
 	for (uint8_t sfp = 0; sfp < 2; sfp++) {
@@ -173,18 +120,12 @@ static void sfp_disable_tx(uint8_t sfp)
 		gpio_output(pins->pin_tx_disable, true);
 }
 
-
-
 static bool sfp_module_read(uint8_t sfp)
 {
-	uint8_t rate;
-
-	// Read Reg 11: Encoding, see SFF-8472 and SFF-8024
-	// Read Reg 12: Signalling rate (including overhead) in 100Mbit: 0xd: 1Gbit, 0x67:10Gbit
-	if (!sfp_read_block(sfp, 11, 2))
+	/* Read the rate first. Publish the snapshot only after all six blocks. */
+	if (!sfp_read_block(sfp, 0, 16) || !sfp_buf[0] || sfp_buf[0] == 0xff)
 		return false;
-
-	rate = sfp_buf[1];
+	uint8_t rate = sfp_buf[SFP_RATE];
 	if (sfp_speed[sfp] == SFP_SPEED_100M)
 		rate = 0x1;
 	else if (sfp_speed[sfp] == SFP_SPEED_1G)
@@ -196,44 +137,72 @@ static bool sfp_module_read(uint8_t sfp)
 	uint8_t mode = sfp_rate_to_sds_config(rate);
 	if (mode == 0xff)
 		return false;
-	print_string("  Rate: "); print_byte(rate);  // Normally 1, but 0 for DAC, can be ignored?
-	print_string("  Encoding: "); print_byte(sfp_buf[0]);
+	for (uint8_t offset = 0; offset < SFP_ID_SIZE; offset += 16) {
+		if (offset && !sfp_read_block(sfp, offset, 16))
+			return false;
+		memcpy(sfp_id[sfp] + offset, sfp_buf, 16);
+	}
+	/* FFh uses the extended rate in A0h byte 66. */
+	if (rate == 0xff && !sfp_id[sfp][66])
+		return false;
+	print_string("  Rate: "); print_byte(rate);
+	print_string("  Encoding: "); print_byte(sfp_id[sfp][SFP_ENCODING]);
 	print_string("  Module: ");
-	if (!sfp_print_info(sfp))
-		return false;
-	print_string("\n");
-
-	if (!sfp_read_block(sfp, 92, 1))
-		return false;
-	sfp_options[sfp] = sfp_buf[0];
-	if (!sfp_get_info(sfp))
-		return false;
+	sfp_print_info(sfp);
 
 	sds_pcs_config(sfp, mode, true);
 	__code const struct sfp_port *pins = &machine.sds_settings[sfp].sds_settings_t.sfp;
-	if (pins->tx_disable_until_ready) {
-		if (gpio_pin_test(pins->pin_detect)) {
-			sds_pcs_config(sfp, SDS_OFF, false);
-			return false;
-		}
-		gpio_output(pins->pin_tx_disable, false);
+	if (gpio_pin_test(pins->pin_detect)) {
+		sds_pcs_config(sfp, SDS_OFF, false);
+		return false;
 	}
+	if (pins->tx_disable_until_ready)
+		gpio_output(pins->pin_tx_disable, false);
 
-#ifdef BOARD_SFP_RATE_POLL
-	sfp_rate[sfp] = rate;
-#endif
-	/* Let diagnostics settle after link setup. The fallback uses direct A2h reads only. */
-	if (!(sfp_options[sfp] & (SFP_DDM_SUPPORTED | SFP_DDM_ADDRESS_CHANGE))) {
+	/* Probe unadvertised diagnostics only on a directly addressable SFP. */
+	if (sfp_id[sfp][0] == 3 &&
+	    !(sfp_id[sfp][SFP_OPTIONS] & (SFP_DDM_SUPPORTED | SFP_DDM_ADDRESS_CHANGE))) {
 		timer_set(&sfp_wake[sfp], CLOCK_SECOND);
 		sfp_wake_state[sfp] = SFP_WAKE_DDM;
 	}
-
 	return true;
 }
 
 bool sfp_ready(uint8_t sfp) __banked
 {
 	return !(sfp_pins_last & (1 << (sfp << 2))) && sfp_wake_state[sfp] != SFP_WAKE_MODULE;
+}
+
+static void sfp_schedule_setup(uint8_t slot)
+{
+	sfp_ddm_inferred[slot] = false;
+	sfp_wake_state[slot] = SFP_WAKE_MODULE;
+	timer_set(&sfp_wake[slot], SFP_WAKE_TICKS);
+}
+
+static void sfp_poll_module(uint8_t slot)
+{
+	if (!timer_expired(&sfp_wake[slot]))
+		return;
+
+	uint8_t state = sfp_wake_state[slot];
+	sfp_wake_state[slot] = SFP_WAKE_IDLE;
+	timer_set(&sfp_wake[slot], 5 * CLOCK_SECOND);
+	if (state == SFP_WAKE_MODULE) {
+		if (!sfp_module_read(slot))
+			sfp_schedule_setup(slot);
+	} else if (state == SFP_WAKE_DDM || state == SFP_WAKE_RETRY) {
+		sfp_ddm_inferred[slot] = sfp_probe_ddm(slot);
+		if (!sfp_ddm_inferred[slot] && state == SFP_WAKE_DDM)
+			sfp_wake_state[slot] = SFP_WAKE_RETRY;
+	} else if (sfp_speed[slot] == SFP_SPEED_AUTO && sfp_read_block(slot, SFP_RATE, 1)) {
+		/* A copper module may change its host rate without a presence edge. */
+		uint8_t rate = sfp_buf[0];
+		if (rate != sfp_id[slot][SFP_RATE] && rate != 0xff && sfp_rate_to_sds_config(rate) != 0xff) {
+			sfp_disable_tx(slot);
+			sfp_schedule_setup(slot);
+		}
+	}
 }
 
 void handle_sfp(void) __banked
@@ -247,37 +216,17 @@ void handle_sfp(void) __banked
 		if (!gpio_pin_test(machine.sds_settings[sds].sds_settings_t.sfp.pin_detect)) {
 			if (sfp_pins_last & (0x1 << (sds << 2))) {
 				sfp_pins_last &= ~(0x01 << (sds << 2));
-				sfp_options[sds] = 0;
-				sfp_ddm_inferred[sds] = false;
 				sfp_disable_tx(sds);
 				print_string("\n<MODULE INSERTED>  port: "); print_phys_port(port); write_char('\n');
-				timer_set(&sfp_wake[sds], SFP_WAKE_TICKS);
-				sfp_wake_state[sds] = SFP_WAKE_MODULE;
-			} else if (sfp_wake_state[sds] != SFP_WAKE_IDLE && timer_expired(&sfp_wake[sds])) {
-				uint8_t wake_state = sfp_wake_state[sds];
-				sfp_wake_state[sds] = SFP_WAKE_IDLE;
-				if (wake_state == SFP_WAKE_DDM) {
-					sfp_ddm_inferred[sds] = sfp_probe_ddm(sds);
-				} else if (!sfp_module_read(sds)) {
-					print_string("SFP: module setup failed, retrying on the next poll\n");
-					sfp_pins_last |= 0x01 << (sds << 2);
-				}
-#ifdef BOARD_SFP_RATE_POLL
-				if (sfp_wake_state[sds] == SFP_WAKE_IDLE)
-					timer_set(&sfp_wake[sds], 5 * CLOCK_SECOND);
-			} else if (sfp_wake_state[sds] == SFP_WAKE_IDLE &&
-				   sfp_speed[sds] == SFP_SPEED_AUTO && timer_expired(&sfp_wake[sds])) {
-				// A fast swap may not produce a sampled module-absent edge.
-				timer_set(&sfp_wake[sds], 5 * CLOCK_SECOND);
-				if (sfp_read_block(sds, 12, 1) &&
-				    sfp_rate_to_sds_config(sfp_buf[0]) != 0xff && sfp_buf[0] != sfp_rate[sds])
-					sfp_pins_last |= 0x01 << (sds << 2);
-#endif
+				sfp_schedule_setup(sds);
+			} else {
+				sfp_poll_module(sds);
 			}
 		} else {
 			if (!(sfp_pins_last & (0x1 << (sds << 2)))) {
 				sfp_pins_last |= 0x01 << (sds << 2);
 				sfp_wake_state[sds] = SFP_WAKE_IDLE;
+				sfp_ddm_inferred[sds] = false;
 				sfp_disable_tx(sds);
 				print_string("\n<MODULE REMOVED>  port: "); print_phys_port(port); write_char('\n');
 				sds_pcs_config(sds, SDS_OFF, false);

@@ -43,6 +43,8 @@ static int op_n;
 static uint16_t sds_regs[2][64][32];
 static bool pin_state[128];
 static bool remove_during_setup;
+static uint8_t module_rate;
+static unsigned int ddm_reads;
 static char log_buf[1024];
 static size_t log_len;
 
@@ -67,6 +69,8 @@ static void reset_env(void)
 	sfp_pins_last = 0x11;
 	sfp_speed[0] = sfp_speed[1] = 0;
 	remove_during_setup = false;
+	module_rate = 0x67;
+	ddm_reads = 0;
 }
 
 void delay(uint16_t t) { ticks += t; }
@@ -106,13 +110,17 @@ bool sfp_read_block(uint8_t sfp, uint8_t reg, uint8_t len)
 {
 	(void)sfp;
 	memset(sfp_buf, 0, sizeof(sfp_buf));
-	if (reg == 11 && len == 2) {
-		sfp_buf[0] = 0x06;
-		sfp_buf[1] = 0x67;
-	} else if (reg == 92 && len == 1) {
-		sfp_buf[0] = 0x00;
+	if (reg == 0 && len == 16) {
+		sfp_buf[0] = 3;
+		sfp_buf[SFP_ENCODING] = 6;
+		sfp_buf[SFP_RATE] = module_rate;
+	} else if (reg == SFP_RATE && len == 1) {
+		sfp_buf[0] = module_rate;
+	} else if (reg == SFP_A2(96)) {
+		ddm_reads++;
+		sfp_buf[14] = 1; /* Data_Not_Ready */
 	}
-	if (reg == 68 && remove_during_setup)
+	if (reg == 64 && remove_during_setup)
 		pin_state[sfp_pins->pin_detect] = true;
 	return true;
 }
@@ -329,6 +337,38 @@ static void test_sfp_recovery(void)
 	CHECK(!op_n, "Removed SFP module is no longer polled for recovery");
 }
 
+static void test_sfp_rate_change(void)
+{
+	if (!RTLP_TEST_SE106)
+		return;
+	reset_env();
+	setup_sfp_gpio();
+	handle_sfp();
+	ticks += SFP_WAKE_TICKS;
+	handle_sfp();
+	ticks += CLOCK_SECOND;
+	handle_sfp();
+	ticks += 5 * CLOCK_SECOND;
+	handle_sfp();
+	CHECK(sfp_ready(1) && ddm_reads == 2 && !sfp_ddm_inferred[1],
+	      "Delayed diagnostics get one retry without blocking link setup");
+	module_rate = 0xff;
+	ticks += 5 * CLOCK_SECOND;
+	handle_sfp();
+	CHECK(sfp_ready(1) && ddm_reads == 2 && sfp_id[1][SFP_RATE] == 0x67,
+	      "A transient invalid rate preserves the cached SFP identity");
+	module_rate = 0x1f;
+	ticks += 5 * CLOCK_SECOND;
+	handle_sfp();
+	CHECK(!sfp_ready(1) && pin_state[sfp_pins->pin_tx_disable],
+	      "A new rate invalidates the old identity before setup");
+	ticks += SFP_WAKE_TICKS;
+	handle_sfp();
+	CHECK(sfp_ready(1) && sfp_id[1][SFP_RATE] == module_rate &&
+	      ((hw_reg_get(RTL837X_REG_SDS_MODES) >> 5) & 0x1f) == SDS_2500BASEX,
+	      "A module can switch to 2500BASE-X without a presence edge");
+}
+
 static void test_sfp_removed_during_setup(void)
 {
 	if (!RTLP_TEST_SE106)
@@ -352,6 +392,7 @@ int main(void)
 	test_sds_reg04_and_patch_table();
 	test_sds_poll_recovery();
 	test_sfp_recovery();
+	test_sfp_rate_change();
 	test_sfp_removed_during_setup();
 	printf("test_serdes (%s): %d checks, %d failed\n", machine.machine_name, tests_run, tests_failed);
 	return tests_failed ? 1 : 0;

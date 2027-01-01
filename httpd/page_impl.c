@@ -74,12 +74,6 @@ static void json_add_array_uint_item(uint8_t x)
 	itoa_html(x);
 }
 
-static void str_x_to_html(__xdata const char *s)
-{
-	while (*s)
-		outbuf[slen++] = *s++;
-}
-
 // Convert uint8_t to ascii HEX char push on html-buffer.
 void charhex_to_html(char c)
 {
@@ -178,22 +172,27 @@ void counter_to_html(void)
 }
 
 
-static void send_sfp_info(uint8_t sfp)
+static void send_sfp_info(uint8_t slot)
 {
-	if (sfp_pins_last & (1 << (sfp << 2)))
+	if (!sfp_ready(slot))
 		return;
-	// This loops over the Vendor-name, Vendor OUI, Vendor PN and Vendor rev ASCII fields
-	for (uint8_t i = 16; i < 64; i++) {
-		if (!(i & 0xf) && !sfp_read_block(sfp, i, 16))
-			return;
-		if (i < 20 || i >= 60 || (i >= 36 && i < 40)) // Skip Non-ASCII codes
-			continue;
-		uint8_t c = sfp_buf[i & 0xf];
+	for (uint8_t i = SFP_VENDOR; i < 60; i++) {
+		if (i == 36)
+			i = SFP_MODEL;
+		uint8_t c = sfp_id[slot][i];
 		if (c)
 			json_char_to_html(c);
 	}
 }
 
+static void sfp_field(__xdata const uint8_t *field)
+{
+	uint8_t n = 16;
+	while (n && (!field[n - 1] || field[n - 1] == ' '))
+		n--;
+	while (n-- && *field)
+		json_char_to_html(*field++);
+}
 
 static void sfp_bytes(uint8_t offset, __xdata uint8_t length)
 {
@@ -207,7 +206,7 @@ static void sfp_diagnostics(uint8_t slot)
 {
 	__xdata uint16_t start = slen;
 
-	if (!sfp_read_block(slot, 224, 15))
+	if (!sfp_read_ddm(slot))
 		return;
 	str_code_to_html("\"," JSONQUOTE("sfp_temp") ":\"0x");
 	sfp_bytes(0, 2);
@@ -222,10 +221,10 @@ static void sfp_diagnostics(uint8_t slot)
 	str_code_to_html("\"," JSONQUOTE("sfp_state") ":\"0x");
 	byte_to_html(sfp_buf[14]);
 
-	if (!(sfp_options[slot] & SFP_DDM_EXTERNAL_CAL))
+	if (!(sfp_id[slot][SFP_OPTIONS] & SFP_DDM_EXTERNAL_CAL))
 		return;
 	/* A2h bytes 76..91 hold four slope/offset pairs. */
-	if (!sfp_read_block(slot, 204, 16))
+	if (!sfp_read_block(slot, SFP_A2(76), 16))
 		goto incomplete;
 	str_code_to_html("\"," JSONQUOTE("sfp_temp_cal") ":\"0x");
 	sfp_bytes(8, 4);
@@ -236,11 +235,11 @@ static void sfp_diagnostics(uint8_t slot)
 	str_code_to_html("\"," JSONQUOTE("sfp_txpower_cal") ":\"0x");
 	sfp_bytes(4, 4);
 	/* The RX polynomial spans 20 bytes, larger than the I2C buffer. */
-	if (!sfp_read_block(slot, 184, 16))
+	if (!sfp_read_block(slot, SFP_A2(56), 16))
 		goto incomplete;
 	str_code_to_html("\"," JSONQUOTE("sfp_rxpower_cal") ":\"0x");
 	sfp_bytes(0, 16);
-	if (!sfp_read_block(slot, 200, 4))
+	if (!sfp_read_block(slot, SFP_A2(72), 4))
 		goto incomplete;
 	sfp_bytes(0, 4);
 	return;
@@ -258,7 +257,7 @@ void send_sfp_modules(void)
 		if (port_to_sds_usage(port) != SDS_SFP)
 			continue;
 		uint8_t slot = port_to_sds(port);
-		if (sfp_pins_last & (1 << (slot << 2)))
+		if (!sfp_ready(slot))
 			continue;
 		if (!first)
 			char_to_html(',');
@@ -266,12 +265,8 @@ void send_sfp_modules(void)
 		char_to_html('"');
 		itoa_html(machine.log_to_phys_port[port]);
 		str_code_to_html("\":\"");
-		// Serialize the SFF-8472 A0h identification block in I2C-sized chunks.
-		for (uint8_t offset = 0; offset < 96; offset += 16) {
-			if (!sfp_read_block(slot, offset, 16))
-				break;
-			sfp_bytes(0, 16);
-		}
+		for (uint8_t i = 0; i < SFP_ID_SIZE; i++)
+			byte_to_html(sfp_id[slot][i]);
 		char_to_html('"');
 	}
 	char_to_html('}');
@@ -1146,9 +1141,9 @@ static void port_settings(uint8_t i)
 		str_code_to_html("," JSONQUOTE("sfp_speed") ":");
 		itoa_html(sfp_speed[sfp]);
 		str_code_to_html("," JSONQUOTE("isSFP") ":true," JSONQUOTE("enabled") ":");
-		if (!(sfp_pins_last & (0x1 << (sfp << 2)))) {
-			bool_to_json(1);
-			uint8_t options = sfp_options[sfp];
+		bool_to_json(!(sfp_pins_last & (1 << (sfp << 2))));
+		if (sfp_ready(sfp)) {
+			uint8_t options = sfp_id[sfp][SFP_OPTIONS];
 			if (sfp_ddm_inferred[sfp])
 				options |= SFP_DDM_SUPPORTED;
 			str_code_to_html("," JSONQUOTE("sfp_options") ":\"0x");
@@ -1156,11 +1151,11 @@ static void port_settings(uint8_t i)
 			if (options & SFP_DDM_SUPPORTED)
 				sfp_diagnostics(sfp);
 			str_code_to_html("\"," JSONQUOTE("sfp_vendor") ":\"");
-			str_x_to_html(sfp_module_vendor[sfp]);
+			sfp_field(sfp_id[sfp] + SFP_VENDOR);
 			str_code_to_html("\"," JSONQUOTE("sfp_model") ":\"");
-			str_x_to_html(sfp_module_model[sfp]);
+			sfp_field(sfp_id[sfp] + SFP_MODEL);
 			str_code_to_html("\"," JSONQUOTE("sfp_serial") ":\"");
-			str_x_to_html(sfp_module_serial[sfp]);
+			sfp_field(sfp_id[sfp] + SFP_SERIAL);
 			str_code_to_html("\"," JSONQUOTE("sfp_los") ":");
 			if (machine.sds_settings[sfp].sds_settings_t.sfp.pin_los == GPIO_NA) {
 				str_code_to_html("null");
@@ -1169,8 +1164,6 @@ static void port_settings(uint8_t i)
 			}
 			if (sfp_ddm_inferred[sfp])
 				str_code_to_html("," JSONQUOTE("sfp_ddm_inferred") ":true");
-		} else {
-			bool_to_json(0);
 		}
 	} else if (port_to_sds_usage(i) == SDS_FIXED_LINK) {
 		str_code_to_html("," JSONQUOTE("isSFP") ":false," JSONQUOTE("enabled") ": true," JSONQUOTE("adv") ":[");
