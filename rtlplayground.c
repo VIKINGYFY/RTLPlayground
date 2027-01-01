@@ -1285,7 +1285,7 @@ static void handle_tick(void)
 		second_counter++;
 
 		handle_button();
-#ifdef POE_IP808AR
+#ifdef POE_I2C_BUS
 		poe_poll();
 #endif
 		acl_poll();

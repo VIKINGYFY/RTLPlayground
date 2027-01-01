@@ -1,0 +1,2 @@
+PSE_DRIVER := poe_hs104.c
+PSE_FLAGS := -DPOE_HS104

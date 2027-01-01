@@ -2,6 +2,11 @@
 
 RTLPlayground 是面向部分瑞昱 RTL8372、RTL8373 系列交换机的开源固件，提供中文网页管理界面，支持端口状态、VLAN、链路聚合、组播、ACL 和 SFP 信息等功能。具体支持情况请查看[设备列表](doc/supported_devices.md)及对应的设备说明。
 
+## 管理功能
+
+- 可配置 [ACL](doc/acl.md)、[DHCP 服务](doc/dhcp-server.md)和 [DHCP 侦听](doc/dhcp-snooping.md)，通过 [SNMPv2c](doc/snmp.md) 读取状态和端口计数。
+- 支持 PoE 管理的机型可在端口页控制供电并查看功耗。[Hasivo 和 keepLINK V1.05](doc/devices/S1100W-8GT-1SX_SE_V1.05.md) 使用双 HS104PTI，[水星 SE109P Pro](doc/poe-ip808ar.md) 使用 IP808AR，另支持供电优先级和总功率限制。[keepLINK V3.1 的 RTL8238B](doc/poe-rtl8238b.md) 需要匹配的控制器固件。
+
 ## 刷机注意事项
 
 - **核对 PCB 板号和硬件版本。** 相同外壳型号可能使用不同 PCB，请按实际板号选择固件。

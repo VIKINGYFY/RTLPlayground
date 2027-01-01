@@ -1,5 +1,14 @@
 #define MACHINE_CHIPSET RTL8373
 #include "machine_defs.h"
+#ifdef POE_HS104
+#include "poe.h"
+
+// HS-8port-PSE-MG-NEW V1.05, front ports 1-4 and 5-8.
+__code const struct hs104_config hs104 = {
+	.i2c = I2CBUS(GPIO47_I2C_SDA0, GPIO46_I2C_SCL0),
+	.addr = {0x0d, 0x15},
+};
+#endif
 
 // This board has no confirmed RTL8224 reset pin.
 __code const struct machine machine = {

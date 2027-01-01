@@ -19,7 +19,7 @@ The following read endpoints are available.
 - `/acl.json`, `/aclrule.json?idx=<1-64>`, `/aclrange.json?kind=<0-2>`,
   `/aclmeter.json?idx=<0-63>`, `/aclfield.json` and `/aclcounter.json`
 - `/ping.json` and `/cabletest.json` for the most recent test status
-- `/poe.json` on RTL8238B builds, `/config`, `/snmp_config` and `/cmd_log`
+- `/poe.json` on PoE builds, `/config`, `/snmp_config` and `/cmd_log`
 
 `/config` and `/snmp_config` can contain sensitive configuration. Some GET
 endpoints change device state. `/l2_del.json` deletes an L2 entry,
@@ -353,7 +353,9 @@ HTTP 503 if the statistics engine times out.
 Builds that advertise `poe: true` in `/information.json` provide PoE state
 for ports 1–8. Each entry includes `port`. A successful controller read adds
 `admin` (enabled), `on` (supplying power), `class` (255 if unknown),
-`v` (volts) and `ma` (milliamps).
+`v` (volts) and `ma` (milliamps). IP808AR also returns `prio` and `shed`.
+HS104 and IP808AR return samples cached by the one-second poll. A port
+with no current sample reports only its port number.
 
 ## stp
 ```json

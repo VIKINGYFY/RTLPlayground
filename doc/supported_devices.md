@@ -72,6 +72,7 @@ and firmware version.
 | keepLINK | KP-9000-9XHML-X V2.2 | Yes | [2M-PCB23-V2.2](devices/2M-PCB23-V2.2.md) | 2M | 8 + 1 | `KEEPLINK_KP_9000_9XHML_X_V2_2` |
 | keepLINK | KP-9000-9XHML-X V3.1 | Yes | [2M-PCB23-V3.1](devices/2M-PCB23-V3.1.md) | 2M | 8 + 1 | `KEEPLINK_KP_9000_9XHML_X_V3_1` |
 | keepLINK | KP-9000-9XHML-X V3.2 | Yes | [2M-PCB23-V3.2](devices/2M-PCB23-V3.2.md) | 2M | 8 + 1 | `KEEPLINK_KP_9000_9XHML_X_V3_2` |
+| keepLINK | KP-9000-9XHPML-X V1.05 | Yes | [S1100W-8GT-1SX_SE_V1.05](devices/S1100W-8GT-1SX_SE_V1.05.md) | — | 8 + 1 | `KEEPLINK_KP_9000_9XHPML_X_V1_05` |
 | keepLINK | KP-9000-9XHPML-X V1.1 | Yes | [2M-PCB51-ML-V1.1](devices/2M-PCB51-ML-V1.1.md) | 2M | 8 + 1 | `KEEPLINK_KP_9000_9XHPML_X_V1_1` |
 | keepLINK | KP-9000-9XHPML-X V1.2 | Yes | [2M-PCB51-ML-V1.2](devices/2M-PCB51-ML-V1.2.md) | 2M | 8 + 1 | `KEEPLINK_KP_9000_9XHPML_X_V1_2` |
 | keepLINK | KP-9000-9XHPML-X V3.1 | Yes | [2M-PCB23-V3.1](devices/2M-PCB23-V3.1.md) | — | 8 + 1 | `KEEPLINK_KP_9000_9XHPML_X_V3_1` |
@@ -189,13 +190,13 @@ does not establish that every feature works on a given unit.
 
 - DOTX [DX-1006N](devices/DX-1006N.md)
 - EarthViewse [DQ-SH1204](devices/PCB-K0402W-V2.0.md)
-- Hasivo [S600W-4GT-1SX-1XGT](devices/S600P-4G-1XTG-1S+_V1.02.md), [S600W-4GT-2XGT-SE](devices/S600W-4GT-2XGT-SE.md)
+- Hasivo [S1100WP-8GT-1SX-SE](devices/S1100W-8GT-1SX_SE_V1.05.md), [S600W-4GT-1SX-1XGT](devices/S600P-4G-1XTG-1S+_V1.02.md), [S600W-4GT-2XGT-SE](devices/S600W-4GT-2XGT-SE.md)
 - Hisource [Hi-K0501WS V1.0](devices/PCB-K0501W-V1.0.md)
 - HORACO [ZX-SWTG015AS](devices/PCB-SWTG115AS-V1.0-11639.md)
 - HYWS [SGT0108S V1.03](devices/2G5F_10G_V1.03.md)
 - iKuai [IK-S3009MT](devices/IK-S3009MT.md)
 - JOJOLINK [JL-MS206F-25G](devices/SR-S25G2206F-N-V1.2.md)
-- keepLINK [KP-9000-4GHML](devices/2M-PCB79-4GH-V1.1.md), [KP-9000-6XH-X](devices/2M-PCB38-V1.1.md), [KP-9000-9XHPML-X V3.1](devices/2M-PCB23-V3.1.md), [KP-9000-9XH-X](devices/2M-PCB23-V2.0.md)
+- keepLINK [KP-9000-4GHML](devices/2M-PCB79-4GH-V1.1.md), [KP-9000-6XH-X](devices/2M-PCB38-V1.1.md), [KP-9000-9XHPML-X V1.05](devices/S1100W-8GT-1SX_SE_V1.05.md), [KP-9000-9XHPML-X V3.1](devices/2M-PCB23-V3.1.md), [KP-9000-9XH-X](devices/2M-PCB23-V2.0.md)
 - KuWFi [HG0801XG-P](devices/HG0801XG_V1.1.md)
 - Lianguo [LG-SG8T1 (WEB)](devices/SWTG018AS-A-V2.0.md)
 - Mercury [SE106](devices/2088500474.md), [SE106P](devices/2088500677.md), [SE106 V2.0](devices/2088500793.md), [SE109 Pro V1.0](devices/2088500906.md)

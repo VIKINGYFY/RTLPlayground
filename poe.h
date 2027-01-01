@@ -18,6 +18,17 @@ struct ip808ar_config {
 extern __code const struct ip808ar_config ip808ar;
 enum poe_priority { POE_HIGH, POE_MEDIUM, POE_LOW };
 extern __xdata uint8_t poe_priority[POE_PORT_COUNT];
+#define POE_I2C_BUS ip808ar.i2c
+#elif defined(POE_HS104)
+struct hs104_config {
+	uint8_t i2c, addr[2];
+};
+
+extern __code const struct hs104_config hs104;
+#define POE_I2C_BUS hs104.i2c
+#endif
+
+#ifdef POE_I2C_BUS
 void poe_poll(void) __banked;
 #endif
 
