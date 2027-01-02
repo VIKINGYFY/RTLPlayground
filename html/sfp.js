@@ -2,7 +2,7 @@ const fieldLabels = {
     en: {
         presence: "Module presence", inserted: "Inserted", empty: "Empty slot",
         type: "Transceiver type", connector: "Connector", compliance: "Ethernet compliance",
-        medium: "Medium(A0h)", wavelength: "Wavelength(A0h)", rate: "Nominal signaling rate",
+        medium: "Medium (A0h)", wavelength: "Wavelength (A0h)", rate: "Nominal signaling rate",
         oui: "Vendor OUI", vendor: "Vendor", model: "Part number", revision: "Revision",
         serial: "Serial number", date: "Date code",
         reading: "Reading SFP modules…", unreadable: "Module information could not be read.",
@@ -12,7 +12,7 @@ const fieldLabels = {
     zh: {
         presence: "模块状态", inserted: "已插入", empty: "未插入",
         type: "收发器类型", connector: "连接器", compliance: "以太网合规代码",
-        medium: "传输介质(A0h)", wavelength: "波长(A0h)", rate: "标称信号速率",
+        medium: "传输介质 (A0h)", wavelength: "波长 (A0h)", rate: "标称信号速率",
         oui: "供应商 OUI", vendor: "供应商名称", model: "模块型号", revision: "模块修订",
         serial: "序列号", date: "日期代码",
         reading: "正在读取 SFP 模块…", unreadable: "无法读取模块信息。",
@@ -23,10 +23,9 @@ const fieldLabels = {
 
 const label = {...fieldLabels[rtlLang], link: t("c_link"), eeprom: "EEPROM", ...sfpDiagnosticLabels};
 const order = [
-    "presence", "link", "vendor", "model", "eeprom",
-    ...Object.keys(sfpDiagnosticLabels),
-    "type", "rate", "compliance", "connector", "medium", "wavelength",
-    "revision", "serial", "date", "oui"
+    "presence", "link", "type", "connector", "compliance", "medium", "wavelength", "rate",
+    "vendor", "oui", "model", "revision", "serial", "date", "eeprom",
+    ...Object.keys(sfpDiagnosticLabels)
 ];
 
 const connectorTypes = {
@@ -67,7 +66,7 @@ function moduleFields(hex) {
     let wave = optical && wavelength + " nm";
     const [, , , min, max] = codes[0] || [];
     if (wave && compliance.length === 1 && min && (wavelength < min || wavelength > max))
-        wave = "0x" + hex.slice(120, 124).toUpperCase() + "(" + label.outOfBand + ")";
+        wave = "0x" + hex.slice(120, 124).toUpperCase() + " (" + label.outOfBand + ")";
     return {
         vendor: ascii(20, 16), model: ascii(40, 16), type: "SFP/SFP+/SFP28",
         rate: rate && rate + " MBd", compliance: compliance.join(", "),

@@ -1878,7 +1878,7 @@ function needPorts(fn) {
 }
 
 function portNumber(p) {
-    return p.port + (p.isSFP ? "(SFP)" : "");
+    return p.port + (p.isSFP ? " (SFP)" : "");
 }
 
 function portLabel(p) {
@@ -2030,10 +2030,10 @@ function hasSfpWord(value) {
 
 // The module table, hover and details use the same diagnostic order.
 const sfpDiagnosticLabels = {
-    gpio: t("p_rxlos") + "(GPIO)", los: t("p_rxlos") + "(A2h)",
-    fault: t("p_txfault"), disabled: t("p_txdis"),
-    rx: t("p_rxpower"), tx: t("p_txpower"), bias: t("p_txbias"),
-    temp: t("p_temp"), vcc: t("p_vcc")
+    temp: t("p_temp"), vcc: t("p_vcc"), bias: t("p_txbias"),
+    rx: t("p_rxpower"), tx: t("p_txpower"),
+    los: t("p_rxlos") + " (A2h)", gpio: t("p_rxlos") + " (GPIO)",
+    fault: t("p_txfault"), disabled: t("p_txdis")
 };
 
 function sfpDiagnostics(p) {
